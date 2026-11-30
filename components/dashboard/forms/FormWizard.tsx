@@ -24,6 +24,7 @@ import { createForm, deleteFormImage, formsKeys, getForm, listGroups, saveForm, 
 import FormEditor, { EditorSkeleton, type SaveState } from './FormEditor';
 import { allZones, applyTemplate, behaviourErrors, zoneLabel, defaultDraft, editorReducer, uploadsIn, isEditorStep, kindPlural, templatesFor, urlLines, type FormBehaviour, type FormDraft, type UsageMode } from './model';
 import { FormThumbnail, InstallPanel, SaveStatus, StatusControl } from './shared';
+import { analyticsErrorCategory, trackWebsiteEvent } from '@/lib/analytics/events';
 
 type Step = 'details' | 'audience' | 'design' | 'editor' | 'setup';
 
@@ -110,19 +111,26 @@ export function FormCreate() {
   const create = useMutation({
     mutationFn: () => projectId ? createForm(defaultDraft({ name, kind: 'popup' }), projectId) : Promise.reject(new Error('Choose a project before creating a form.')),
     onSuccess: (draft) => {
+      trackWebsiteEvent('form_action_succeeded', { action: 'created' });
       void client.invalidateQueries({ queryKey: formsKeys.all });
       router.push(`/dashboard/forms/${draft.id}/edit?step=audience`);
     },
+    onError: (cause) => trackWebsiteEvent('form_action_failed', { action: 'created', error_category: analyticsErrorCategory(cause) }),
   });
+  const submitCreate = () => {
+    setTouched(true);
+    if (name.trim()) create.mutate();
+    else trackWebsiteEvent('form_action_failed', { action: 'created', error_category: 'validation' });
+  };
   const nameError = touched && !name.trim() ? 'Enter a name for the form.' : undefined;
   return (
     <WizardShell title="Create a form" current="details"
       footer={<>
         <Button component={Link} href="/dashboard/forms">Cancel</Button>
         <Button variant="contained" endIcon={<ArrowForwardRounded />} startIcon={create.isPending ? <CircularProgress size={18} color="inherit" /> : undefined} disabled={create.isPending}
-          onClick={() => { setTouched(true); if (name.trim()) create.mutate(); }}>{create.isPending ? 'Saving…' : 'Save and continue'}</Button>
+          onClick={submitCreate}>{create.isPending ? 'Saving…' : 'Save and continue'}</Button>
       </>}>
-      <Box component="form" onSubmit={(event) => { event.preventDefault(); setTouched(true); if (name.trim()) create.mutate(); }}>
+      <Box component="form" onSubmit={(event) => { event.preventDefault(); submitCreate(); }}>
         <DetailsFields name={name} setName={setName} nameError={nameError} />
       </Box>
       {create.isError && <Alert severity="error" sx={{ mt: 2 }}>{(create.error as Error).message}</Alert>}
@@ -163,10 +171,12 @@ function useAutosave(draft: FormDraft, projectId: string) {
         void client.invalidateQueries({ queryKey: formsKeys.all });
       } while (queued.current);
       setState('saved');
+      trackWebsiteEvent('form_action_succeeded', { action: 'saved' });
     } catch (error) {
       failed = true;
       failure = error;
       setState('error');
+      trackWebsiteEvent('form_action_failed', { action: 'saved', error_category: analyticsErrorCategory(error) });
       throw error;
     } finally {
       saving.current = false;

@@ -21,6 +21,7 @@ import { FormError } from './AuthFeedback';
 import GoogleButton from './GoogleButton';
 import PasswordField, { PasswordRule } from './PasswordField';
 import SubmitButton from './SubmitButton';
+import { analyticsErrorCategory, trackWebsiteEvent } from '@/lib/analytics/events';
 
 export default function SignupForm({ active = true, onSwitch }: { active?: boolean; onSwitch?: (mode: 'login' | 'signup') => void }) {
   const router = useRouter();
@@ -44,6 +45,7 @@ export default function SignupForm({ active = true, onSwitch }: { active?: boole
   const onSubmit = handleSubmit(
     async (values) => {
       setFormError(undefined);
+      trackWebsiteEvent('sign_up_submitted', { method: 'email', source: 'get_started' });
       try {
         await signup.mutateAsync({
           email: values.email,
@@ -53,13 +55,17 @@ export default function SignupForm({ active = true, onSwitch }: { active?: boole
           ...(values.company?.trim() ? { company: values.company.trim() } : {}),
         });
 
-        // Signup establishes no session: the backend emails a verification link.
-        router.push(`/verify-email?email=${encodeURIComponent(values.email)}`);
+        trackWebsiteEvent('signed_up', { method: 'email', source: 'get_started' });
+        // Keep the address out of the URL because Firebase page events include the current URL.
+        try { sessionStorage.setItem('pixlpush:pending-verification-email', values.email); } catch { /* private mode */ }
+        router.push('/verify-email');
       } catch (error) {
+        trackWebsiteEvent('sign_up_failed', { method: 'email', error_category: analyticsErrorCategory(error) });
         setFormError(applyApiError(error as never, setError));
       }
     },
     (formErrors) => {
+      trackWebsiteEvent('sign_up_failed', { method: 'email', error_category: 'validation' });
       if (formErrors.legalAccepted) setFormError(formErrors.legalAccepted.message);
     },
   );
@@ -74,10 +80,10 @@ export default function SignupForm({ active = true, onSwitch }: { active?: boole
       </Box>
 
       <FormError message={formError} />
-      <GoogleButton onError={setFormError} />
+      <GoogleButton onError={setFormError} analyticsFlow="signup" />
       <Divider>or</Divider>
 
-      <Box component="form" onSubmit={onSubmit} noValidate sx={{ display: 'grid', gap: 2 }}>
+      <Box component="form" onSubmit={onSubmit} noValidate data-firebase-form="signup" sx={{ display: 'grid', gap: 2 }}>
         <TextField
           label="Company name"
           autoComplete="organization"

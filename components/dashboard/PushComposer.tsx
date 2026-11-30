@@ -65,6 +65,7 @@ import { useActiveProject } from "@/hooks/projects/use-active-project";
 import { useFirebaseSettings } from "@/hooks/projects/use-project-settings";
 import { Toast } from "@/components/auth/AuthFeedback";
 import DeleteConfirmDialog from "@/components/dashboard/DeleteConfirmDialog";
+import { analyticsErrorCategory, trackEditorAction, trackNamedWebsiteEvent, trackWebsiteEvent } from '@/lib/analytics/events';
 
 type Mode = "campaign" | "template";
 type SaveTarget = "send" | "drafts" | "templates";
@@ -329,6 +330,9 @@ export default function PushComposer({
       return pushApi.deepLinks.create(active.id, url);
     },
     onSuccess: (createdLink) => {
+      trackEditorAction('push', 'deeplink_create', 'succeeded');
+      trackWebsiteEvent('push_action_succeeded', { action: 'deeplink_create', channel: 'push' });
+      trackNamedWebsiteEvent('push_deep_link_created');
       setDeepLink(createdLink.url);
       setNewDeepLink("");
       setDeepLinkDialogOpen(false);
@@ -338,6 +342,9 @@ export default function PushComposer({
       });
     },
     onError: (cause: Error) => {
+      trackEditorAction('push', 'deeplink_create', 'failed', { error_category: analyticsErrorCategory(cause) });
+      trackWebsiteEvent('push_action_failed', { action: 'deeplink_create', channel: 'push', error_category: analyticsErrorCategory(cause) });
+      trackNamedWebsiteEvent('push_deep_link_create_failed', { error_category: analyticsErrorCategory(cause) });
       const message = cause.message || "Could not create the deeplink.";
       setError(message);
       setToast({ message, severity: "error" });
@@ -350,6 +357,9 @@ export default function PushComposer({
       return pushApi.deepLinks.delete(active.id, deepLinkId);
     },
     onSuccess: (_, deepLinkId) => {
+      trackEditorAction('push', 'deeplink_delete', 'succeeded');
+      trackWebsiteEvent('push_action_succeeded', { action: 'deeplink_delete', channel: 'push' });
+      trackNamedWebsiteEvent('push_deep_link_deleted');
       if (
         deepLinksQuery.data?.find((item) => item.id === deepLinkId)?.url ===
         deepLink
@@ -362,6 +372,9 @@ export default function PushComposer({
       });
     },
     onError: (cause: Error) => {
+      trackEditorAction('push', 'deeplink_delete', 'failed', { error_category: analyticsErrorCategory(cause) });
+      trackWebsiteEvent('push_action_failed', { action: 'deeplink_delete', channel: 'push', error_category: analyticsErrorCategory(cause) });
+      trackNamedWebsiteEvent('push_deep_link_delete_failed', { error_category: analyticsErrorCategory(cause) });
       const message = cause.message || "Could not delete the deeplink.";
       setError(message);
       setToast({ message, severity: "error" });
@@ -384,6 +397,9 @@ export default function PushComposer({
       });
     },
     onSuccess: (result) => {
+      trackEditorAction('push', 'translate', 'succeeded', { language_count: selectedLanguages.length });
+      trackWebsiteEvent('push_action_succeeded', { action: 'translate', channel: 'push' });
+      trackNamedWebsiteEvent('push_translation_succeeded', { language_count: selectedLanguages.length });
       const selectedCodes = new Set(
         selectedLanguages
           .map((language) => languageCodes[language])
@@ -400,6 +416,9 @@ export default function PushComposer({
       setToast({ message, severity: "success" });
     },
     onError: (cause: Error) => {
+      trackEditorAction('push', 'translate', 'failed', { error_category: analyticsErrorCategory(cause) });
+      trackWebsiteEvent('push_action_failed', { action: 'translate', channel: 'push', error_category: analyticsErrorCategory(cause) });
+      trackNamedWebsiteEvent('push_translation_failed', { error_category: analyticsErrorCategory(cause) });
       const message = cause.message || "Could not translate the notification.";
       setError(message);
       setToast({ message, severity: "error" });
@@ -416,12 +435,18 @@ export default function PushComposer({
           : { allUsers: true };
       return pushApi.campaigns.audiencePreview(active.id, audience, selectedChannels);
     },
-    onSuccess: (result) =>
-      setNotice(
-        `${result.matching.toLocaleString()} users match this audience · ${result.reachable.toLocaleString()} are reachable${selectedChannels.length > 1 ? " across the selected channels" : ""}.`,
-      ),
-    onError: (cause: Error) =>
-      setError(pushErrorMessage(cause, "Could not preview the audience.")),
+    onSuccess: (result) => {
+      trackEditorAction('push', 'audience_preview', 'succeeded', { channel: selectedChannels.join('_') || 'none' });
+      trackWebsiteEvent('push_action_succeeded', { action: 'audience_preview', channel: selectedChannels.join('_') || 'none' });
+      trackNamedWebsiteEvent('push_audience_preview_succeeded', { channel: selectedChannels.join('_') || 'none' });
+      setNotice(`${result.matching.toLocaleString()} users match this audience · ${result.reachable.toLocaleString()} are reachable${selectedChannels.length > 1 ? " across the selected channels" : ""}.`);
+    },
+    onError: (cause: Error) => {
+      trackEditorAction('push', 'audience_preview', 'failed', { channel: selectedChannels.join('_') || 'none', error_category: analyticsErrorCategory(cause) });
+      trackWebsiteEvent('push_action_failed', { action: 'audience_preview', channel: selectedChannels.join('_') || 'none', error_category: analyticsErrorCategory(cause) });
+      trackNamedWebsiteEvent('push_audience_preview_failed', { channel: selectedChannels.join('_') || 'none', error_category: analyticsErrorCategory(cause) });
+      setError(pushErrorMessage(cause, "Could not preview the audience."));
+    },
   });
   const saveMutation = useMutation({
     mutationFn: async ({ target }: { target: SaveTarget }) => {
@@ -507,6 +532,13 @@ export default function PushComposer({
       return { target, campaign };
     },
     onSuccess: ({ target }) => {
+      const actionName = target === 'send' ? 'send_notification' : target === 'drafts' ? 'save_draft' : 'save_reusable_notification';
+      trackEditorAction('push', actionName, 'succeeded', { channel: selectedChannels.join('_') || 'none' });
+      trackWebsiteEvent('push_action_succeeded', { action: actionName, channel: selectedChannels.join('_') || 'none' });
+      trackNamedWebsiteEvent(
+        target === 'send' ? 'push_notification_send_succeeded' : target === 'drafts' ? 'push_draft_saved' : 'push_reusable_notification_saved',
+        { channel: selectedChannels.join('_') || 'none' },
+      );
       queryClient.invalidateQueries({ queryKey: ["push"] });
       setNotice(
         target === "send"
@@ -519,8 +551,17 @@ export default function PushComposer({
       );
       window.setTimeout(() => onSaved(target), 500);
     },
-    onError: (cause: Error) =>
-      setError(pushErrorMessage(cause, "Could not save the notification.")),
+    onError: (cause: Error, variables) => {
+      const actionName = variables.target === 'send' ? 'send_notification' : variables.target === 'drafts' ? 'save_draft' : 'save_reusable_notification';
+      const errorCategory = analyticsErrorCategory(cause);
+      trackEditorAction('push', actionName, 'failed', { channel: selectedChannels.join('_') || 'none', error_category: errorCategory });
+      trackWebsiteEvent('push_action_failed', { action: actionName, channel: selectedChannels.join('_') || 'none', error_category: errorCategory });
+      trackNamedWebsiteEvent(
+        variables.target === 'send' ? 'push_notification_send_failed' : variables.target === 'drafts' ? 'push_draft_save_failed' : 'push_reusable_notification_save_failed',
+        { channel: selectedChannels.join('_') || 'none', error_category: errorCategory },
+      );
+      setError(pushErrorMessage(cause, "Could not save the notification."));
+    },
   });
   const testMutation = useMutation({
     mutationFn: async () => {
@@ -544,11 +585,19 @@ export default function PushComposer({
       return pushApi.templates.test(active.id, template.id, testUserId.trim(), selectedChannels);
     },
     onSuccess: (result) => {
+      trackEditorAction('push', 'send_test_notification', 'succeeded', { channel: selectedChannels.join('_') || 'none' });
+      trackWebsiteEvent('push_action_succeeded', { action: 'send_test_notification', channel: selectedChannels.join('_') || 'none' });
+      trackNamedWebsiteEvent('push_test_notification_succeeded', { channel: selectedChannels.join('_') || 'none' });
       setTestOpen(false);
       setNotice(pushTestResultMessage(result, selectedChannels));
     },
-    onError: (cause: Error) =>
-      setError(pushErrorMessage(cause, "Could not send the test notification.")),
+    onError: (cause: Error) => {
+      const errorCategory = analyticsErrorCategory(cause);
+      trackEditorAction('push', 'send_test_notification', 'failed', { channel: selectedChannels.join('_') || 'none', error_category: errorCategory });
+      trackWebsiteEvent('push_action_failed', { action: 'send_test_notification', channel: selectedChannels.join('_') || 'none', error_category: errorCategory });
+      trackNamedWebsiteEvent('push_test_notification_failed', { channel: selectedChannels.join('_') || 'none', error_category: errorCategory });
+      setError(pushErrorMessage(cause, "Could not send the test notification."));
+    },
   });
 
   const toggleLanguage = (language: string) => {
@@ -556,6 +605,10 @@ export default function PushComposer({
       const next = current.includes(language)
         ? current.filter((item) => item !== language)
         : [...current, language];
+      trackNamedWebsiteEvent('push_language_selection_changed', {
+        language,
+        selected: next.includes(language),
+      });
       if (!next.includes(activeLanguage)) setActiveLanguage("English");
       return next;
     });
@@ -606,10 +659,17 @@ export default function PushComposer({
   const disabled = isTemplate;
   const action = (target: SaveTarget) => {
     setError("");
+    const actionName = target === 'send' ? 'send_notification' : target === 'drafts' ? 'save_draft' : 'save_reusable_notification';
+    trackEditorAction('push', actionName, 'started', { channel: selectedChannels.join('_') || 'none' });
+    trackWebsiteEvent('push_action_started', { action: actionName, channel: selectedChannels.join('_') || 'none' });
+    trackNamedWebsiteEvent(`push_${actionName}_clicked`, { channel: selectedChannels.join('_') || 'none' });
     saveMutation.mutate({ target });
   };
   const previewAudience = () => {
     setError("");
+    trackEditorAction('push', 'audience_preview', 'started', { channel: selectedChannels.join('_') || 'none' });
+    trackWebsiteEvent('push_action_started', { action: 'audience_preview', channel: selectedChannels.join('_') || 'none' });
+    trackNamedWebsiteEvent('push_preview_audience_clicked', { channel: selectedChannels.join('_') || 'none' });
     previewMutation.mutate();
   };
   const groupOptions = groupsQuery.data ?? [];
@@ -622,21 +682,26 @@ export default function PushComposer({
       (item) => item.url.toLowerCase() === value.toLowerCase(),
     );
     if (existing) {
+      trackNamedWebsiteEvent('push_existing_deep_link_selected');
       setDeepLink(existing.url);
       setNewDeepLink("");
       setDeepLinkDialogOpen(false);
       return;
     }
     setError("");
+    trackEditorAction('push', 'deeplink_create', 'started');
+    trackNamedWebsiteEvent('push_deep_link_save_clicked');
     deepLinkCreateMutation.mutate(value);
   };
   const deleteDeepLink = (item: { id: string; url: string }) => {
+    trackEditorAction('push', 'deeplink_delete', 'started');
+    trackNamedWebsiteEvent('push_deep_link_delete_requested');
     setDeepLinkDeleteTarget(item);
   };
 
   if ((editingTemplate && templateQuery.isPending) || (editingDraft && draftQuery.isPending)) {
     return (
-      <Stack className="push-composer" gap={2.5}>
+      <Stack className="push-composer" data-firebase-editor="push" gap={2.5}>
         <Button
           startIcon={<ArrowBackRounded />}
           onClick={onBack}
@@ -656,7 +721,7 @@ export default function PushComposer({
 
   if ((editingTemplate && templateQuery.isError) || (editingDraft && draftQuery.isError)) {
     return (
-      <Stack className="push-composer" gap={2.5}>
+      <Stack className="push-composer" data-firebase-editor="push" gap={2.5}>
         <Button
           startIcon={<ArrowBackRounded />}
           onClick={onBack}
@@ -675,7 +740,7 @@ export default function PushComposer({
   }
 
   return (
-    <Stack className="push-composer" gap={2.5}>
+    <Stack className="push-composer" data-firebase-editor="push" gap={2.5}>
       {error && (
         <Typography color="error" fontSize="var(--fs-12)">
           {error}
@@ -690,7 +755,7 @@ export default function PushComposer({
         <Stack direction="row" alignItems="center" gap={1.5} flexWrap="wrap">
           <Button
             startIcon={<ArrowBackRounded />}
-            onClick={onBack}
+            onClick={() => { trackNamedWebsiteEvent('push_composer_back_clicked'); onBack(); }}
             className="group-back-button"
             aria-label="Back to push notifications"
           >
@@ -700,7 +765,7 @@ export default function PushComposer({
         <Button
           variant="outlined"
           startIcon={<NotificationsActiveRounded />}
-          onClick={() => setTestOpen(true)}
+          onClick={() => { trackNamedWebsiteEvent('push_test_dialog_opened', { source: 'header' }); setTestOpen(true); }}
         >
           Test notification
         </Button>
@@ -712,7 +777,7 @@ export default function PushComposer({
         </Typography>
         <Stack direction="row" className="push-type-toggle">
           <Button
-            onClick={() => setCurrentMode("campaign")}
+            onClick={() => { trackNamedWebsiteEvent('push_notification_type_changed', { notification_type: 'campaign' }); setCurrentMode("campaign"); }}
             className={!isTemplate ? "active" : ""}
             startIcon={<SendRounded />}
             disabled={editingTemplate}
@@ -720,7 +785,7 @@ export default function PushComposer({
             Push notification
           </Button>
           <Button
-            onClick={() => setCurrentMode("template")}
+            onClick={() => { trackNamedWebsiteEvent('push_notification_type_changed', { notification_type: 'reusable' }); setCurrentMode("template"); }}
             className={isTemplate ? "active" : ""}
             startIcon={<SaveRounded />}
             disabled={editingTemplate}
@@ -741,6 +806,7 @@ export default function PushComposer({
               placeholder="Enter push notification name..."
               value={name}
               onChange={(event) => setName(event.target.value)}
+              onBlur={() => trackNamedWebsiteEvent('push_name_completed', { has_value: Boolean(name.trim()) })}
               sx={{ mb: 3 }}
             />
 
@@ -757,7 +823,7 @@ export default function PushComposer({
                     fullWidth
                     size="small"
                     value={country}
-                    onChange={(event) => setCountry(event.target.value)}
+                    onChange={(event) => { trackNamedWebsiteEvent('push_country_targeting_changed', { country: event.target.value, is_global: event.target.value === 'All Countries' }); setCountry(event.target.value); }}
                     disabled={disabled}
                   >
                     {countries.map((item) => (
@@ -772,7 +838,7 @@ export default function PushComposer({
                     fullWidth
                     size="small"
                     value={group}
-                    onChange={(event) => setGroup(event.target.value)}
+                    onChange={(event) => { const value = event.target.value; trackNamedWebsiteEvent('push_audience_selected', { audience_type: value.startsWith('group:') ? 'audience_group' : value.startsWith('segment:') ? 'lifecycle_segment' : 'all_users' }); setGroup(value); }}
                     disabled={disabled}
                   >
                     {
@@ -829,7 +895,7 @@ export default function PushComposer({
                   key={language}
                   size="small"
                   className={`push-language ${activeLanguage === language ? "active" : ""}`}
-                  onClick={() => setActiveLanguage(language)}
+                  onClick={() => { trackNamedWebsiteEvent('push_language_tab_selected', { language }); setActiveLanguage(language); }}
                 >
                   {language}
                 </Button>
@@ -837,7 +903,7 @@ export default function PushComposer({
               <Button
                 size="small"
                 startIcon={<EditRounded />}
-                onClick={() => setLanguageOpen(true)}
+                onClick={() => { trackNamedWebsiteEvent('push_language_dialog_opened'); setLanguageOpen(true); }}
               >
                 Add language
               </Button>
@@ -848,7 +914,7 @@ export default function PushComposer({
               size="small"
               label="Fallback language"
               value={effectiveFallback}
-              onChange={(event) => setFallbackLanguage(event.target.value)}
+              onChange={(event) => { trackNamedWebsiteEvent('push_fallback_language_changed', { language: event.target.value }); setFallbackLanguage(event.target.value); }}
               helperText="Recipients receive notifications in their device language when available. Otherwise, the selected fallback language is used."
               sx={{ mb: 1.5 }}
             >
@@ -873,6 +939,8 @@ export default function PushComposer({
               className="push-translate-button"
               onClick={() => {
                 setError("");
+                trackEditorAction('push', 'translate', 'started', { language_count: selectedLanguages.length });
+                trackNamedWebsiteEvent('push_translation_started', { language_count: selectedLanguages.length });
                 translateMutation.mutate();
               }}
               disabled={
@@ -889,6 +957,7 @@ export default function PushComposer({
               required
               value={activeTranslation.title}
               onChange={(event) => updateActiveTitle(event.target.value)}
+              onBlur={() => trackNamedWebsiteEvent('push_title_completed', { language: activeLanguage, has_value: Boolean(activeTranslation.title.trim()) })}
               sx={{ mt: 2 }}
             />
             <TextField
@@ -899,6 +968,7 @@ export default function PushComposer({
               required
               value={activeTranslation.body}
               onChange={(event) => updateActiveBody(event.target.value)}
+              onBlur={() => trackNamedWebsiteEvent('push_message_completed', { language: activeLanguage, has_value: Boolean(activeTranslation.body.trim()) })}
               sx={{ mt: 2 }}
             />
             <TextField
@@ -906,7 +976,7 @@ export default function PushComposer({
               select
               label="Deep link"
               value={deepLink}
-              onChange={(event) => setDeepLink(event.target.value)}
+              onChange={(event) => { trackNamedWebsiteEvent('push_deep_link_selected', { has_deep_link: Boolean(event.target.value) }); setDeepLink(event.target.value); }}
               sx={{ mt: 2 }}
               InputLabelProps={{ shrink: true }}
               SelectProps={{
@@ -955,6 +1025,7 @@ export default function PushComposer({
                 disableRipple
                 onClick={(event) => {
                   event.stopPropagation();
+                  trackNamedWebsiteEvent('push_deep_link_dialog_opened');
                   setDeepLinkDialogOpen(true);
                 }}
                 sx={{
@@ -985,7 +1056,7 @@ export default function PushComposer({
                     title="Apple iOS"
                     subtitle="iPhone & iPad users"
                     checked={ios}
-                    onChange={setIos}
+                    onChange={(value) => { trackNamedWebsiteEvent('push_platform_changed', { platform: 'ios', enabled: value }); setIos(value); }}
                     disabled={disabled}
                   />
                 </Grid>
@@ -995,7 +1066,7 @@ export default function PushComposer({
                     title="Google Android"
                     subtitle="Android phone users"
                     checked={android}
-                    onChange={setAndroid}
+                    onChange={(value) => { trackNamedWebsiteEvent('push_platform_changed', { platform: 'android', enabled: value }); setAndroid(value); }}
                     disabled={disabled}
                   />
                 </Grid>
@@ -1005,7 +1076,7 @@ export default function PushComposer({
                     title="Web Notification"
                     subtitle="Browser subscribers"
                     checked={web}
-                    onChange={setWeb}
+                    onChange={(value) => { trackNamedWebsiteEvent('push_platform_changed', { platform: 'web', enabled: value }); setWeb(value); }}
                     disabled={disabled}
                   />
                 </Grid>
@@ -1024,6 +1095,7 @@ export default function PushComposer({
                       href="/dashboard/integrations/web/quickstart"
                       size="small"
                       color="inherit"
+                      onClick={() => trackNamedWebsiteEvent('push_web_sdk_guide_clicked')}
                     >
                       Open Web SDK guide
                     </Button>
@@ -1053,7 +1125,7 @@ export default function PushComposer({
               />
               <RadioGroup
                 value={delivery}
-                onChange={(event) => setDelivery(event.target.value)}
+                onChange={(event) => { trackNamedWebsiteEvent('push_delivery_schedule_changed', { schedule_type: event.target.value }); setDelivery(event.target.value); }}
               >
                 <FormControlLabel
                   disabled={disabled}
@@ -1073,7 +1145,7 @@ export default function PushComposer({
                   <RadioGroup
                     row
                     value={timezone}
-                    onChange={(event) => setTimezone(event.target.value)}
+                    onChange={(event) => { trackNamedWebsiteEvent('push_schedule_timezone_changed', { timezone: event.target.value }); setTimezone(event.target.value); }}
                   >
                     <FormControlLabel
                       disabled={disabled}
@@ -1095,9 +1167,7 @@ export default function PushComposer({
                         type="date"
                         label="Select date"
                         value={scheduledDate}
-                        onChange={(event) =>
-                          setScheduledDate(event.target.value)
-                        }
+                        onChange={(event) => { trackNamedWebsiteEvent('push_schedule_date_changed', { has_value: Boolean(event.target.value) }); setScheduledDate(event.target.value); }}
                         InputLabelProps={{ shrink: true }}
                         disabled={disabled}
                       />
@@ -1108,9 +1178,7 @@ export default function PushComposer({
                         type="time"
                         label="Time"
                         value={scheduledTime}
-                        onChange={(event) =>
-                          setScheduledTime(event.target.value)
-                        }
+                        onChange={(event) => { trackNamedWebsiteEvent('push_schedule_time_changed', { has_value: Boolean(event.target.value) }); setScheduledTime(event.target.value); }}
                         InputLabelProps={{ shrink: true }}
                         disabled={disabled}
                       />
@@ -1189,7 +1257,10 @@ export default function PushComposer({
                 <Tabs
                   className="push-preview-tabs"
                   value={previewChannel}
-                  onChange={(_, value: PushDeliveryChannel) => setPreviewChannel(value)}
+                  onChange={(_, value: PushDeliveryChannel) => {
+                    trackNamedWebsiteEvent('push_preview_channel_changed', { channel: value });
+                    setPreviewChannel(value);
+                  }}
                   aria-label="Notification preview"
                   sx={{ minHeight: 34, mt: 0.5 }}
                 >
@@ -1199,7 +1270,10 @@ export default function PushComposer({
               </Box>
               <Button
                 className="push-preview-test-button"
-                onClick={() => setTestOpen(true)}
+                onClick={() => {
+                  trackNamedWebsiteEvent('push_test_dialog_opened', { source: 'preview' });
+                  setTestOpen(true);
+                }}
                 startIcon={<NotificationsActiveRounded />}
               >
                 Test notification
@@ -1271,14 +1345,20 @@ export default function PushComposer({
 
       <Dialog
         open={testOpen}
-        onClose={() => setTestOpen(false)}
+        onClose={() => {
+          trackNamedWebsiteEvent('push_test_dialog_cancelled', { source: 'dialog' });
+          setTestOpen(false);
+        }}
         maxWidth="xs"
         fullWidth
       >
         <DialogTitle>
           Send test notification
           <IconButton
-            onClick={() => setTestOpen(false)}
+            onClick={() => {
+              trackNamedWebsiteEvent('push_test_dialog_cancelled', { source: 'close_button' });
+              setTestOpen(false);
+            }}
             sx={{ position: "absolute", right: 8, top: 8 }}
           >
             <CloseRounded />
@@ -1295,18 +1375,21 @@ export default function PushComposer({
               placeholder="customer_123"
               value={testUserId}
               onChange={(event) => setTestUserId(event.target.value)}
+              onBlur={() => trackNamedWebsiteEvent('push_test_recipient_completed', { has_value: Boolean(testUserId.trim()) })}
               fullWidth
             />
             <TextField
               label="Title"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
+              onBlur={() => trackNamedWebsiteEvent('push_test_title_completed', { has_value: Boolean(title.trim()) })}
               fullWidth
             />
             <TextField
               label="Message"
               value={message}
               onChange={(event) => setMessage(event.target.value)}
+              onBlur={() => trackNamedWebsiteEvent('push_test_message_completed', { has_value: Boolean(message.trim()) })}
               multiline
               minRows={3}
               fullWidth
@@ -1316,7 +1399,10 @@ export default function PushComposer({
               select
               label="Deep link"
               value={deepLink}
-              onChange={(event) => setDeepLink(event.target.value)}
+              onChange={(event) => {
+                trackNamedWebsiteEvent('push_test_deep_link_selected', { has_deep_link: Boolean(event.target.value) });
+                setDeepLink(event.target.value);
+              }}
               InputLabelProps={{ shrink: true }}
               SelectProps={{
                 displayEmpty: true,
@@ -1368,6 +1454,7 @@ export default function PushComposer({
                 disableRipple
                 onClick={(event) => {
                   event.stopPropagation();
+                  trackNamedWebsiteEvent('push_deep_link_dialog_opened', { source: 'test_dialog' });
                   setDeepLinkDialogOpen(true);
                 }}
                 sx={{
@@ -1382,12 +1469,17 @@ export default function PushComposer({
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setTestOpen(false)}>Cancel</Button>
+          <Button onClick={() => {
+            trackNamedWebsiteEvent('push_test_dialog_cancelled', { source: 'cancel_button' });
+            setTestOpen(false);
+          }}>Cancel</Button>
           <Button
             variant="contained"
             disabled={testMutation.isPending}
             onClick={() => {
               setError("");
+              trackNamedWebsiteEvent('push_test_notification_clicked', { channel: selectedChannels.join('_') || 'none' });
+              trackEditorAction('push', 'send_test_notification', 'started', { channel: selectedChannels.join('_') || 'none' });
               testMutation.mutate();
             }}
           >
@@ -1398,6 +1490,7 @@ export default function PushComposer({
       <Dialog
         open={deepLinkDialogOpen}
         onClose={() => {
+          trackNamedWebsiteEvent('push_deep_link_dialog_cancelled', { source: 'dialog' });
           setDeepLinkDialogOpen(false);
           setNewDeepLink("");
         }}
@@ -1408,6 +1501,7 @@ export default function PushComposer({
           Create deeplink
           <IconButton
             onClick={() => {
+              trackNamedWebsiteEvent('push_deep_link_dialog_cancelled', { source: 'close_button' });
               setDeepLinkDialogOpen(false);
               setNewDeepLink("");
             }}
@@ -1424,6 +1518,7 @@ export default function PushComposer({
             placeholder="myapp://screen"
             value={newDeepLink}
             onChange={(event) => setNewDeepLink(event.target.value)}
+            onBlur={() => trackNamedWebsiteEvent('push_deep_link_completed', { has_value: Boolean(newDeepLink.trim()) })}
             onKeyDown={(event) => {
               if (event.key === "Enter") saveDeepLink();
             }}
@@ -1434,6 +1529,7 @@ export default function PushComposer({
         <DialogActions>
           <Button
             onClick={() => {
+              trackNamedWebsiteEvent('push_deep_link_dialog_cancelled', { source: 'cancel_button' });
               setDeepLinkDialogOpen(false);
               setNewDeepLink("");
             }}
@@ -1451,7 +1547,10 @@ export default function PushComposer({
       </Dialog>
       <Dialog
         open={languageOpen}
-        onClose={() => setLanguageOpen(false)}
+        onClose={() => {
+          trackNamedWebsiteEvent('push_language_dialog_cancelled', { source: 'dialog' });
+          setLanguageOpen(false);
+        }}
         maxWidth="md"
         fullWidth
         className="push-language-dialog"
@@ -1459,7 +1558,10 @@ export default function PushComposer({
         <DialogTitle>
           Add languages
           <IconButton
-            onClick={() => setLanguageOpen(false)}
+            onClick={() => {
+              trackNamedWebsiteEvent('push_language_dialog_cancelled', { source: 'close_button' });
+              setLanguageOpen(false);
+            }}
             sx={{ position: "absolute", right: 8, top: 8 }}
           >
             <CloseRounded />
@@ -1490,15 +1592,24 @@ export default function PushComposer({
           </Grid>
         </DialogContent>
         <DialogActions className="push-language-dialog-actions">
-          <Button onClick={() => setLanguageOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={() => setLanguageOpen(false)}>
+          <Button onClick={() => {
+            trackNamedWebsiteEvent('push_language_dialog_cancelled', { source: 'cancel_button' });
+            setLanguageOpen(false);
+          }}>Cancel</Button>
+          <Button variant="contained" onClick={() => {
+            trackNamedWebsiteEvent('push_language_dialog_confirmed', { language_count: selectedLanguages.length });
+            setLanguageOpen(false);
+          }}>
             Select languages
           </Button>
         </DialogActions>
       </Dialog>
       <DeleteConfirmDialog
         open={Boolean(deepLinkDeleteTarget)}
-        onClose={() => setDeepLinkDeleteTarget(null)}
+        onClose={() => {
+          trackNamedWebsiteEvent('push_deep_link_delete_cancelled');
+          setDeepLinkDeleteTarget(null);
+        }}
         loading={deepLinkDeleteMutation.isPending}
         onConfirm={() => {
           if (deepLinkDeleteTarget) {

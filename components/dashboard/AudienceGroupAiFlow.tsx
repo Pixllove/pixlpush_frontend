@@ -5,6 +5,7 @@ import { Alert, Box, Button, ButtonBase, Card, CircularProgress, Divider, MenuIt
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { audienceGroupsApi, onboardingApi } from '@/lib/projects/api';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 import type { AudienceGroup, AudienceGroupSchema, AudienceGroupSchemaField } from '@/types/project';
 import AudienceConditionFieldPicker from './AudienceConditionFieldPicker';
 import { anyJourneyValue, appNotificationTokenFieldKey, audienceEmptyOptionReason, audienceFieldTopic, audienceOptionLabel, audiencePickerFields, incompleteRuleCount, isNotificationRecencyField, isRuleComplete, makeBlock, makeRule, notificationRecencyPhrase, readableRule, reactivationChannelsForProject, ruleHasInput, seedReactivationRules, toBackendRules, validRuleCount, withAppNotificationTokenField, type Block, type Rule } from './audienceGroupRules';
@@ -133,34 +134,43 @@ function audienceSuggestions(goal: Goal, blocks: Block[], schema: AudienceGroupS
 function RuleEditor({ schema, fields, allFields, journeyScope, blocks, onChange, autoOpen = false }: { schema: AudienceGroupSchema; fields: AudienceGroupSchemaField[]; allFields: AudienceGroupSchemaField[]; journeyScope: 'any' | 'specific' | null; blocks: Block[]; onChange: (blocks: Block[]) => void; autoOpen?: boolean }) {
   const maxConditions = schema.limits.maxConditions || 10;
   const conditionCount = validRuleCount(blocks, schema);
-  const updateRule = (blockId: number, ruleId: number, key: keyof Rule, value: string) => onChange(blocks.map(block => block.id !== blockId ? block : {
-    ...block,
-    rules: block.rules.map(rule => {
-      if (rule.id !== ruleId) return rule;
-      if (key !== 'filter') {
-        const isAnyJourney = journeyScope === 'any' && ['journeyAutomation', 'historicalJourneyAutomation'].includes(rule.filter);
-        return { ...rule, [key]: value, ...(key === 'operator' ? { value: isAnyJourney ? anyJourneyValue : '' } : {}) };
-      }
-      const selectedField = schema.fields.find(field => field.key === value);
-      const isNotificationRecency = isNotificationRecencyField(selectedField);
-      const defaultOperator = selectedField?.conditions.find(condition => /exclude.*last.*day|exclude_in_last_days|not.*within.*day/i.test(`${condition.key} ${condition.label}`))?.key ?? '';
-      const isAnyJourney = journeyScope === 'any' && ['journeyAutomation', 'historicalJourneyAutomation'].includes(selectedField?.key ?? '');
-      return { ...rule, filter: value, operator: isNotificationRecency ? defaultOperator : '', value: isAnyJourney ? anyJourneyValue : '', property: '' };
-    }),
-  }));
+  const updateRule = (blockId: number, ruleId: number, key: keyof Rule, value: string) => {
+    if (key === 'filter') trackNamedWebsiteEvent('home_audience_group_condition_field_selected', { field_key: value });
+    if (key === 'operator') trackNamedWebsiteEvent('home_audience_group_condition_operator_selected', { operator: value });
+    onChange(blocks.map(block => block.id !== blockId ? block : {
+      ...block,
+      rules: block.rules.map(rule => {
+        if (rule.id !== ruleId) return rule;
+        if (key !== 'filter') {
+          const isAnyJourney = journeyScope === 'any' && ['journeyAutomation', 'historicalJourneyAutomation'].includes(rule.filter);
+          return { ...rule, [key]: value, ...(key === 'operator' ? { value: isAnyJourney ? anyJourneyValue : '' } : {}) };
+        }
+        const selectedField = schema.fields.find(field => field.key === value);
+        const isNotificationRecency = isNotificationRecencyField(selectedField);
+        const defaultOperator = selectedField?.conditions.find(condition => /exclude.*last.*day|exclude_in_last_days|not.*within.*day/i.test(`${condition.key} ${condition.label}`))?.key ?? '';
+        const isAnyJourney = journeyScope === 'any' && ['journeyAutomation', 'historicalJourneyAutomation'].includes(selectedField?.key ?? '');
+        return { ...rule, filter: value, operator: isNotificationRecency ? defaultOperator : '', value: isAnyJourney ? anyJourneyValue : '', property: '' };
+      }),
+    }));
+  };
   const addAnd = (blockId: number) => {
     if (conditionCount >= maxConditions) return;
+    trackNamedWebsiteEvent('home_audience_group_condition_added', { logic: 'and' });
     const nextId = Math.max(0, ...blocks.flatMap(block => block.rules.map(rule => rule.id))) + 1;
     onChange(blocks.map(block => block.id === blockId ? { ...block, rules: [...block.rules, makeRule(nextId)] } : block));
   };
   const addOr = () => {
     if (conditionCount >= maxConditions) return;
+    trackNamedWebsiteEvent('home_audience_group_condition_added', { logic: 'or' });
     const nextId = Math.max(0, ...blocks.flatMap(block => block.rules.map(rule => rule.id))) + 1;
     onChange([...blocks, makeBlock(blocks.length + 1, nextId)]);
   };
-  const remove = (blockId: number, ruleId: number) => onChange(blocks.map(block => block.id === blockId ? { ...block, rules: block.rules.filter(rule => rule.id !== ruleId) } : block).filter(block => block.rules.length));
+  const remove = (blockId: number, ruleId: number) => {
+    trackNamedWebsiteEvent('home_audience_group_condition_removed');
+    onChange(blocks.map(block => block.id === blockId ? { ...block, rules: block.rules.filter(rule => rule.id !== ruleId) } : block).filter(block => block.rules.length));
+  };
   return <Stack gap={1.5}>
-    {!blocks.length && <Box sx={{ p: { xs: 1.5, sm: 2 }, border: '1px dashed', borderColor: 'divider', borderRadius: 2, textAlign: 'center' }}><Typography fontWeight={600}>No conditions selected yet</Typography><Typography color="text.secondary" fontSize="0.85rem">Add a condition to define which users belong to this group.</Typography><Button type="button" variant="outlined" startIcon={<AddRounded />} onClick={() => onChange([makeBlock(1, 1)])} sx={{ mt: 1.2 }}>Add condition</Button></Box>}
+    {!blocks.length && <Box sx={{ p: { xs: 1.5, sm: 2 }, border: '1px dashed', borderColor: 'divider', borderRadius: 2, textAlign: 'center' }}><Typography fontWeight={600}>No conditions selected yet</Typography><Typography color="text.secondary" fontSize="0.85rem">Add a condition to define which users belong to this group.</Typography><Button type="button" variant="outlined" startIcon={<AddRounded />} onClick={() => { trackNamedWebsiteEvent('home_audience_group_condition_added', { logic: 'initial' }); onChange([makeBlock(1, 1)]); }} sx={{ mt: 1.2 }}>Add condition</Button></Box>}
     {blocks.map((block, blockIndex) => <Box key={block.id} sx={{ p: { xs: 1.25, sm: 1.5 }, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
       <Stack gap={1.2}>
         {block.rules.map((rule, ruleIndex) => <RuleRow key={rule.id} rule={rule} schema={schema} fields={fields} allFields={allFields} journeyScope={journeyScope} autoOpen={autoOpen && (!rule.filter || (blockIndex === 0 && ruleIndex === 0))} onChange={(key, value) => updateRule(block.id, rule.id, key, value)} onRemove={() => remove(block.id, rule.id)} />)}
@@ -202,13 +212,14 @@ function RuleRow({ rule, schema, fields, allFields, journeyScope, autoOpen = fal
       <MenuItem value="">Choose an operator</MenuItem>
       {field.conditions.map(item => <MenuItem key={item.key} value={item.key}>{item.label}</MenuItem>)}
     </Select>}
-    {isNotificationRecency ? <Stack direction="row" alignItems="center" gap={0.7} sx={{ flex: 1, minWidth: 0, flexWrap: { xs: 'wrap', md: 'nowrap' } }}><Typography component="span" whiteSpace="nowrap">{notificationRecencyPhrase(field)}</Typography><TextField size="small" type="number" inputProps={{ min: 1, step: 1, inputMode: 'numeric', 'aria-label': `${field?.label ?? 'Notification'} days` }} value={rule.value} onChange={event => onChange('value', event.target.value)} error={Boolean(rule.value) && !/^[1-9]\d*$/.test(rule.value.trim())} sx={{ width: 82, flex: '0 0 82px' }} /><Typography component="span" whiteSpace="nowrap">days</Typography></Stack> : isAnyJourney ? <Box sx={{ flex: 1, minWidth: { md: 190 }, px: 1.4, py: .85, border: '1px solid', borderColor: 'divider', borderRadius: 1, color: 'text.secondary' }}>Any journey</Box> : condition && valueType !== 'none' && (options.length ? <Select size="small" displayEmpty multiple={Boolean(condition.value.multiple)} value={selected} inputProps={{ 'aria-label': 'Condition value' }} onChange={event => {
+    {isNotificationRecency ? <Stack direction="row" alignItems="center" gap={0.7} sx={{ flex: 1, minWidth: 0, flexWrap: { xs: 'wrap', md: 'nowrap' } }}><Typography component="span" whiteSpace="nowrap">{notificationRecencyPhrase(field)}</Typography><TextField size="small" type="number" inputProps={{ min: 1, step: 1, inputMode: 'numeric', 'aria-label': `${field?.label ?? 'Notification'} days` }} value={rule.value} onChange={event => onChange('value', event.target.value)} onBlur={() => trackNamedWebsiteEvent('home_audience_group_condition_value_completed', { input_kind: 'integer', result: rule.value.trim() ? 'filled' : 'empty' })} error={Boolean(rule.value) && !/^[1-9]\d*$/.test(rule.value.trim())} sx={{ width: 82, flex: '0 0 82px' }} /><Typography component="span" whiteSpace="nowrap">days</Typography></Stack> : isAnyJourney ? <Box sx={{ flex: 1, minWidth: { md: 190 }, px: 1.4, py: .85, border: '1px solid', borderColor: 'divider', borderRadius: 1, color: 'text.secondary' }}>Any journey</Box> : condition && valueType !== 'none' && (options.length ? <Select size="small" displayEmpty multiple={Boolean(condition.value.multiple)} value={selected} inputProps={{ 'aria-label': 'Condition value' }} onChange={event => {
       const value = Array.isArray(event.target.value) ? event.target.value : [event.target.value];
+      trackNamedWebsiteEvent('home_audience_group_condition_value_selected', { input_kind: 'option', selection_count: value.filter(Boolean).length });
       onChange('value', value.map(String).join(','));
     }} renderValue={value => (Array.isArray(value) ? value : [value]).map(item => displayOptions.find(option => option.key === item)?.label ?? item).join(', ')} sx={{ minWidth: { md: 190 }, flex: 1 }}>
       <MenuItem value="">Choose a value</MenuItem>
       {displayOptions.map(option => <MenuItem key={option.key} value={option.key}>{option.label}</MenuItem>)}
-    </Select> : optionBacked ? <Stack sx={{ minWidth: { md: 190 }, flex: 1 }}><Select size="small" disabled value="" displayEmpty><MenuItem value="">No values available</MenuItem></Select><Typography color="text.secondary" fontSize="0.72rem" sx={{ mt: 0.35 }}>{emptyReason}</Typography></Stack> : <TextField size="small" type={valueType === 'integer' || valueType === 'number' ? 'number' : valueType === 'date' ? 'date' : 'text'} value={rule.value} placeholder={condition.value.unit ? `Enter ${condition.value.unit}` : 'Enter a value'} onChange={event => onChange('value', event.target.value)} sx={{ flex: 1 }} />)}
+    </Select> : optionBacked ? <Stack sx={{ minWidth: { md: 190 }, flex: 1 }}><Select size="small" disabled value="" displayEmpty><MenuItem value="">No values available</MenuItem></Select><Typography color="text.secondary" fontSize="0.72rem" sx={{ mt: 0.35 }}>{emptyReason}</Typography></Stack> : <TextField size="small" type={valueType === 'integer' || valueType === 'number' ? 'number' : valueType === 'date' ? 'date' : 'text'} value={rule.value} placeholder={condition.value.unit ? `Enter ${condition.value.unit}` : 'Enter a value'} onChange={event => onChange('value', event.target.value)} onBlur={() => trackNamedWebsiteEvent('home_audience_group_condition_value_completed', { input_kind: valueType ?? 'text', result: rule.value.trim() ? 'filled' : 'empty' })} sx={{ flex: 1 }} />)}
     <Button type="button" aria-label="Remove condition" onClick={onRemove} sx={{ minWidth: 40 }}><CloseRounded fontSize="small" /></Button>
     {incomplete && <Typography color="error" fontSize="0.78rem" sx={{ width: '100%' }}>{incompleteMessage}</Typography>}
   </Stack>;
@@ -282,8 +293,16 @@ export default function AudienceGroupAiFlow({ projectId, sdkIntegrated, trackedE
         rules: toBackendRules(blocks, schema),
       });
     },
-    onSuccess: group => { setError(null); setReviewing(false); onCreated(group); },
-    onError: cause => setError(cause instanceof Error ? cause.message : 'The audience group could not be created. Please try again.'),
+    onSuccess: group => {
+      trackNamedWebsiteEvent('home_audience_group_creation_succeeded', { result: 'succeeded' });
+      setError(null);
+      setReviewing(false);
+      onCreated(group);
+    },
+    onError: cause => {
+      trackNamedWebsiteEvent('home_audience_group_creation_failed', { error_category: analyticsErrorCategory(cause) });
+      setError(cause instanceof Error ? cause.message : 'The audience group could not be created. Please try again.');
+    },
   });
 
   if (schemaQuery.isLoading) return <Card sx={{ p: 2.5 }}><Stack gap={1.5}><Stack direction="row" gap={1.2} alignItems="center"><CircularProgress size={20} /><Typography>Loading the conditions available in this project…</Typography></Stack><Button type="button" onClick={onCancel}>Cancel</Button></Stack></Card>;
@@ -291,6 +310,7 @@ export default function AudienceGroupAiFlow({ projectId, sdkIntegrated, trackedE
   if (createMutation.data) return <Card sx={{ p: 2.5 }}><Stack gap={1.2}><Typography variant="h3">Audience group created</Typography><Typography><strong>{createMutation.data.name}</strong> is ready with {createMutation.data.memberCount ?? 0} matching users.</Typography><Button type="button" variant="contained" href={`/dashboard/users?tab=groups&groupId=${encodeURIComponent(createMutation.data.id)}`}>Open audience group</Button><Button type="button" onClick={onCancel}>Done</Button></Stack></Card>;
 
   const chooseGoal = (next: Goal) => {
+    trackNamedWebsiteEvent('home_audience_group_goal_selected', { goal: next });
     if (lastGoalRef.current !== next) {
       setBlocks(next === 'other' ? [] : [makeBlock(1, 1)]);
       reactivationSeededRef.current = false;
@@ -304,10 +324,10 @@ export default function AudienceGroupAiFlow({ projectId, sdkIntegrated, trackedE
     setReviewing(false);
     setError(null);
   };
-  const chooseBranch = (next: string) => { setBranch(next); setJourneyScope(null); setBlocks([makeBlock(1, 1)]); setReviewing(false); };
-  const chooseJourneyActivity = () => { setBranch('journey-scope'); setJourneyScope(null); setBlocks([]); setReviewing(false); };
-  const chooseJourneyScope = (next: 'any' | 'specific') => { setJourneyScope(next); setBranch(`journey-${next}`); setBlocks([makeBlock(1, 1)]); setReviewing(false); };
-  const chooseProfileCategory = (next: ProfileCategory) => { setProfileCategory(next); setBranch(''); setBlocks([makeBlock(1, 1)]); setReviewing(false); };
+  const chooseBranch = (next: string) => { trackNamedWebsiteEvent('home_audience_group_branch_selected', { branch: next }); setBranch(next); setJourneyScope(null); setBlocks([makeBlock(1, 1)]); setReviewing(false); };
+  const chooseJourneyActivity = () => { trackNamedWebsiteEvent('home_audience_group_branch_selected', { branch: 'journey' }); setBranch('journey-scope'); setJourneyScope(null); setBlocks([]); setReviewing(false); };
+  const chooseJourneyScope = (next: 'any' | 'specific') => { trackNamedWebsiteEvent('home_audience_group_journey_scope_selected', { scope: next }); setJourneyScope(next); setBranch(`journey-${next}`); setBlocks([makeBlock(1, 1)]); setReviewing(false); };
+  const chooseProfileCategory = (next: ProfileCategory) => { trackNamedWebsiteEvent('home_audience_group_profile_category_selected', { category: next }); setProfileCategory(next); setBranch(''); setBlocks([makeBlock(1, 1)]); setReviewing(false); };
   const conditionContext = goal === 'behavior'
     ? ({ events: 'Product events', lifecycle: 'Lifecycle segment status', journey: 'Journey activity', 'journey-any': 'Journey activity', 'journey-specific': 'Journey activity' } as Record<string, string>)[branch] ?? 'Behavior'
     : goal === 'profile'
@@ -324,12 +344,14 @@ export default function AudienceGroupAiFlow({ projectId, sdkIntegrated, trackedE
   };
   const startOtherRules = () => {
     if (!otherDescription.trim()) return;
+    trackNamedWebsiteEvent('home_audience_group_custom_intent_submitted');
     setBranch('other');
     setBlocks([makeBlock(1, 1)]);
     setReviewing(false);
     setError(null);
   };
   const openReview = () => {
+    trackNamedWebsiteEvent('home_audience_group_rules_review_opened', { goal: goal ?? 'unknown', rule_count: validRuleCount(blocks, schema) });
     if (!reviewSuggestionsAppliedRef.current && goal) {
       const suggestions = audienceSuggestions(goal, blocks, schema, otherDescription);
       setGroupName(current => current.trim() ? current : suggestions.name);
@@ -374,7 +396,7 @@ export default function AudienceGroupAiFlow({ projectId, sdkIntegrated, trackedE
           <Button type="button" onClick={onCancel}>Cancel</Button>
         </Stack>
       </Stack>}
-      {reviewing && <Stack gap={1.5}><Stack direction="row" justifyContent="space-between"><Box><Typography fontWeight={600}>Review rules for {conditionContext}</Typography><Typography color="text.secondary" fontSize="0.82rem">Selected goal: {goals.find(item => item.id === goal)?.label}</Typography></Box><Button type="button" startIcon={<ArrowBackRounded />} onClick={() => setReviewing(false)}>Edit rules</Button></Stack><Stack gap={.7}>{blocks.flatMap(block => block.rules.filter(rule => isRuleComplete(rule, schema))).map(rule => <Typography key={rule.id}>• {readableRule(rule, schema)}</Typography>)}</Stack><Divider /><TextField required label="Group name" value={groupName} onChange={event => setGroupName(event.target.value)} error={reviewing && !groupName.trim()} helperText={!groupName.trim() ? 'Enter a name for this audience group.' : ' '} /><TextField label="Description (optional)" value={description} onChange={event => setDescription(event.target.value)} multiline minRows={2} /><Button type="button" variant="contained" onClick={() => { if (!groupName.trim()) { setError('Enter a group name before creating the audience group.'); return; } setError(null); createMutation.mutate(); }} disabled={!groupName.trim() || !hasRules || incompleteRules > 0 || createMutation.isPending}>{createMutation.isPending ? <CircularProgress size={20} color="inherit" /> : 'Create audience group'}</Button>{error && <Alert severity="error">{error}</Alert>}<Button type="button" onClick={onCancel}>Cancel</Button></Stack>}
+      {reviewing && <Stack gap={1.5}><Stack direction="row" justifyContent="space-between"><Box><Typography fontWeight={600}>Review rules for {conditionContext}</Typography><Typography color="text.secondary" fontSize="0.82rem">Selected goal: {goals.find(item => item.id === goal)?.label}</Typography></Box><Button type="button" startIcon={<ArrowBackRounded />} onClick={() => { trackNamedWebsiteEvent('home_audience_group_rules_edit_opened'); setReviewing(false); }}>Edit rules</Button></Stack><Stack gap={.7}>{blocks.flatMap(block => block.rules.filter(rule => isRuleComplete(rule, schema))).map(rule => <Typography key={rule.id}>• {readableRule(rule, schema)}</Typography>)}</Stack><Divider /><TextField required label="Group name" value={groupName} onChange={event => setGroupName(event.target.value)} error={reviewing && !groupName.trim()} helperText={!groupName.trim() ? 'Enter a name for this audience group.' : ' '} /><TextField label="Description (optional)" value={description} onChange={event => setDescription(event.target.value)} multiline minRows={2} /><Button type="button" variant="contained" onClick={() => { if (!groupName.trim()) { setError('Enter a group name before creating the audience group.'); return; } trackNamedWebsiteEvent('home_audience_group_creation_submitted', { goal: goal ?? 'unknown', rule_count: validRuleCount(blocks, schema) }); setError(null); createMutation.mutate(); }} disabled={!groupName.trim() || !hasRules || incompleteRules > 0 || createMutation.isPending}>{createMutation.isPending ? <CircularProgress size={20} color="inherit" /> : 'Create audience group'}</Button>{error && <Alert severity="error">{error}</Alert>}<Button type="button" onClick={onCancel}>Cancel</Button></Stack>}
     </Stack>
   </Card>;
 }

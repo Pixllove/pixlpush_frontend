@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Toast } from '@/components/auth/AuthFeedback';
 import { notificationKeys, useNotificationPreferences, useUpdateNotificationPreference } from '@/hooks/notifications/use-notifications';
 import type { NotificationCategory, NotificationPreference } from '@/types/notifications';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 const rows: Array<{ category: NotificationCategory; title: string; description: string }> = [
   { category: 'account', title: 'Account activity', description: 'Welcome messages, profile changes and account lifecycle updates.' },
@@ -34,6 +35,15 @@ export default function NotificationPreferences({ embedded = false }: { embedded
 
   const togglePreference = (category: NotificationCategory, channel: NotificationChannel, checked: boolean) => {
     const key = `${category}:${channel}`;
+    trackNamedWebsiteEvent('notification_preference_changed', {
+      category,
+      channel: channel === 'inAppEnabled' ? 'in_app' : 'email',
+      state: checked ? 'enabled' : 'disabled',
+    });
+    trackNamedWebsiteEvent('notification_preference_update_started', {
+      category,
+      channel: channel === 'inAppEnabled' ? 'in_app' : 'email',
+    });
     setOptimisticValues((current) => ({ ...current, [key]: checked }));
     setPendingKeys((current) => ({ ...current, [key]: true }));
     void update.mutateAsync({ category, [channel]: checked })
@@ -52,10 +62,20 @@ export default function NotificationPreferences({ embedded = false }: { embedded
             ? `You’ll now receive these updates in ${channel === 'inAppEnabled' ? 'PixlPush' : 'your email'}.`
             : `You won’t receive these updates in ${channel === 'inAppEnabled' ? 'PixlPush' : 'your email'}.`,
         });
+        trackNamedWebsiteEvent('notification_preference_update_succeeded', {
+          category,
+          channel: channel === 'inAppEnabled' ? 'in_app' : 'email',
+          state: checked ? 'enabled' : 'disabled',
+        });
       })
-      .catch(() => {
+      .catch((error) => {
         setOptimisticValues((current) => removeOptimisticValue(current, key));
         setToast({ severity: 'error', message: 'We couldn’t save that setting. Please try again.' });
+        trackNamedWebsiteEvent('notification_preference_update_failed', {
+          category,
+          channel: channel === 'inAppEnabled' ? 'in_app' : 'email',
+          error_category: analyticsErrorCategory(error),
+        });
       })
       .finally(() => {
         setPendingKeys((current) => removeOptimisticValue(current, key));

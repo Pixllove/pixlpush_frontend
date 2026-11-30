@@ -61,6 +61,7 @@ import type {
   ImportPreview,
   UserImport,
 } from "@/types/project";
+import { analyticsErrorCategory, trackWebsiteEvent } from '@/lib/analytics/events';
 
 /** A backend target field (`email`, `properties.phone`, …) or `ignore`. */
 type Field = string;
@@ -255,6 +256,7 @@ export default function UserImportDialog({
           .then((job) => {
             setImportJob(job);
             if (job.status === "completed") {
+              trackWebsiteEvent('user_import_succeeded', { method: importMethod, row_count: job.processedRows });
               queryClient.invalidateQueries({
                 queryKey: ["projects", "users"],
               });
@@ -263,6 +265,7 @@ export default function UserImportDialog({
               });
               loadHistory();
             }
+            if (job.status === "failed") trackWebsiteEvent('user_import_failed', { method: importMethod, error_category: 'server' });
           })
           .catch(() => setImportJob({ ...importJob })),
       2000,
@@ -296,6 +299,9 @@ export default function UserImportDialog({
     setError("");
   };
   const close = () => {
+    if (step > 0 && importJob?.status !== 'completed' && importJob?.status !== 'failed') {
+      trackWebsiteEvent('user_import_cancelled', { method: importMethod, step_name: `step_${step + 1}` });
+    }
     reset();
     onClose();
   };
@@ -326,6 +332,7 @@ export default function UserImportDialog({
     setUploadProgress(0);
     setIsUploading(true);
     setError("");
+    trackWebsiteEvent('user_import_started', { method: importMethod });
     const progressTimer = window.setInterval(
       () => setUploadProgress((current) => Math.min(current + 8, 88)),
       80,
@@ -345,6 +352,7 @@ export default function UserImportDialog({
       );
       setUploadProgress(100);
     } catch (cause) {
+      trackWebsiteEvent('user_import_failed', { method: importMethod, error_category: analyticsErrorCategory(cause) });
       setError(
         (cause as ApiError).message ?? "Upload failed. Please try again.",
       );

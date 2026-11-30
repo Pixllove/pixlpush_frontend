@@ -7,6 +7,7 @@ import { analyzeSendingDomain, startManualConnection, startProviderConnection } 
 import { domainErrorMessage } from '@/lib/sending-domains/errors';
 import type { DomainAnalysis, SendingDomain } from '@/types/sending-domain';
 import { redirectToProvider, rememberConnection } from './connection';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 interface Props {
   projectId: string;
@@ -27,14 +28,21 @@ export default function DomainAnalysisDialog({ projectId, domain, onClose, onCha
   const [phase, setPhase] = useState<Phase>({ kind: 'intro' });
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const closeDialog = () => {
+    trackNamedWebsiteEvent('sending_domain_analysis_cancelled', { phase: phase.kind });
+    onClose();
+  };
 
   const analyze = useCallback(async () => {
+    trackNamedWebsiteEvent('sending_domain_analysis_started');
     setPhase({ kind: 'analyzing' });
     setActionError(null);
     try {
       const result = await analyzeSendingDomain(projectId, domain.id);
+      trackNamedWebsiteEvent('sending_domain_analysis_succeeded', { provider_detected: Boolean(result.analysis.providerName) });
       setPhase({ kind: 'result', analysis: result.analysis });
     } catch (e) {
+      trackNamedWebsiteEvent('sending_domain_analysis_failed', { error_category: analyticsErrorCategory(e) });
       setPhase({ kind: 'error', message: domainErrorMessage(e) });
     } finally {
       onChanged();
@@ -43,6 +51,7 @@ export default function DomainAnalysisDialog({ projectId, domain, onClose, onCha
   }, [projectId, domain.id]);
 
   const connectAutomatically = async (provider: string) => {
+    trackNamedWebsiteEvent('sending_domain_provider_connection_started', { method: 'automatic' });
     setBusy(true);
     setActionError(null);
     try {
@@ -51,6 +60,7 @@ export default function DomainAnalysisDialog({ projectId, domain, onClose, onCha
       setPhase({ kind: 'redirecting' });
       redirectToProvider(authorizationUrl);
     } catch (e) {
+      trackNamedWebsiteEvent('sending_domain_provider_connection_failed', { method: 'automatic', error_category: analyticsErrorCategory(e) });
       setActionError(domainErrorMessage(e));
       onChanged();
     } finally {
@@ -59,13 +69,16 @@ export default function DomainAnalysisDialog({ projectId, domain, onClose, onCha
   };
 
   const connectManually = async () => {
+    trackNamedWebsiteEvent('sending_domain_provider_connection_started', { method: 'manual' });
     setBusy(true);
     setActionError(null);
     try {
       const updated = await startManualConnection(projectId, domain.id);
       onChanged();
       onManual(updated);
+      trackNamedWebsiteEvent('sending_domain_provider_connection_succeeded', { method: 'manual' });
     } catch (e) {
+      trackNamedWebsiteEvent('sending_domain_provider_connection_failed', { method: 'manual', error_category: analyticsErrorCategory(e) });
       setActionError(domainErrorMessage(e));
     } finally {
       setBusy(false);
@@ -78,9 +91,9 @@ export default function DomainAnalysisDialog({ projectId, domain, onClose, onCha
   const host = phase.kind === 'result' ? phase.analysis.providerName : null;
 
   return (
-    <Dialog className="domain-connect-dialog" open onClose={busy || phase.kind === 'redirecting' ? undefined : onClose} fullWidth maxWidth="xs">
+    <Dialog className="domain-connect-dialog" open onClose={busy || phase.kind === 'redirecting' ? undefined : closeDialog} fullWidth maxWidth="xs">
       <DialogTitle className="domain-connect-dialog-title">
-        <IconButton className="domain-connect-close" aria-label="Close" onClick={onClose} disabled={busy || phase.kind === 'redirecting'}>
+        <IconButton className="domain-connect-close" aria-label="Close" onClick={closeDialog} disabled={busy || phase.kind === 'redirecting'}>
           <CloseRounded />
         </IconButton>
         {phase.kind !== 'analyzing' && <>

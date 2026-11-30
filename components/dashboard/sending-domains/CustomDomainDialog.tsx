@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, Stack, TextField, Typography } from '@mui/material';
+import { trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 interface Props {
   open: boolean;
@@ -15,13 +16,14 @@ export default function CustomDomainDialog({ open, domain, onClose, onAdd }: Pro
   const valid = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(prefix.trim());
 
   const close = () => {
+    trackNamedWebsiteEvent('sending_domain_custom_domain_cancelled');
     setPrefix('');
     onClose();
   };
 
   return (
     <Dialog open={open} onClose={close} fullWidth maxWidth="sm">
-      <form onSubmit={(event) => { event.preventDefault(); if (valid) onAdd(prefix.trim()); }}>
+      <form onSubmit={(event) => { event.preventDefault(); if (!valid) return; trackNamedWebsiteEvent('sending_domain_custom_domain_submitted'); onAdd(prefix.trim()); }}>
         <DialogTitle>Connect your custom sending domain</DialogTitle>
         <DialogContent>
           <Stack gap={2} sx={{ pt: 1 }}>

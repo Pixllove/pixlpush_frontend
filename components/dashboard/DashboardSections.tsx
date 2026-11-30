@@ -114,6 +114,7 @@ import SearchField from "./SearchField";
 import EmptyState, { listEmpty } from "./EmptyState";
 import HomeCommandCenter from "./HomeCommandCenter";
 import PremiumWorkspaceTabs from "./PremiumWorkspaceTabs";
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from "@/lib/analytics/events";
 
 const safeFormAudienceReturnTo = (value: string | null) =>
   value && /^\/dashboard\/forms\/[^/?]+\/edit\?step=audience$/.test(value) ? value : null;
@@ -807,25 +808,31 @@ export function UsersSection() {
   const deleteSegment = useMutation({
     mutationFn: (segmentId: string) =>
       lifecycleSegmentsApi.delete(active!.id, segmentId),
-    onSuccess: () => {
+    onSuccess: (_result, segmentId) => {
+      trackNamedWebsiteEvent("lifecycle_segment_delete_succeeded", { segment_id: segmentId });
       queryClient.invalidateQueries({
         queryKey: ["projects", "lifecycle-segments", active?.id],
       });
       queryClient.invalidateQueries({ queryKey: ["projects", "users"] });
     },
+    onError: (cause, segmentId) => trackNamedWebsiteEvent("lifecycle_segment_delete_failed", { segment_id: segmentId, error_category: analyticsErrorCategory(cause) }),
   });
   const deleteGroup = useMutation({
     mutationFn: (groupId: string) =>
       audienceGroupsApi.delete(active!.id, groupId),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
+    onSuccess: (_result, groupId) => {
+      trackNamedWebsiteEvent("audience_group_delete_succeeded", { group_id: groupId });
+      return queryClient.invalidateQueries({
         queryKey: ["projects", "audience-groups", active?.id],
-      }),
+      });
+    },
+    onError: (cause, groupId) => trackNamedWebsiteEvent("audience_group_delete_failed", { group_id: groupId, error_category: analyticsErrorCategory(cause) }),
   });
   const createGroup = useMutation({
     mutationFn: (input: { name: string; description: string }) =>
       audienceGroupsApi.create(active!.id, input),
     onSuccess: (group) => {
+      trackNamedWebsiteEvent("audience_group_create_succeeded", { group_id: group.id });
       queryClient.invalidateQueries({
         queryKey: ["projects", "audience-groups", active?.id],
       });
@@ -835,6 +842,7 @@ export function UsersSection() {
       if (returnTo) router.push(`${returnTo}&newGroupId=${encodeURIComponent(group.id)}`);
       else router.push(`/dashboard/users/groups/${group.id}?tab=groups`);
     },
+    onError: (cause) => trackNamedWebsiteEvent("audience_group_create_failed", { error_category: analyticsErrorCategory(cause) }),
   });
   const createSegment = useMutation({
     mutationFn: (input: {
@@ -848,6 +856,7 @@ export function UsersSection() {
         rules: input.rules,
       }),
     onSuccess: (segment) => {
+      trackNamedWebsiteEvent("lifecycle_segment_create_succeeded", { segment_id: segment.id });
       queryClient.invalidateQueries({
         queryKey: ["projects", "lifecycle-segments", active?.id],
       });
@@ -855,6 +864,7 @@ export function UsersSection() {
       setSegmentSdk(undefined);
       router.push(`/dashboard/users/segments/${segment.id}?tab=segments`);
     },
+    onError: (cause) => trackNamedWebsiteEvent("lifecycle_segment_create_failed", { error_category: analyticsErrorCategory(cause) }),
   });
   useEffect(() => setUserCursors([]), [appliedUserSearch, userFilter, active?.id]);
   useEffect(() => {
@@ -909,6 +919,7 @@ export function UsersSection() {
   const users = usersQuery.data?.users ?? [];
   const formatDate = (value: string | null) => value ? formatUserDateTime(value) : "Never";
   const handleTabChange = (nextTab: "users" | "segments" | "groups") => {
+    trackNamedWebsiteEvent("users_view_changed", { view_name: nextTab });
     setTab(nextTab);
     const params = new URLSearchParams(searchParams.toString());
     if (nextTab === "users") params.delete("tab");
@@ -923,6 +934,7 @@ export function UsersSection() {
   // importer skips them, so the file can be re-imported as-is.
   const exportUsers = async () => {
     if (!active || exporting) return;
+    trackNamedWebsiteEvent("users_export_started", { filter: userFilter });
     setExporting(true);
     try {
       const all: EndUser[] = [];
@@ -942,7 +954,9 @@ export function UsersSection() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
+      trackNamedWebsiteEvent("users_export_succeeded", { user_count: all.length, filter: userFilter });
     } catch {
+      trackNamedWebsiteEvent("users_export_failed", { filter: userFilter, error_category: "unknown" });
       setExportError("We couldn't export your users right now. Please try again.");
     } finally {
       setExporting(false);
@@ -1095,6 +1109,7 @@ export function UsersSection() {
           className="group-delete-button"
           disabled={deleteSegment.isPending}
           onClick={() => {
+            trackNamedWebsiteEvent("lifecycle_segment_delete_started", { segment_id: row.id });
             if (
               window.confirm(
                 `Delete the segment "${row.name}"? Its users are kept; they just lose this classification.`,
@@ -1201,6 +1216,7 @@ export function UsersSection() {
             className="group-delete-button"
             disabled={deleteGroup.isPending}
             onClick={() => {
+              trackNamedWebsiteEvent("audience_group_delete_started", { group_id: row.id });
               if (window.confirm(`Delete ${row.name}?`))
                 deleteGroup.mutate(row.id);
             }}
@@ -1490,7 +1506,7 @@ export function UsersSection() {
               <Button
                 variant="contained"
                 startIcon={<AddRounded />}
-                onClick={() => setCreateSegmentOpen(true)}
+                onClick={() => { trackNamedWebsiteEvent("lifecycle_segment_create_started", { source: "users_segments" }); setCreateSegmentOpen(true); }}
               >
                 Create segment
               </Button>
@@ -1571,7 +1587,7 @@ export function UsersSection() {
             <Button
               variant="contained"
               startIcon={<AddRounded />}
-              onClick={() => setCreateGroupOpen(true)}
+              onClick={() => { trackNamedWebsiteEvent("audience_group_create_started", { source: "users_groups" }); setCreateGroupOpen(true); }}
             >
               Create group
             </Button>
@@ -1639,14 +1655,16 @@ export function UsersSection() {
         open={createGroupOpen}
         onClose={() => {
           if (createGroup.isPending) return;
+          if (createGroupOpen) trackNamedWebsiteEvent("audience_group_create_cancelled", { source: "users_groups" });
           setCreateGroupOpen(false);
           const returnTo = safeFormAudienceReturnTo(searchParams.get("returnTo"));
           if (returnTo) router.push(returnTo);
           else if (searchParams.get("createGroup") === "1") router.replace("/dashboard/users?tab=groups", { scroll: false });
         }}
-        onCreate={(name, description) =>
-          createGroup.mutate({ name, description })
-        }
+        onCreate={(name, description) => {
+          trackNamedWebsiteEvent("audience_group_create_submitted", { source: "users_groups" });
+          createGroup.mutate({ name, description });
+        }}
         loading={createGroup.isPending}
         error={
           createGroup.isError
@@ -1658,13 +1676,17 @@ export function UsersSection() {
         open={createSegmentOpen}
         onClose={() => {
           if (!createSegment.isPending) {
+            if (createSegmentOpen) trackNamedWebsiteEvent("lifecycle_segment_create_cancelled", { source: "users_segments" });
             setCreateSegmentOpen(false);
             setSegmentSdk(undefined);
           }
         }}
         selectedSdk={segmentSdk}
         onSdkSelect={setSegmentSdk}
-        onCreate={(input) => createSegment.mutate(input)}
+        onCreate={(input) => {
+          trackNamedWebsiteEvent("lifecycle_segment_create_submitted", { sdk: segmentSdk ?? "unknown" });
+          createSegment.mutate(input);
+        }}
         events={segmentEventsQuery.data?.events}
         eventsLoading={segmentEventsQuery.isPending || segmentEventsQuery.isFetching}
         loading={createSegment.isPending}
@@ -1889,6 +1911,7 @@ function EmailDataSection() {
       <PremiumWorkspaceTabs
         value={tab}
         onChange={(value) => {
+          trackNamedWebsiteEvent("push_workspace_view_changed", { view_name: value });
           setTab(value);
           setPage(1);
           void queryClient.invalidateQueries({
@@ -2326,6 +2349,7 @@ function PushSection() {
         : pushApi.campaigns.delete(active.id, id);
     },
     onSuccess: (_result, variables) => {
+      trackNamedWebsiteEvent(variables.kind === "duplicate" ? "push_item_duplicate_succeeded" : "push_item_remove_succeeded", { item_id: variables.id, view_name: tab });
       setDeleteTarget(null);
       setToast({
         message:
@@ -2340,31 +2364,50 @@ function PushSection() {
         queryClient.invalidateQueries({ queryKey: ["projects", active.id, "journey-push-template-details"] });
       }
     },
-    onError: (cause: Error) =>
-      setToast({
+    onError: (cause: Error, variables) => {
+      trackNamedWebsiteEvent(variables.kind === "duplicate" ? "push_item_duplicate_failed" : "push_item_remove_failed", { item_id: variables.id, view_name: tab, error_category: analyticsErrorCategory(cause) });
+      return setToast({
         message: cause.message || "Could not delete this item.",
         severity: "error",
-      }),
+      });
+    },
   });
   const openNewComposer = (next: "campaign" | "template") => {
+    trackNamedWebsiteEvent("push_composer_opened", { mode: next, source: "push_workspace" });
     setEditingTemplateId(null);
     setEditingDraftId(null);
     setComposer(next);
   };
   const openTemplate = (templateId: string) => {
+    trackNamedWebsiteEvent("push_editor_opened", { item_id: templateId, mode: "template" });
     setEditingTemplateId(templateId);
     setEditingDraftId(null);
     setComposer("template");
   };
   const openDraft = (draftId: string) => {
+    trackNamedWebsiteEvent("push_editor_opened", { item_id: draftId, mode: "campaign" });
     setEditingTemplateId(null);
     setEditingDraftId(draftId);
     setComposer("campaign");
   };
   const closeComposer = () => {
+    trackNamedWebsiteEvent("push_composer_closed", { mode: composer ?? "unknown" });
     setEditingTemplateId(null);
     setEditingDraftId(null);
     setComposer(null);
+  };
+  const changePushPage = (direction: "next" | "previous") => {
+    setPage((current) => {
+      const next = direction === "next" ? current + 1 : Math.max(1, current - 1);
+      if (next !== current) {
+        trackNamedWebsiteEvent("push_workspace_page_changed", {
+          view_name: tab,
+          direction,
+          page_number: next,
+        });
+      }
+      return next;
+    });
   };
   if (composer)
     return (
@@ -2463,7 +2506,10 @@ function PushSection() {
               event.stopPropagation();
               if (tab === "templates") openTemplate(row.id);
               else if (tab === "drafts") openDraft(row.id);
-              else router.push(`/dashboard/push?tab=${tab}&highlight=${row.id}`);
+              else {
+                trackNamedWebsiteEvent("push_sent_item_opened", { view_name: tab });
+                router.push(`/dashboard/push?tab=${tab}&highlight=${row.id}`);
+              }
             }}
             aria-label={
               tab === "templates" ? `Edit ${row.name}` : `Open ${row.name}`
@@ -2591,9 +2637,7 @@ function PushSection() {
               size="small"
               className="duplicate-action"
               aria-label={`Duplicate ${row.name}`}
-              onClick={() =>
-                actionMutation.mutate({ kind: "duplicate", id: row.id })
-              }
+              onClick={() => { trackNamedWebsiteEvent("push_item_duplicate_started", { item_id: row.id, view_name: tab }); actionMutation.mutate({ kind: "duplicate", id: row.id }); }}
               disabled={actionMutation.isPending}
             >
               <ContentCopyRounded fontSize="small" />
@@ -2605,7 +2649,7 @@ function PushSection() {
             aria-label={
               tab === "send" ? `Cancel ${row.name}` : `Delete ${row.name}`
             }
-            onClick={() => setDeleteTarget({ id: row.id, name: row.name })}
+            onClick={() => { trackNamedWebsiteEvent("push_item_remove_started", { item_id: row.id, view_name: tab }); setDeleteTarget({ id: row.id, name: row.name }); }}
             disabled={actionMutation.isPending}
           >
             <DeleteOutlineRounded fontSize="small" />
@@ -2654,14 +2698,20 @@ function PushSection() {
           <Button
             variant="contained"
             startIcon={<SendRounded />}
-            onClick={() => openNewComposer("campaign")}
+            onClick={() => {
+              trackNamedWebsiteEvent("push_campaign_create_clicked");
+              openNewComposer("campaign");
+            }}
           >
             Create push campaign
           </Button>
           <Button
             variant="outlined"
             startIcon={<GridViewRounded />}
-            onClick={() => openNewComposer("template")}
+            onClick={() => {
+              trackNamedWebsiteEvent("push_reusable_create_clicked");
+              openNewComposer("template");
+            }}
           >
             Create reusable notification
           </Button>
@@ -2670,6 +2720,7 @@ function PushSection() {
       <PremiumWorkspaceTabs
         value={tab}
         onChange={(value) => {
+          trackNamedWebsiteEvent("push_workspace_view_changed", { view_name: value });
           setTab(value);
           setPage(1);
           void queryClient.invalidateQueries({
@@ -2712,6 +2763,11 @@ function PushSection() {
               value={search}
               onChange={setSearch}
               onSearch={(value) => {
+                trackNamedWebsiteEvent("push_workspace_search_submitted", {
+                  view_name: tab,
+                  has_query: Boolean(value.trim()),
+                  query_length: value.trim().length,
+                });
                 setAppliedSearch(value);
                 setPage(1);
               }}
@@ -2721,6 +2777,10 @@ function PushSection() {
               size="small"
               defaultValue="recent"
               className="filter-select"
+              onChange={(event) => trackNamedWebsiteEvent("push_workspace_sort_changed", {
+                view_name: tab,
+                sort_by: event.target.value,
+              })}
             >
               <MenuItem value="recent">Recently updated</MenuItem>
               <MenuItem value="name">Name</MenuItem>
@@ -2762,12 +2822,16 @@ function PushSection() {
                   : "Notifications appear here once they have been sent.",
             search: appliedSearch,
             onClear: () => {
+              trackNamedWebsiteEvent("push_empty_search_cleared", { view_name: tab });
               setSearch("");
               setAppliedSearch("");
               setPage(1);
             },
             error: activeQuery.isError && "Could not load push notifications",
-            onRetry: () => activeQuery.refetch(),
+            onRetry: () => {
+              trackNamedWebsiteEvent("push_workspace_retry_clicked", { view_name: tab });
+              return activeQuery.refetch();
+            },
           })}
           showMenu={false}
           highlightedRowId={highlightedId}
@@ -2781,8 +2845,8 @@ function PushSection() {
             activeQuery.data &&
             page * activeQuery.data.limit < activeQuery.data.total,
           )}
-          onPreviousPage={() => setPage((current) => Math.max(1, current - 1))}
-          onNextPage={() => setPage((current) => current + 1)}
+          onPreviousPage={() => changePushPage("previous")}
+          onNextPage={() => changePushPage("next")}
           page={page}
           serverPageSize={25}
           onRowClick={
@@ -2796,11 +2860,13 @@ function PushSection() {
       </Card>
       <DeleteConfirmDialog
         open={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
+        onClose={() => { if (deleteTarget) trackNamedWebsiteEvent("push_item_remove_cancelled", { item_id: deleteTarget.id, view_name: tab }); setDeleteTarget(null); }}
         loading={actionMutation.isPending}
         onConfirm={() => {
-          if (deleteTarget)
+          if (deleteTarget) {
+            trackNamedWebsiteEvent("push_item_remove_submitted", { item_id: deleteTarget.id, view_name: tab });
             actionMutation.mutate({ kind: "remove", id: deleteTarget.id });
+          }
         }}
         title={`Delete "${deleteTarget?.name ?? "item"}"?`}
         description={tab === "templates"

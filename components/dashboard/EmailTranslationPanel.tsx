@@ -12,6 +12,7 @@ import {
   Typography,
 } from "@mui/material";
 import { emailApi } from "@/lib/projects/api";
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from "@/lib/analytics/events";
 
 export const EMAIL_TRANSLATION_LANGUAGES = [
   "Arabic",
@@ -93,11 +94,13 @@ export default function EmailTranslationPanel({
   }, [fallback, fallbackLanguage, onFallbackChange]);
   const toggleLanguage = (name: string) => {
     const code = languageCodes[name];
+    trackNamedWebsiteEvent("email_translation_language_changed", { language: code, state: selectedLanguages.includes(code) ? "disabled" : "enabled" });
     setSelectedLanguages((current) => current.includes(code)
       ? current.filter((item) => item !== code)
       : [...current, code]);
   };
   const chooseLanguage = (code: string) => {
+    trackNamedWebsiteEvent("email_translation_language_selected", { language: code });
     setCurrentLanguage(code);
     onLanguageChange?.(code);
     const translation = translations[code];
@@ -106,20 +109,25 @@ export default function EmailTranslationPanel({
   };
   const translate = async () => {
     if (!selectedLanguages.length) {
+      trackNamedWebsiteEvent("email_translation_failed", { error_category: "validation", language_count: 0 });
       onNotice("Select at least one language to translate.");
       return;
     }
     if (!projectId || subject === undefined || html === undefined) {
+      trackNamedWebsiteEvent("email_translation_started", { language_count: selectedLanguages.length, mode: "preview" });
       setTranslatedLanguages(selectedLanguages);
       setCurrentLanguage(selectedLanguages[0]);
       onNotice(`Translated into ${selectedLanguages.length} selected language${selectedLanguages.length === 1 ? "" : "s"}.`);
+      trackNamedWebsiteEvent("email_translation_succeeded", { language_count: selectedLanguages.length, mode: "preview" });
       return;
     }
     if (!subject.trim() || !html.trim()) {
+      trackNamedWebsiteEvent("email_translation_failed", { error_category: "validation", language_count: selectedLanguages.length });
       onNotice("Add a subject and email content before translating.");
       return;
     }
     setLoading(true);
+    trackNamedWebsiteEvent("email_translation_started", { language_count: selectedLanguages.length, mode });
     try {
       const sourceHtml = getHtml ? await getHtml() : html;
       setSourceTranslation({ subject, html: sourceHtml });
@@ -145,7 +153,9 @@ export default function EmailTranslationPanel({
         onApplyTranslation?.(completed[0], nextTranslations[completed[0]]);
       }
       onNotice(`Translated into ${completed.length} selected language${completed.length === 1 ? "" : "s"}.`);
+      trackNamedWebsiteEvent("email_translation_succeeded", { language_count: completed.length, mode });
     } catch (error) {
+      trackNamedWebsiteEvent("email_translation_failed", { error_category: analyticsErrorCategory(error), language_count: selectedLanguages.length });
       onNotice(error && typeof error === "object" && "message" in error
         ? String((error as { message?: unknown }).message)
         : "Translation failed. Please try again.");

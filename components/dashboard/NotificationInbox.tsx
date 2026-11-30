@@ -50,6 +50,7 @@ import {
 } from '@/hooks/notifications/use-notifications';
 import type { AccountNotification, NotificationCategory, NotificationRecipient } from '@/types/notifications';
 import { formatUserDateTime } from '@/lib/timezone';
+import { trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 const categoryLabels: Record<NotificationCategory, string> = {
   account: 'Account',
@@ -175,6 +176,7 @@ function NotificationRow({
   const isUnread = !item.readAt;
 
   const open = async () => {
+    trackNamedWebsiteEvent('notification_opened', { category: notification.category, notification_type: notification.type, has_destination: Boolean(href), compact });
     if (isUnread) read.mutate(notification.id);
     const supportTicketId = supportChatTicketId(notification);
     if (supportTicketId) {
@@ -244,6 +246,7 @@ function NotificationRow({
           disabled={dismiss.isPending}
           onClick={(event) => {
             event.stopPropagation();
+            trackNamedWebsiteEvent('notification_dismissed', { category: notification.category, notification_type: notification.type, compact });
             dismiss.mutate(notification.id);
           }}
           sx={{ position: 'absolute', right: 10, top: 10, opacity: { xs: 1, sm: 0 }, bgcolor: '#fff', border: '1px solid', borderColor: 'divider', '&:hover': { bgcolor: '#f5f3f7' }, transition: 'opacity .15s ease' }}
@@ -320,8 +323,8 @@ export default function NotificationInbox({
               <span className="notification-inbox-count-dot" aria-hidden="true" />
               {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
             </Box>
-            <Button size="small" variant="outlined" startIcon={<RefreshRounded />} onClick={() => void notifications.refetch()} disabled={notifications.isFetching}>Refresh</Button>
-            <Button size="small" variant="text" startIcon={<CheckRounded />} onClick={() => markAll.mutate(undefined)} disabled={markAll.isPending}>Mark all read</Button>
+            <Button size="small" variant="outlined" startIcon={<RefreshRounded />} onClick={() => { trackNamedWebsiteEvent('notification_inbox_refreshed', { compact }); void notifications.refetch(); }} disabled={notifications.isFetching}>Refresh</Button>
+            <Button size="small" variant="text" startIcon={<CheckRounded />} onClick={() => { trackNamedWebsiteEvent('notification_mark_all_read_submitted', { compact }); markAll.mutate(undefined); }} disabled={markAll.isPending}>Mark all read</Button>
           </Box>
         </Box>
       )}
@@ -330,7 +333,7 @@ export default function NotificationInbox({
         {!compact && <TextField value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Search notifications" aria-label="Search notifications" sx={{ flex: 1, minWidth: 180 }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchRounded fontSize="small" /></InputAdornment> }} />}
         <FormControl size="small" sx={{ minWidth: compact ? '100%' : 160 }}>
           <InputLabel id={`notification-project-${compact ? 'menu' : 'page'}`}>Project</InputLabel>
-          <Select labelId={`notification-project-${compact ? 'menu' : 'page'}`} value={projectId} label="Project" onChange={(event) => setProjectId(event.target.value)}>
+          <Select labelId={`notification-project-${compact ? 'menu' : 'page'}`} value={projectId} label="Project" onChange={(event) => { trackNamedWebsiteEvent('notification_filter_changed', { filter_name: 'project', has_value: Boolean(event.target.value), compact }); setProjectId(event.target.value); }}>
             <MenuItem value="">All projects</MenuItem>
             {projects.map((project) => <MenuItem key={project.id} value={project.id}>{project.name}</MenuItem>)}
           </Select>
@@ -338,19 +341,19 @@ export default function NotificationInbox({
         {!compact && <>
           <FormControl size="small" sx={{ minWidth: 150 }}>
             <InputLabel id="notification-category">Category</InputLabel>
-            <Select labelId="notification-category" value={category} label="Category" onChange={(event) => setCategory(event.target.value as NotificationCategory | '')}>
+            <Select labelId="notification-category" value={category} label="Category" onChange={(event) => { trackNamedWebsiteEvent('notification_filter_changed', { filter_name: 'category', has_value: Boolean(event.target.value), compact }); setCategory(event.target.value as NotificationCategory | ''); }}>
               <MenuItem value="">All categories</MenuItem>
               {categoryOptions.map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
             </Select>
           </FormControl>
-          <FormControlLabel control={<Checkbox checked={unreadOnly} onChange={(event) => setUnreadOnly(event.target.checked)} size="small" />} label={<Typography variant="body2">Unread only</Typography>} sx={{ mr: 0, whiteSpace: 'nowrap' }} />
+          <FormControlLabel control={<Checkbox checked={unreadOnly} onChange={(event) => { trackNamedWebsiteEvent('notification_filter_changed', { filter_name: 'unread_only', has_value: event.target.checked, compact }); setUnreadOnly(event.target.checked); }} size="small" />} label={<Typography variant="body2">Unread only</Typography>} sx={{ mr: 0, whiteSpace: 'nowrap' }} />
         </>}
       </Stack>
 
       {compact && <Divider />}
 
       {notifications.isPending ? <LoadingRows compact={compact} /> : notifications.isError ? (
-        <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void notifications.refetch()}>Retry</Button>} sx={{ m: compact ? 1.5 : 0, borderRadius: 2 }}>
+        <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => { trackNamedWebsiteEvent('notification_inbox_retry_clicked', { compact }); void notifications.refetch(); }}>Retry</Button>} sx={{ m: compact ? 1.5 : 0, borderRadius: 2 }}>
           We couldn’t load your notifications.
         </Alert>
       ) : items.length === 0 ? (
@@ -362,7 +365,7 @@ export default function NotificationInbox({
       ) : (
         <>
           <List className="notification-results" disablePadding sx={{ p: compact ? 1 : 0 }}>{items.map((item) => <NotificationRow key={item.id} item={item} compact={compact} onNavigate={onNavigate} activeProjectId={active?.id} selectProject={selectProject} />)}</List>
-          {notifications.hasNextPage && <Button fullWidth size="small" onClick={() => void notifications.fetchNextPage()} disabled={notifications.isFetchingNextPage} sx={{ mt: .5 }}>{notifications.isFetchingNextPage ? 'Loading…' : 'Load more notifications'}</Button>}
+          {notifications.hasNextPage && <Button fullWidth size="small" onClick={() => { trackNamedWebsiteEvent('notification_load_more_clicked', { compact }); void notifications.fetchNextPage(); }} disabled={notifications.isFetchingNextPage} sx={{ mt: .5 }}>{notifications.isFetchingNextPage ? 'Loading…' : 'Load more notifications'}</Button>}
         </>
       )}
     </Box>

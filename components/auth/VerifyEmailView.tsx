@@ -11,6 +11,7 @@ import { useCurrentUser } from '@/hooks/auth/use-current-user';
 import { AuthStatus, Toast } from './AuthFeedback';
 import SubmitButton from './SubmitButton';
 import type { ApiError } from '@/types/auth';
+import { analyticsErrorCategory, trackWebsiteEvent } from '@/lib/analytics/events';
 
 const VERIFIED_KEY = 'pixlpush:email-verified';
 
@@ -33,6 +34,15 @@ export default function VerifyEmailView() {
   // React 18 StrictMode mounts effects twice in dev; the token is single-use,
   // so a second call would report a valid link as already used.
   const attempted = useRef(false);
+  const outcomeReported = useRef(false);
+
+  useEffect(() => {
+    if (emailHint) return;
+    try {
+      const pendingEmail = sessionStorage.getItem('pixlpush:pending-verification-email');
+      if (pendingEmail) setEmail(pendingEmail);
+    } catch { /* private mode */ }
+  }, [emailHint]);
 
   useEffect(() => {
     if (!token || attempted.current) return;
@@ -40,6 +50,17 @@ export default function VerifyEmailView() {
     verifyEmail.mutate(token);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+
+  useEffect(() => {
+    if (!token || outcomeReported.current || (!verifyEmail.isSuccess && !verifyEmail.isError)) return;
+    outcomeReported.current = true;
+    if (verifyEmail.isSuccess) {
+      trackWebsiteEvent('email_verification_completed', { flow_name: 'email_link' });
+      try { sessionStorage.removeItem('pixlpush:pending-verification-email'); } catch { /* private mode */ }
+    } else {
+      trackWebsiteEvent('email_verification_failed', { error_category: analyticsErrorCategory(verifyEmail.error) });
+    }
+  }, [token, verifyEmail.isSuccess, verifyEmail.isError, verifyEmail.error]);
 
   /**
    * Signing in with Google verifies the address, because Google vouches for it.
@@ -71,6 +92,7 @@ export default function VerifyEmailView() {
   };
 
   const handleResend = async () => {
+    trackWebsiteEvent('email_verification_resend_requested', { flow_name: token ? 'email_link' : 'signup' });
     try {
       await resend.mutateAsync({ email });
       // Same message regardless of whether the address is known or pending.

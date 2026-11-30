@@ -6,6 +6,7 @@ import AddRounded from "@mui/icons-material/AddRounded";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActiveProject } from "@/hooks/projects/use-active-project";
 import { roadmapApi, type RoadmapItem, type RoadmapStage } from "@/lib/projects/api";
+import { analyticsErrorCategory, trackWebsiteEvent } from "@/lib/analytics/events";
 
 const stages: Array<{ key: RoadmapStage; label: string; emoji: string; accent: string; border: string }> = [
   { key: "under_consideration", label: "Under consideration", emoji: "🕵️", accent: "#db2777", border: "#fbcfe8" },
@@ -22,14 +23,14 @@ export default function RoadmapWorkspace() {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ title: "", description: "", area: "" });
   const roadmap = useQuery({ queryKey: ["projects", active?.id, "roadmap"], queryFn: () => roadmapApi.list(active!.id), enabled: Boolean(active?.id), staleTime: 30_000 });
-  const suggest = useMutation({ mutationFn: () => roadmapApi.suggest(active!.id, { title: draft.title.trim(), description: draft.description.trim(), area: draft.area.trim() || undefined }), onSuccess: () => { setDraft({ title: "", description: "", area: "" }); setOpen(false); client.invalidateQueries({ queryKey: ["projects", active?.id, "roadmap"] }); } });
+  const suggest = useMutation({ mutationFn: () => roadmapApi.suggest(active!.id, { title: draft.title.trim(), description: draft.description.trim(), area: draft.area.trim() || undefined }), onSuccess: () => { const hasArea = Boolean(draft.area.trim()); trackWebsiteEvent("roadmap_suggestion_succeeded", { has_area: hasArea }); setDraft({ title: "", description: "", area: "" }); setOpen(false); client.invalidateQueries({ queryKey: ["projects", active?.id, "roadmap"] }); }, onError: (error) => { trackWebsiteEvent("roadmap_suggestion_failed", { has_area: Boolean(draft.area.trim()), error_category: analyticsErrorCategory(error) }); } });
   const items = roadmap.data?.items ?? [];
 
   return <Stack gap={2.5}>
     <Card className="pp-panel" sx={{ p: { xs: 2, md: 3 } }}>
       <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ xs: "stretch", sm: "center" }} gap={2}>
         <Box><Typography variant="overline" color="primary">Product discovery</Typography><Typography variant="h1">Ideas &amp; Roadmap</Typography><Typography color="text.secondary" sx={{ mt: .5 }}>See what PixlPush is considering, planning, and building next.</Typography></Box>
-        <Button variant="contained" startIcon={<AddRounded />} onClick={() => setOpen(true)}>Give suggestion</Button>
+        <Button variant="contained" startIcon={<AddRounded />} onClick={() => { trackWebsiteEvent("roadmap_suggestion_dialog_opened", {}); setOpen(true); }}>Give suggestion</Button>
       </Stack>
       <Box sx={{ mt: 2, px: 2, py: 1.25, borderRadius: 2, bgcolor: "action.hover", color: "text.secondary", fontSize: 13 }}>The roadmap is managed by PixlPush. Published ideas are read-only here; send a suggestion for the team to review.</Box>
     </Card>
@@ -45,7 +46,7 @@ export default function RoadmapWorkspace() {
     </Box></Box>}
 
     {suggest.isError && <Alert severity="error">Unable to submit your suggestion. Please try again.</Alert>}
-    <Dialog open={open} onClose={() => !suggest.isPending && setOpen(false)} fullWidth maxWidth="sm"><DialogTitle>Suggest a feature</DialogTitle><DialogContent><Typography color="text.secondary" sx={{ mb: 2 }}>Your suggestion will go to the PixlPush team for approval before it appears on the roadmap.</Typography><Stack gap={2}><TextField autoFocus label="Feature title" value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /><TextField label="Why would this help?" multiline minRows={4} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /><TextField label="Product area (optional)" value={draft.area} onChange={(event) => setDraft({ ...draft, area: event.target.value })} /></Stack></DialogContent><DialogActions><Button onClick={() => setOpen(false)} disabled={suggest.isPending}>Cancel</Button><Button variant="contained" onClick={() => suggest.mutate()} disabled={!draft.title.trim() || !draft.description.trim() || suggest.isPending}>{suggest.isPending ? "Submitting…" : "Send suggestion"}</Button></DialogActions></Dialog>
+    <Dialog open={open} onClose={() => { if (!suggest.isPending) { trackWebsiteEvent("roadmap_suggestion_cancelled", { has_content: Boolean(draft.title.trim() || draft.description.trim() || draft.area.trim()) }); setOpen(false); } }} fullWidth maxWidth="sm"><DialogTitle>Suggest a feature</DialogTitle><DialogContent><Typography color="text.secondary" sx={{ mb: 2 }}>Your suggestion will go to the PixlPush team for approval before it appears on the roadmap.</Typography><Stack gap={2}><TextField autoFocus label="Feature title" value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /><TextField label="Why would this help?" multiline minRows={4} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /><TextField label="Product area (optional)" value={draft.area} onChange={(event) => setDraft({ ...draft, area: event.target.value })} /></Stack></DialogContent><DialogActions><Button onClick={() => { trackWebsiteEvent("roadmap_suggestion_cancelled", { has_content: Boolean(draft.title.trim() || draft.description.trim() || draft.area.trim()) }); setOpen(false); }} disabled={suggest.isPending}>Cancel</Button><Button variant="contained" onClick={() => { trackWebsiteEvent("roadmap_suggestion_submitted", { has_area: Boolean(draft.area.trim()) }); suggest.mutate(); }} disabled={!draft.title.trim() || !draft.description.trim() || suggest.isPending}>{suggest.isPending ? "Submitting…" : "Send suggestion"}</Button></DialogActions></Dialog>
   </Stack>;
 }
 

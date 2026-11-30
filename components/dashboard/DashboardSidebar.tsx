@@ -16,6 +16,7 @@ import { useActiveProject, planLabel } from '@/hooks/projects/use-active-project
 import { firebaseApi, onboardingApi } from '@/lib/projects/api';
 import { onboardingPercentage, pushReadyOf } from '@/lib/onboarding';
 import { useNotificationUnreadCount } from '@/hooks/notifications/use-notifications';
+import { trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 const groups = [
   {
@@ -90,7 +91,15 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
     : onboarding.data && !onboarding.isPending && !firebase.isPending
       ? `${onboardingPercentage(onboarding.data, pushReadyOf(firebase.data))}%`
       : '…';
-  const switchProject = (value: string) => { setMenu(null); onChangeProject(value); };
+  const switchProject = (value: string) => {
+    setMenu(null);
+    if (value === 'create') {
+      trackNamedWebsiteEvent('project_creation_requested', { source: 'sidebar_project_switcher' });
+    } else {
+      trackNamedWebsiteEvent('project_selection_requested', { project_id: value, project_count: projects.length, source: 'sidebar_project_switcher' });
+    }
+    onChangeProject(value);
+  };
 
   return (
     <aside className={`dashboard-sidebar${mobileOpen ? ' is-open' : ''}`} aria-label="PixlPush navigation">
@@ -117,9 +126,15 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
           <ButtonBase
             className="sidebar-project"
             aria-label={`Project: ${projectName}. Switch project`}
+            data-firebase-button="project_switcher"
+            data-firebase-event="project_switcher_clicked"
+            data-firebase-section="sidebar"
             aria-haspopup="menu"
             aria-expanded={Boolean(menu)}
-            onClick={(event) => setMenu(event.currentTarget)}
+            onClick={(event) => {
+              trackNamedWebsiteEvent('project_switcher_opened', { project_id: activeProject?.id ?? 'none', project_count: projects.length, source: 'sidebar' });
+              setMenu(event.currentTarget);
+            }}
           >
             <Avatar className="sidebar-project-mark" src={activeProject?.logoUrl ?? undefined} aria-hidden="true">{activeProject ? activeProject.name.charAt(0) : '+'}</Avatar>
             <span className="sidebar-project-copy">
@@ -129,7 +144,7 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
             <UnfoldMoreRounded className="sidebar-project-chevron" />
           </ButtonBase>
         </Tooltip>
-        <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)} slotProps={{ paper: { sx: { minWidth: 220 } } }}>
+        <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => { trackNamedWebsiteEvent('project_switcher_closed', { source: 'sidebar' }); setMenu(null); }} slotProps={{ paper: { sx: { minWidth: 220 } } }}>
           {projects.map((project) => (
             <MenuItem key={project.id} selected={project.id === activeProject?.id} onClick={() => switchProject(project.id)}>
                <Typography component="span" variant="inherit" noWrap>{project.name}</Typography>
@@ -160,6 +175,9 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
                       selected={selected}
                       aria-current={selected ? 'page' : undefined}
                       aria-label={collapsed ? label : undefined}
+                      data-firebase-button={'dashboard_nav_' + label.toLowerCase().replace(/[^a-z0-9]+/g, '_')}
+                      data-firebase-event={sidebarEventName(label)}
+                      data-firebase-section="sidebar"
                       onClick={() => {
                         setClicked(label);
                         setActive(label);
@@ -192,6 +210,9 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
             onClick={() => { setClicked('Contact support'); setActive('Contact support'); onOpenSupport(); }}
             aria-current={current === 'Contact support' ? 'page' : undefined}
             aria-label="Contact support"
+            data-firebase-button="contact_support"
+            data-firebase-event="contact_support_clicked"
+            data-firebase-section="sidebar"
           >
             <ListItemIcon className="dashboard-nav-icon"><SupportAgentOutlined /></ListItemIcon>
             <ListItemText className="dashboard-nav-label" primary="Contact support" />
@@ -202,6 +223,30 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
 
     </aside>
   );
+}
+
+function sidebarEventName(label: string) {
+  const names: Record<string, string> = {
+    Home: 'home_tab_clicked',
+    Analytics: 'analytics_tab_clicked',
+    Users: 'users_tab_clicked',
+    Forms: 'forms_tab_clicked',
+    Email: 'email_tab_clicked',
+    'Push Notifications': 'push_notifications_tab_clicked',
+    'Journey Automations': 'journey_automations_tab_clicked',
+    'Onboarding Guide': 'onboarding_guide_tab_clicked',
+    'SDK Integration Guide': 'sdk_integration_guide_tab_clicked',
+    Integrations: 'integrations_tab_clicked',
+    'Developer documentation': 'developer_documentation_tab_clicked',
+    Notifications: 'notifications_tab_clicked',
+    'Ideas & Roadmap': 'ideas_roadmap_tab_clicked',
+    'Billing & Usage': 'billing_usage_tab_clicked',
+    'Team & Access': 'team_access_tab_clicked',
+    'Audit Logs': 'audit_logs_tab_clicked',
+    'Project Settings': 'project_settings_tab_clicked',
+    Profile: 'profile_tab_clicked',
+  };
+  return names[label] ?? 'dashboard_navigation_clicked';
 }
 
 function formatNotificationCount(count: number): string {

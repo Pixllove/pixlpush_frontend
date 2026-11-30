@@ -11,6 +11,7 @@ import { applyApiError } from '@/lib/auth/form';
 import { FormError } from './AuthFeedback';
 import PasswordField from './PasswordField';
 import SubmitButton from './SubmitButton';
+import { analyticsErrorCategory, trackNamedWebsiteEvent, trackProfileAction } from '@/lib/analytics/events';
 
 /**
  * "Change password" for accounts with a password; "Set a password" for
@@ -62,6 +63,8 @@ function PasswordForm({ hasPassword, email, done, setDone }: {
   const onSubmit = handleSubmit(async (values) => {
     setFormError(undefined);
     setDone(null);
+    trackProfileAction('change_password', 'started');
+    trackNamedWebsiteEvent('profile_password_change_started');
     try {
       await changePassword.mutateAsync({
         ...(hasPassword ? { currentPassword: values.currentPassword } : {}),
@@ -70,10 +73,14 @@ function PasswordForm({ hasPassword, email, done, setDone }: {
       // Clear immediately so the entered passwords do not sit in the DOM.
       reset();
       setDone(hasPassword ? 'changed' : 'set');
+      trackProfileAction('change_password', 'succeeded');
+      trackNamedWebsiteEvent('profile_password_change_succeeded', { mode: hasPassword ? 'changed' : 'set' });
     } catch (error) {
+      trackProfileAction('change_password', 'failed', { error_category: analyticsErrorCategory(error) });
+      trackNamedWebsiteEvent('profile_password_change_failed', { error_category: analyticsErrorCategory(error) });
       setFormError(applyApiError(error as never, setError));
     }
-  });
+  }, () => { trackProfileAction('change_password', 'failed', { error_category: 'validation' }); trackNamedWebsiteEvent('profile_password_change_failed', { error_category: 'validation' }); });
 
   const pending = isSubmitting || changePassword.isPending;
 
@@ -88,7 +95,7 @@ function PasswordForm({ hasPassword, email, done, setDone }: {
         </Typography>
       </div>
 
-      <Box component="form" onSubmit={onSubmit} noValidate sx={{ display: 'grid', gap: 3, maxWidth: 400 }}>
+      <Box component="form" data-firebase-form="change_password" onSubmit={onSubmit} noValidate sx={{ display: 'grid', gap: 3, maxWidth: 400 }}>
         {/* Tells password managers which account these passwords belong to. */}
         <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
         <FormError message={formError} />

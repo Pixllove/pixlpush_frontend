@@ -6,6 +6,7 @@ import { useActiveProject } from '@/hooks/projects/use-active-project';
 import { useEmailSettings } from '@/hooks/projects/use-project-settings';
 import SendingDomainsPanel from './sending-domains/SendingDomainsPanel';
 import type { ApiError } from '@/types/auth';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 const CONFIG_ROLES = ['owner', 'admin', 'developer'];
 
@@ -42,9 +43,16 @@ export default function EmailPanel() {
 
   const sendTestEmail = (event: React.FormEvent) => {
     event.preventDefault();
+    trackNamedWebsiteEvent('email_test_send_started');
     return run(async () => {
-      const { to } = await sendTest.mutateAsync(testTo);
-      return `Test email sent to ${to}. Check that it arrived.`;
+      try {
+        const { to } = await sendTest.mutateAsync(testTo);
+        trackNamedWebsiteEvent('email_test_send_succeeded');
+        return `Test email sent to ${to}. Check that it arrived.`;
+      } catch (cause) {
+        trackNamedWebsiteEvent('email_test_send_failed', { error_category: analyticsErrorCategory(cause) });
+        throw cause;
+      }
     });
   };
 

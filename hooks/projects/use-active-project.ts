@@ -8,6 +8,7 @@ import { useProjects } from './use-projects';
 import type { Project } from '@/types/project';
 import { authApi } from '@/lib/auth/api';
 import { useCurrentUser } from '@/hooks/auth/use-current-user';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 /** The secondary label beside a Project name: its plan, e.g. "Pro". */
 export function planLabel(project: Pick<Project, 'subscription'>): string {
@@ -60,12 +61,20 @@ export function useActiveProject() {
     }
   }, [projects, selectedId, currentUser?.activeProjectId, dispatch]);
 
-  const selectProject = async (projectId: string): Promise<void> => {
-    if (!projects?.some((project) => project.id === projectId)) return;
+  const selectProject = async (projectId: string, source = 'project_context'): Promise<void> => {
+    const project = projects?.find((item) => item.id === projectId);
+    if (!project) {
+      trackNamedWebsiteEvent('project_selection_failed', { project_id: projectId, source, error_category: 'validation' });
+      return;
+    }
+    const wasCurrent = projectId === selectedId;
+    trackNamedWebsiteEvent('project_selection_started', { project_id: projectId, source, was_current: wasCurrent ? 'yes' : 'no' });
     try {
       await authApi.setActiveProject(projectId);
       dispatch(setSelectedProject(projectId));
-    } catch {
+      trackNamedWebsiteEvent('project_selection_succeeded', { project_id: projectId, source, was_current: wasCurrent ? 'yes' : 'no' });
+    } catch (error) {
+      trackNamedWebsiteEvent('project_selection_failed', { project_id: projectId, source, error_category: analyticsErrorCategory(error) });
       // Keep the previous selection when the server rejects or cannot save it.
     }
   };

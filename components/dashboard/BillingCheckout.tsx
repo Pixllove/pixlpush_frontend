@@ -11,6 +11,7 @@ import { billingApi } from "@/lib/projects/api";
 import { billingErrorMessage, canManageBilling, formatMoney, priceOf, yearlySaving } from "@/lib/billing";
 import { useActiveProject } from "@/hooks/projects/use-active-project";
 import type { BillingInterval, CheckoutInput, CheckoutTotals, PaidPlan } from "@/types/project";
+import { analyticsErrorCategory, trackWebsiteEvent } from "@/lib/analytics/events";
 
 const plans: Record<PaidPlan, { label: string; description: string; features: string[] }> = {
   starter: { label: "Starter", description: "For growing teams sending their first campaigns.", features: ["5,000 reachable users", "20,000 emails / month", "Unlimited push notifications", "5 active journeys", "500 AI credits / month"] },
@@ -97,6 +98,10 @@ function CheckoutForm({ projectId, plan, interval, onInterval, unitAmount, curre
   const previewId = useRef(0);
   const info = plans[plan];
 
+  useEffect(() => {
+    trackWebsiteEvent("checkout_started", { plan, interval, source: "billing_checkout" });
+  }, [plan, interval]);
+
   // Tax depends on the address, so the total is recalculated by Stripe (through the backend) whenever it changes.
   const addressKey = useMemo(() => JSON.stringify(address), [address]);
   useEffect(() => {
@@ -117,15 +122,21 @@ function CheckoutForm({ projectId, plan, interval, onInterval, unitAmount, curre
     if (!stripe || !elements || !address || paying) return;
     setPaying(true);
     setError(null);
+    trackWebsiteEvent("checkout_submitted", { plan, interval });
     try {
       // 1. Stripe checks the card form first, so nothing is created for an incomplete form.
       const { error: formError } = await elements.submit();
-      if (formError) { setError(formError.message ?? "Check your payment details."); return; }
+      if (formError) {
+        trackWebsiteEvent("checkout_failed", { plan, interval, error_category: "validation" });
+        setError(formError.message ?? "Check your payment details.");
+        return;
+      }
       // 2. The backend creates the unpaid subscription at the approved price and returns its payment's secret.
       let clientSecret: string;
       try {
         ({ clientSecret } = await billingApi.createCheckoutSubscription(projectId, { plan, interval, address, currency }));
       } catch (failure) {
+        trackWebsiteEvent("checkout_failed", { plan, interval, error_category: analyticsErrorCategory(failure) });
         setError(billingErrorMessage(failure, "We could not start the payment right now. Please try again."));
         return;
       }
@@ -133,6 +144,7 @@ function CheckoutForm({ projectId, plan, interval, onInterval, unitAmount, curre
       const returnUrl = `${window.location.origin}/dashboard/billing?checkout=success`;
       const { error: payError } = await stripe.confirmPayment({ elements, clientSecret, confirmParams: { return_url: returnUrl }, redirect: "if_required" });
       if (payError) {
+        trackWebsiteEvent("checkout_failed", { plan, interval, error_category: payError.type === "card_error" ? "payment_declined" : payError.type === "validation_error" ? "validation" : "payment_provider" });
         // Card and validation messages come from Stripe for the customer (e.g. "Your card was declined.").
         setError(payError.type === "card_error" || payError.type === "validation_error" ? payError.message ?? "Your payment was not completed." : "Your payment was not completed. Please try again.");
         return;

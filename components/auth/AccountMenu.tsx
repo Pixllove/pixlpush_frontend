@@ -37,7 +37,7 @@ export default function AccountMenu() {
   const [anchor, setAnchor] = useState<null | HTMLElement>(null);
   const { account, isLoading } = useCurrentUser();
   const { active } = useActiveProject();
-  const logout = useLogout();
+  const logout = useLogout({ source: 'dashboard_account_menu' });
   const open = Boolean(anchor);
 
   // The same size as the avatar, so the top bar does not shift when the account arrives.
@@ -45,7 +45,7 @@ export default function AccountMenu() {
 
   return (
     <>
-      <ButtonBase className="pp-account-trigger" onClick={(event) => setAnchor(event.currentTarget)} aria-label="Account menu" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? 'account-menu' : undefined}>
+      <ButtonBase className="pp-account-trigger" onClick={(event) => setAnchor(event.currentTarget)} aria-label="Account menu" data-firebase-button="account_menu" data-firebase-event="account_menu_opened" data-firebase-section="account_menu" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? 'account-menu' : undefined}>
         <UserAvatar account={account} />
         <KeyboardArrowDownRounded className="pp-account-chevron" />
       </ButtonBase>
@@ -63,13 +63,16 @@ export default function AccountMenu() {
         <Identity account={account} plan={active ? planLabel(active) : undefined} />
         <Divider />
         {/* A MenuItem is an <li>, which ignores href: it has to be told to render as a link. */}
-        <MenuItem component={NextLink} href="/dashboard/account" onClick={() => setAnchor(null)}>
+        <MenuItem component={NextLink} href="/dashboard/account" onClick={() => setAnchor(null)} data-firebase-button="profile_menu" data-firebase-event="profile_menu_clicked" data-firebase-section="account_menu">
           <ListItemIcon><PersonOutlineRounded /></ListItemIcon>
           My profile
         </MenuItem>
         <Divider />
         <MenuItem
           className="pp-account-signout"
+          data-firebase-button="sign_out"
+          data-firebase-event="sign_out_clicked"
+          data-firebase-section="account_menu"
           disabled={logout.isPending}
           onClick={() => {
             setAnchor(null);

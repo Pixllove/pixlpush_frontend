@@ -7,6 +7,7 @@ import { Alert, Box, Button, Card, Dialog, DialogActions, DialogContent, DialogT
 import { useActiveProject } from '@/hooks/projects/use-active-project';
 import { useProject, useProjectStatus } from '@/hooks/projects/use-projects';
 import type { ApiError } from '@/types/auth';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 /** Deactivate the active Project, or restore it during the recovery window. */
 export default function DangerZonePanel() {
@@ -26,16 +27,20 @@ export default function DangerZonePanel() {
 
   const run = async (mutation: typeof deactivate) => {
     setError(undefined);
+    const action = mutation === deactivate ? 'deactivation' : 'restoration';
+    trackNamedWebsiteEvent(`project_${action}_submitted`, { project_id: active?.id });
     try {
       await mutation.mutateAsync();
+      trackNamedWebsiteEvent(`project_${action}_succeeded`, { project_id: active?.id });
       setOpen(false);
       setConfirm('');
     } catch (cause) {
+      trackNamedWebsiteEvent(`project_${action}_failed`, { project_id: active?.id, error_category: analyticsErrorCategory(cause) });
       setError((cause as ApiError).message ?? 'Something went wrong. Please try again.');
     }
   };
 
-  const close = () => { setOpen(false); setConfirm(''); setError(undefined); };
+  const close = () => { if (open) trackNamedWebsiteEvent('project_deactivation_cancelled', { project_id: active?.id }); setOpen(false); setConfirm(''); setError(undefined); };
 
   return (
     <Stack gap={2.5}>
@@ -57,7 +62,7 @@ export default function DangerZonePanel() {
                 : 'The recovery window has expired. Contact PixlPush support.'}
             </Typography>
           </Box>
-          <Button variant="contained" disabled={!isOwner || !recoveryOpen || restore.isPending} onClick={() => run(restore)}>
+          <Button variant="contained" data-firebase-ignore="true" disabled={!isOwner || !recoveryOpen || restore.isPending} onClick={() => { trackNamedWebsiteEvent('project_restore_clicked', { project_id: active?.id }); void run(restore); }}>
             {restore.isPending ? 'Restoring…' : 'Restore Project'}
           </Button>
         </Card>
@@ -71,7 +76,7 @@ export default function DangerZonePanel() {
             </Typography>
             {project && !isOwner && <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: .5 }}>Only the Project owner can deactivate it.</Typography>}
           </Box>
-          <Button color="error" variant="outlined" disabled={!isOwner} onClick={() => setOpen(true)}>Deactivate Project</Button>
+          <Button color="error" variant="outlined" disabled={!isOwner} onClick={() => { trackNamedWebsiteEvent('project_deactivation_dialog_opened', { project_id: active?.id }); setOpen(true); }}>Deactivate Project</Button>
         </Card>
       )}
 
@@ -92,7 +97,7 @@ export default function DangerZonePanel() {
         </DialogContent>
         <DialogActions>
           <Button onClick={close}>Cancel</Button>
-          <Button color="error" variant="contained" disabled={confirm !== name || deactivate.isPending} onClick={() => run(deactivate)}>
+          <Button color="error" variant="contained" data-firebase-ignore="true" disabled={confirm !== name || deactivate.isPending} onClick={() => { trackNamedWebsiteEvent('project_deactivation_confirmed', { project_id: active?.id }); void run(deactivate); }}>
             {deactivate.isPending ? 'Deactivating…' : 'Deactivate Project'}
           </Button>
         </DialogActions>

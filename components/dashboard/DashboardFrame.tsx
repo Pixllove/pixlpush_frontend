@@ -33,6 +33,7 @@ import { useCurrentUser } from '@/hooks/auth/use-current-user';
 import { firebaseApi, onboardingApi } from '@/lib/projects/api';
 import { onboardingPercentage, pushReadyOf } from '@/lib/onboarding';
 import { supportApi } from '@/lib/support/api';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 export default function DashboardFrame({
   active,
@@ -105,10 +106,11 @@ export default function DashboardFrame({
   const changeProject = (value: string) => {
     value === "create"
       ? setCreateOpen(true)
-      : selectProject(value);
+      : selectProject(value, 'sidebar_project_switcher');
   };
   const sendProjectAppeal = async () => {
     if (!activeProject || appealDetails.trim().length < 10 || appealSending || appealReference) return;
+    trackNamedWebsiteEvent('project_suspension_appeal_submitted', { source: 'dashboard_suspension_gate' });
     setAppealSending(true); setAppealError('');
     try {
       const result = await supportApi.create({
@@ -119,7 +121,12 @@ export default function DashboardFrame({
         message: `I believe the suspension of project “${activeProject.name}” may be a mistake. Please review it.\n\nReason shown: ${activeProject.suspensionReason || 'No reason was provided.'}\n\nMy appeal: ${appealDetails.trim()}`,
       });
       setAppealReference(result.ticket.reference);
+      trackNamedWebsiteEvent('project_suspension_appeal_succeeded', { source: 'dashboard_suspension_gate' });
     } catch (cause) {
+      trackNamedWebsiteEvent('project_suspension_appeal_failed', {
+        source: 'dashboard_suspension_gate',
+        error_category: analyticsErrorCategory(cause),
+      });
       setAppealError(cause instanceof Error ? cause.message : 'We could not send your appeal. Please try again.');
     } finally { setAppealSending(false); }
   };
@@ -291,7 +298,7 @@ export default function DashboardFrame({
                 Users, emails, push notifications and journeys all live inside a project. Create your first one
                 and this page is ready to use.
               </p>
-              <Button className="project-empty-cta" startIcon={<AddRounded />} onClick={() => setCreateOpen(true)}>
+              <Button className="project-empty-cta" startIcon={<AddRounded />} onClick={() => { trackNamedWebsiteEvent('project_creation_requested', { source: 'empty_state' }); setCreateOpen(true); }}>
                 Create project
               </Button>
               <div className="project-empty-note">Takes less than a minute</div>
@@ -368,7 +375,7 @@ export default function DashboardFrame({
                         />
                         {appealError && <Alert severity="error" role="alert" sx={{ mt: 2, borderRadius: 2 }}>{appealError}</Alert>}
                         <Stack direction={{ xs: 'column-reverse', sm: 'row' }} justifyContent="flex-end" spacing={1.25} sx={{ mt: 2.5 }}>
-                          <Button variant="text" onClick={() => { setAppealFormOpen(false); setAppealDetails(''); setAppealError(''); }} disabled={appealSending}>Cancel</Button>
+                          <Button variant="text" onClick={() => { setAppealFormOpen(false); setAppealDetails(''); setAppealError(''); trackNamedWebsiteEvent('project_suspension_appeal_cancelled', { source: 'dashboard_suspension_gate' }); }} disabled={appealSending}>Cancel</Button>
                           <Button type="submit" variant="contained" disabled={appealSending || appealDetails.trim().length < 10} startIcon={appealSending ? <CircularProgress size={16} color="inherit" /> : <ArrowForwardRounded />} aria-busy={appealSending} sx={{ minHeight: 42, px: 2.25, borderRadius: 2.25, boxShadow: '0 7px 18px rgba(85,23,184,.2)' }}>
                             {appealSending ? 'Sending…' : 'Send review request'}
                           </Button>
@@ -380,7 +387,7 @@ export default function DashboardFrame({
                           <Typography sx={{ fontWeight: 700, fontSize: 15 }}>Request a review</Typography>
                           <Typography color="text.secondary" sx={{ mt: .35, fontSize: 13, lineHeight: 1.55 }}>Tell us what happened. We’ll review your request and contact you by email.</Typography>
                         </Box>
-                        <Button variant="contained" onClick={() => setAppealFormOpen(true)} endIcon={<ArrowForwardRounded />} sx={{ minHeight: 44, px: 2.25, borderRadius: 2.25, whiteSpace: 'nowrap', boxShadow: '0 7px 18px rgba(85,23,184,.2)' }}>
+                        <Button variant="contained" onClick={() => { setAppealFormOpen(true); trackNamedWebsiteEvent('project_suspension_appeal_opened', { source: 'dashboard_suspension_gate' }); }} endIcon={<ArrowForwardRounded />} sx={{ minHeight: 44, px: 2.25, borderRadius: 2.25, whiteSpace: 'nowrap', boxShadow: '0 7px 18px rgba(85,23,184,.2)' }}>
                           Appeal this suspension
                         </Button>
                       </Stack>

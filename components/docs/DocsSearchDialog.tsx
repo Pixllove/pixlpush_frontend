@@ -8,6 +8,7 @@ import { Box, Chip, Dialog, InputBase, Stack, Typography } from "@mui/material";
 import { tokens } from "@/lib/theme";
 import { lightScrollbar, srOnly } from "./DocsPrimitives";
 import type { SearchEntry } from "./registry";
+import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
 
 const suggestions = ["configure", "SDK keys", "google-services.json", "reset", "syncPushToken", "SDK_KEY_INVALID"];
 
@@ -46,12 +47,16 @@ export default function DocsSearchDialog({ items, open, onClose, onNavigate }: {
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { const timer = window.setTimeout(() => { setQuery(input); setActive(0); }, 120); return () => window.clearTimeout(timer); }, [input]);
-  useEffect(() => { if (open) { setInput(""); setQuery(""); setActive(0); } }, [open]);
+  useEffect(() => { if (open) { setInput(""); setQuery(""); setActive(0); trackNamedWebsiteEvent("docs_search_opened"); } }, [open]);
   useEffect(() => { listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView?.({ block: "nearest" }); }, [active]);
 
   const terms = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
   const results = useMemo(() => searchDocs(items, query), [items, query]);
-  const select = (href: string) => { onClose(); onNavigate(href); };
+  const select = (href: string) => {
+    const result = items.find((item) => item.id === href);
+    trackNamedWebsiteEvent("docs_search_result_selected", { result_type: result?.id.includes("#") ? "section" : "page" });
+    onClose(); onNavigate(href);
+  };
   const move = (delta: number) => setActive((value) => (value + delta + results.length) % Math.max(results.length, 1));
 
   return <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" aria-label="Search documentation" TransitionProps={{ onEntered: () => inputRef.current?.focus() }}

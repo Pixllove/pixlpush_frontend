@@ -7,6 +7,7 @@ import { Alert, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
 import { firebaseApi } from '@/lib/projects/api';
 import type { FirebaseSettings } from '@/types/project';
 import type { ApiError } from '@/types/auth';
+import { analyticsErrorCategory, trackWebsiteEvent } from '@/lib/analytics/events';
 
 export default function FirebaseConnectDialog({ open, onClose, projectId, existing, onConnected }: {
   open: boolean;
@@ -21,6 +22,10 @@ export default function FirebaseConnectDialog({ open, onClose, projectId, existi
   const [uploading, setUploading] = useState(false);
   const [dropActive, setDropActive] = useState(false);
   const firebaseProjectChange = Boolean(existing?.firebaseProjectId && file?.projectId && existing.firebaseProjectId !== file.projectId);
+  const closeDialog = () => {
+    trackWebsiteEvent('firebase_connection_cancelled', { source: 'firebase_connect_dialog' });
+    onClose();
+  };
 
   const pick = async (picked?: File) => {
     setError('');
@@ -44,8 +49,10 @@ export default function FirebaseConnectDialog({ open, onClose, projectId, existi
     if (!projectId || !file?.projectId) return;
     setError('');
     setUploading(true);
+    trackWebsiteEvent('firebase_connection_started', { source: 'firebase_connect_dialog' });
     try {
       if (firebaseProjectChange && confirm.trim() !== file.projectId) {
+        trackWebsiteEvent('firebase_connection_failed', { source: 'firebase_connect_dialog', error_category: 'validation' });
         setError(`Type ${file.projectId} to confirm changing Firebase projects.`);
         return;
       }
@@ -53,8 +60,10 @@ export default function FirebaseConnectDialog({ open, onClose, projectId, existi
       setFile(undefined);
       setConfirm('');
       onConnected?.();
+      trackWebsiteEvent('firebase_connection_succeeded', { source: 'firebase_connect_dialog' });
       onClose();
     } catch (cause) {
+      trackWebsiteEvent('firebase_connection_failed', { source: 'firebase_connect_dialog', error_category: analyticsErrorCategory(cause) });
       setError((cause as ApiError).message || 'Could not connect Firebase. Please try again.');
     } finally {
       setUploading(false);
@@ -67,10 +76,10 @@ export default function FirebaseConnectDialog({ open, onClose, projectId, existi
     void pick(event.dataTransfer.files?.[0]);
   };
 
-  return <Dialog className="firebase-max-dialog" open={open} onClose={onClose} fullWidth maxWidth="lg" aria-labelledby="firebase-max-title">
+  return <Dialog className="firebase-max-dialog" open={open} onClose={closeDialog} fullWidth maxWidth="lg" aria-labelledby="firebase-max-title">
     <DialogTitle id="firebase-max-title" className="firebase-max-dialog-title">
       <div className="firebase-max-title-main"><span className="max-avatar"><Image src="/assets/agent-avatar-max-v4.webp" alt="Max" width={52} height={52} /></span><span><strong>Connect Firebase with Max</strong><small>PUSH NOTIFICATIONS · SECURE CONNECTION</small></span></div>
-      <IconButton aria-label="Close Firebase setup" onClick={onClose}><CloseRounded /></IconButton>
+      <IconButton aria-label="Close Firebase setup" onClick={closeDialog}><CloseRounded /></IconButton>
     </DialogTitle>
     <DialogContent dividers className="firebase-max-dialog-content">
       <Typography className="firebase-guide-heading">How to find your Firebase Service Account JSON</Typography>

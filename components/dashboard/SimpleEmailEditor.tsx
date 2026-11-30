@@ -8,6 +8,7 @@ import EmailLanguageSettings from "./EmailLanguageSettings";
 import TemplateSaveDialog from "./TemplateSaveDialog";
 import { languageName } from "./EmailLanguageSettings";
 import { emailApi } from "@/lib/projects/api";
+import { analyticsErrorCategory, trackEditorAction } from '@/lib/analytics/events';
 
 import {
   ChangeEvent,
@@ -377,6 +378,7 @@ export default function SimpleEmailEditor({
       const next = historyIndex - 1;
       setHistoryIndex(next);
       setContent(history[next]);
+      trackEditorAction('email', 'undo', 'succeeded', { editor: 'simple' });
     }
   };
   const redo = () => {
@@ -384,12 +386,15 @@ export default function SimpleEmailEditor({
       const next = historyIndex + 1;
       setHistoryIndex(next);
       setContent(history[next]);
+      trackEditorAction('email', 'redo', 'succeeded', { editor: 'simple' });
     }
   };
   const command = (name: string, value?: string) => {
+    trackEditorAction('email', `format_${name}`, 'started', { editor: 'simple' });
     document.execCommand(name, false, value);
     const editor = document.querySelector<HTMLElement>(".admin-simple-content");
     if (editor) updateContent(editor.innerHTML);
+    trackEditorAction('email', `format_${name}`, 'succeeded', { editor: 'simple' });
   };
   const openLinkDialog = () => {
     const selection = window.getSelection();
@@ -405,7 +410,11 @@ export default function SimpleEmailEditor({
   const applyLink = () => {
     const text = linkText.trim();
     const rawUrl = linkUrl.trim();
-    if (!text || !rawUrl || rawUrl === "https://") return;
+    if (!text || !rawUrl || rawUrl === "https://") {
+      trackEditorAction('email', 'insert_link', 'failed', { error_category: 'validation', editor: 'simple' });
+      return;
+    }
+    trackEditorAction('email', 'insert_link', 'started', { editor: 'simple' });
     const url = /^(https?:\/\/|mailto:)/i.test(rawUrl)
       ? rawUrl
       : `https://${rawUrl}`;
@@ -436,6 +445,7 @@ export default function SimpleEmailEditor({
     updateContent(contentRef.current?.innerHTML || `${content}<p>${html}</p>`);
     linkSelectionRef.current = null;
     setLinkOpen(false);
+    trackEditorAction('email', 'insert_link', 'succeeded', { editor: 'simple' });
   };
   const appendHtml = (html: string) => updateContent(`${content}${html}`);
   const insertHtmlAtSelection = (html: string) => {
@@ -472,6 +482,7 @@ export default function SimpleEmailEditor({
     templateMode: "update" | "new" = "update",
   ): Promise<boolean> => {
     if (saving) return false;
+    trackEditorAction('email', destination === 'templates' ? 'save_reusable_email' : 'save_draft', 'started', { editor: 'simple' });
     // Let the selected save endpoint validate the payload so its response is
     // shown to the user and the request is visible in the network panel.
     setSaving(true);
@@ -508,8 +519,10 @@ export default function SimpleEmailEditor({
             : "Reusable email saved"
           : "Draft saved",
       );
+      trackEditorAction('email', destination === 'templates' ? 'save_reusable_email' : 'save_draft', 'succeeded', { editor: 'simple' });
       return true;
     } catch (error) {
+      trackEditorAction('email', destination === 'templates' ? 'save_reusable_email' : 'save_draft', 'failed', { editor: 'simple', error_category: analyticsErrorCategory(error) });
       onNotice(error && typeof error === "object" && "message" in error
         ? String((error as { message?: unknown }).message)
         : "Could not save this email.");
@@ -545,17 +558,23 @@ export default function SimpleEmailEditor({
   ) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    trackEditorAction('email', type === 'image' ? 'add_image' : 'add_attachment', 'started', { editor: 'simple', file_type: type });
     if (type === "image") {
       const reader = new FileReader();
-      reader.onload = () =>
+      reader.onload = () => {
         appendHtml(
           `<span data-simple-image-wrapper="true" contenteditable="false" draggable="false" style="position:relative;display:inline-block;width:320px;max-width:100%;margin:12px 0;vertical-align:middle;line-height:0;cursor:grab"><img draggable="false" src="${String(reader.result)}" alt="${file.name}" style="display:block;width:100%;max-width:100%;height:auto;border-radius:8px" /><span data-simple-image-resize="nw" style="position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:4px;background:#fff;border:2px solid #4d55e9;box-sizing:border-box;cursor:nwse-resize"></span><span data-simple-image-resize="ne" style="position:absolute;right:-8px;top:-8px;width:16px;height:16px;border-radius:4px;background:#fff;border:2px solid #4d55e9;box-sizing:border-box;cursor:nesw-resize"></span><span data-simple-image-resize="sw" style="position:absolute;left:-8px;bottom:-8px;width:16px;height:16px;border-radius:4px;background:#fff;border:2px solid #4d55e9;box-sizing:border-box;cursor:nesw-resize"></span><span data-simple-image-resize="se" style="position:absolute;right:-8px;bottom:-8px;width:16px;height:16px;border-radius:4px;background:#fff;border:2px solid #4d55e9;box-sizing:border-box;cursor:nwse-resize"></span><button type="button" data-simple-image-delete="true" contenteditable="false" aria-label="Delete image" style="position:absolute;right:-14px;top:-30px;width:28px;height:28px;border:0;border-radius:999px;background:#ef4444;color:#fff;font:bold 18px/28px Arial,sans-serif;text-align:center;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(15,23,42,.22)">×</button></span>`,
         );
+        trackEditorAction('email', 'add_image', 'succeeded', { editor: 'simple', file_type: type });
+      };
+      reader.onerror = () => trackEditorAction('email', 'add_image', 'failed', { editor: 'simple', file_type: type, error_category: 'unknown' });
       reader.readAsDataURL(file);
-    } else
+    } else {
       appendHtml(
         `<p><span style="display:inline-block;padding:8px 12px;border:1px solid #d7dbea;border-radius:8px">📎 ${file.name}</span></p>`,
       );
+      trackEditorAction('email', 'add_attachment', 'succeeded', { editor: 'simple', file_type: type });
+    }
     event.target.value = "";
   };
   const selectImage = (event: ReactMouseEvent<HTMLDivElement>) => {
@@ -570,6 +589,7 @@ export default function SimpleEmailEditor({
       footer?.remove();
       updateContent(contentRef.current?.innerHTML || "");
       setInsertedFooterId(null);
+      trackEditorAction('email', 'remove_footer', 'succeeded', { editor: 'simple' });
       return;
     }
     const deleteButton = target.closest(
@@ -585,6 +605,7 @@ export default function SimpleEmailEditor({
       updateContent(contentRef.current?.innerHTML || "");
       setSelectedImage(null);
       setImageSelection(null);
+      trackEditorAction('email', 'delete_image', 'succeeded', { editor: 'simple' });
       return;
     }
     if (!(target instanceof HTMLImageElement) || !contentRef.current) {
@@ -717,6 +738,7 @@ export default function SimpleEmailEditor({
   const generateAiSuggestion = async () => {
     const prompt = aiPrompt.trim();
     if (!prompt || aiLoading) return;
+    trackEditorAction('email', 'ai_suggestion', 'started', { editor: 'simple' });
     setAiLoading(true);
     try {
       const result = await emailApi.suggest(projectId, {
@@ -726,7 +748,9 @@ export default function SimpleEmailEditor({
         language: activeLanguage,
       });
       setAiResult({ subject: result.subject, content: result.content });
+      trackEditorAction('email', 'ai_suggestion', 'succeeded', { editor: 'simple' });
     } catch (error) {
+      trackEditorAction('email', 'ai_suggestion', 'failed', { editor: 'simple', error_category: analyticsErrorCategory(error) });
       const message =
         error && typeof error === "object" && "message" in error
           ? String((error as { message?: unknown }).message)
@@ -747,6 +771,7 @@ export default function SimpleEmailEditor({
     );
     setAiOpen(false);
     setAiResult(null);
+    trackEditorAction('email', 'apply_ai_suggestion', 'succeeded', { editor: 'simple' });
     onNotice("AI suggestion applied");
   };
   const drawSignature = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -768,7 +793,7 @@ export default function SimpleEmailEditor({
   };
 
   return (
-    <Box className="admin-simple-editor">
+    <Box className="admin-simple-editor" data-firebase-editor="email">
       <Box className="admin-editor-topbar compact-email-header">
         <Stack direction="row" alignItems="center" gap={2}>
           <TextField
@@ -982,6 +1007,7 @@ export default function SimpleEmailEditor({
                 <Box
                   ref={contentRef}
                   contentEditable
+                  data-firebase-field="email_content"
                   dir="ltr"
                   suppressContentEditableWarning
                   onClick={selectImage}

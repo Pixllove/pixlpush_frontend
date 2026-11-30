@@ -5,6 +5,7 @@ import { Badge, Box, IconButton, Popover, Stack, Typography } from '@mui/materia
 import { NotificationsNoneRounded } from '@mui/icons-material';
 import { useMarkAllNotificationsRead, useNotificationRealtime, useNotificationUnreadCount } from '@/hooks/notifications/use-notifications';
 import NotificationInbox from './NotificationInbox';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 export default function NotificationMenu() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -18,7 +19,7 @@ export default function NotificationMenu() {
     <>
       <IconButton
         aria-label={unreadCount ? `${unreadCount} unread notifications` : 'Notifications'}
-        onClick={(event) => setAnchor(event.currentTarget)}
+        onClick={(event) => { trackNamedWebsiteEvent('notifications_menu_opened', { unread_count_band: unreadCount > 10 ? '10_plus' : String(unreadCount) }); setAnchor(event.currentTarget); }}
         sx={{ color: '#6e6a75' }}
       >
         <Badge badgeContent={unreadCount || undefined} color="primary" overlap="circular">
@@ -28,7 +29,7 @@ export default function NotificationMenu() {
       <Popover
         open={open}
         anchorEl={anchor}
-        onClose={() => setAnchor(null)}
+        onClose={() => { trackNamedWebsiteEvent('notifications_menu_closed'); setAnchor(null); }}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         PaperProps={{
@@ -56,7 +57,7 @@ export default function NotificationMenu() {
             </Box>
           </Stack>
           {unreadCount > 0 && (
-            <Typography component="button" disabled={markAll.isPending} onClick={() => markAll.mutate(undefined)} sx={{ border: 0, bgcolor: 'rgba(85,23,184,.08)', borderRadius: 2, px: 1.25, py: .8, color: 'primary.main', cursor: markAll.isPending ? 'wait' : 'pointer', fontSize: 'var(--fs-12)', fontWeight: 600, '&:hover': { bgcolor: 'rgba(85,23,184,.15)' }, '&:disabled': { opacity: .6 } }}>
+            <Typography component="button" disabled={markAll.isPending} onClick={() => { trackNamedWebsiteEvent('notifications_mark_all_read_started'); markAll.mutate(undefined, { onSuccess: () => trackNamedWebsiteEvent('notifications_mark_all_read_succeeded'), onError: (error) => trackNamedWebsiteEvent('notifications_mark_all_read_failed', { error_category: analyticsErrorCategory(error) }) }); }} sx={{ border: 0, bgcolor: 'rgba(85,23,184,.08)', borderRadius: 2, px: 1.25, py: .8, color: 'primary.main', cursor: markAll.isPending ? 'wait' : 'pointer', fontSize: 'var(--fs-12)', fontWeight: 600, '&:hover': { bgcolor: 'rgba(85,23,184,.15)' }, '&:disabled': { opacity: .6 } }}>
               {markAll.isPending ? 'Updating…' : 'Mark all read'}
             </Typography>
           )}

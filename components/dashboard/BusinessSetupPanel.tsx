@@ -10,6 +10,7 @@ import { normalizeOnboardingUrls, onboardingUrlError, type OnboardingUrlField } 
 import { toggleProjectPlatform } from '@/lib/project-platforms';
 import type { ProjectPlatform } from '@/types/project';
 import OnboardingCommonStep, { type CommonOnboardingLinkCheckState, type DetectedOnboardingLinks } from '@/components/onboarding/OnboardingCommonStep';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 const emptyLinks: DetectedOnboardingLinks = { androidAppUrl: null, iosAppUrl: null };
 
@@ -47,12 +48,16 @@ export default function BusinessSetupPanel() {
       return onboardingApi.update(projectId!, { ...urls, platforms, channels });
     },
     onSuccess: (saved) => {
+      trackNamedWebsiteEvent('onboarding_product_channel_save_succeeded', { platform_count: platforms.length, channel_count: channels.length });
       queryClient.setQueryData(queryKey, saved);
       setDirty(false);
       setSaveError('');
       setUrlErrors({});
     },
-    onError: (error) => setSaveError((error as unknown as ApiError).message ?? 'Could not save product and channel details.'),
+    onError: (error) => {
+      trackNamedWebsiteEvent('onboarding_product_channel_save_failed', { error_category: analyticsErrorCategory(error) });
+      setSaveError((error as unknown as ApiError).message ?? 'Could not save product and channel details.');
+    },
   });
 
   const editUrl = (field: OnboardingUrlField, value: string) => {
@@ -65,13 +70,17 @@ export default function BusinessSetupPanel() {
 
   const checkLinks = async () => {
     if (!projectId || !websiteUrl.trim()) return;
+    trackNamedWebsiteEvent('onboarding_product_links_check_started');
     setLinkCheckState('checking');
     setLinkCheckError('');
     try {
       const result = await onboardingApi.appLinks(projectId, websiteUrl);
       setDetectedLinks(result);
-      setLinkCheckState(result.androidAppUrl || result.iosAppUrl ? 'found' : 'not-found');
+      const resultState = result.androidAppUrl || result.iosAppUrl ? 'found' : 'not_found';
+      trackNamedWebsiteEvent('onboarding_product_links_check_succeeded', { result: resultState, platform_count: [result.androidAppUrl, result.iosAppUrl].filter(Boolean).length });
+      setLinkCheckState(resultState === 'found' ? 'found' : 'not-found');
     } catch (error) {
+      trackNamedWebsiteEvent('onboarding_product_links_check_failed', { error_category: analyticsErrorCategory(error) });
       setLinkCheckError((error as ApiError).message ?? 'Could not check this website. You can enter app links manually.');
       setLinkCheckState('error');
     }
@@ -80,6 +89,7 @@ export default function BusinessSetupPanel() {
   const applyDetectedLink = (field: 'androidAppUrl' | 'iosAppUrl') => {
     const value = detectedLinks[field];
     if (!value) return;
+    trackNamedWebsiteEvent('onboarding_detected_link_applied', { platform: field === 'androidAppUrl' ? 'android' : 'ios' });
     editUrl(field, value);
   };
 
@@ -91,6 +101,7 @@ export default function BusinessSetupPanel() {
     });
     setUrlErrors(errors);
     if (Object.values(errors).some(Boolean)) return;
+    trackNamedWebsiteEvent('onboarding_product_channel_save_started', { platform_count: platforms.length, channel_count: channels.length });
     save.mutate();
   };
 
@@ -116,6 +127,7 @@ export default function BusinessSetupPanel() {
         linkCheckError={linkCheckError}
         detectedLinks={detectedLinks}
         onPlatformToggle={(platform) => {
+          trackNamedWebsiteEvent('onboarding_product_platform_changed', { platform, state: platforms.includes(platform) ? 'disabled' : 'enabled' });
           setDirty(true);
           setPlatforms((current) => toggleProjectPlatform(current, platform));
           if (platforms.includes(platform)) {
@@ -139,12 +151,13 @@ export default function BusinessSetupPanel() {
           platforms={platforms}
           channels={channels}
           onChannelToggle={(channel) => {
+            trackNamedWebsiteEvent('onboarding_channel_changed', { channel, state: channels.includes(channel) ? 'disabled' : 'enabled' });
             setDirty(true);
             setChannels((current) => current.includes(channel) ? current.filter((value) => value !== channel) : [...current, channel]);
           }}
         />
       </Box>
-      <Button variant="contained" onClick={handleSave} disabled={!dirty || save.isPending} sx={{ alignSelf: 'flex-start' }}>
+      <Button variant="contained" data-firebase-ignore="true" onClick={() => { trackNamedWebsiteEvent('business_setup_save_clicked', { dirty }); handleSave(); }} disabled={!dirty || save.isPending} sx={{ alignSelf: 'flex-start' }}>
         {save.isPending ? 'Saving…' : 'Save changes'}
       </Button>
     </Stack>

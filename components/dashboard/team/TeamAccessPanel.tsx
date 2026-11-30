@@ -34,6 +34,8 @@ import { useActiveProject } from '@/hooks/projects/use-active-project';
 import { teamApi } from '@/lib/projects/api';
 import type { ApiError } from '@/types/auth';
 import type { ProjectInvitation, ProjectMember, ProjectRole } from '@/types/project';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import type { FirebaseEventProperties } from '@/lib/analytics/firebase';
 
 export const ROLE_LABEL: Record<ProjectRole, string> = {
   owner: 'Owner',
@@ -89,12 +91,25 @@ export default function TeamAccessPanel() {
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; severity: 'success' | 'error' | 'info' } | null>(null);
 
-  const act = async (key: string, fn: () => Promise<unknown>, success: string) => {
+  const act = async (key: string, fn: () => Promise<unknown>, success: string, action: string, properties: FirebaseEventProperties = {}) => {
+    const specificEvent = {
+      change_role: 'team_member_role_change',
+      remove_member: 'team_member_remove',
+      resend_invitation: 'team_invitation_resend',
+      revoke_invitation: 'team_invitation_revoke',
+    }[action];
+    trackNamedWebsiteEvent('team_access_action_started', { action, ...properties });
+    if (specificEvent) trackNamedWebsiteEvent(`${specificEvent}_started`, properties);
     setBusy(key);
     try {
       await fn();
+      trackNamedWebsiteEvent('team_access_action_succeeded', { action, ...properties });
+      if (specificEvent) trackNamedWebsiteEvent(`${specificEvent}_succeeded`, properties);
       setToast({ message: success, severity: 'success' });
     } catch (e) {
+      const errorProperties = { ...properties, error_category: analyticsErrorCategory(e) };
+      trackNamedWebsiteEvent('team_access_action_failed', { action, ...errorProperties });
+      if (specificEvent) trackNamedWebsiteEvent(`${specificEvent}_failed`, errorProperties);
       setToast({ message: teamError(e), severity: 'error' });
     } finally {
       setBusy(null);
@@ -118,7 +133,7 @@ export default function TeamAccessPanel() {
           Access is granted per project. Members only see the projects they were added to.
         </Typography>
         {canManage && (
-          <Button variant="contained" startIcon={<AddRounded />} onClick={() => setInviteOpen(true)} sx={{ alignSelf: 'flex-start' }}>
+          <Button variant="contained" startIcon={<AddRounded />} onClick={() => { trackNamedWebsiteEvent('team_invite_dialog_opened'); setInviteOpen(true); }} sx={{ alignSelf: 'flex-start' }}>
             Invite member
           </Button>
         )}
@@ -127,7 +142,7 @@ export default function TeamAccessPanel() {
       <Card className="saas-card">
         <Typography variant="h3">Project members</Typography>
         {members.isError && (
-          <Alert severity="error" sx={{ mt: 1 }} action={<Button color="inherit" size="small" onClick={() => members.refetch()}>Retry</Button>}>
+          <Alert severity="error" sx={{ mt: 1 }} action={<Button color="inherit" size="small" data-firebase-ignore="true" onClick={() => { trackNamedWebsiteEvent('team_members_retry_clicked'); void members.refetch(); }}>Retry</Button>}>
             {teamError(members.error)}
           </Alert>
         )}
@@ -174,7 +189,8 @@ export default function TeamAccessPanel() {
                           inputProps={{ 'aria-label': `Role of ${m.account.email}` }}
                           onChange={(e) => {
                             const role = e.target.value as ProjectRole;
-                            void act(`role-${m.id}`, () => teamApi.updateRole(projectId, m.id, role), `${person(m.account)} is now ${ROLE_LABEL[role]}.`);
+                            trackNamedWebsiteEvent('team_member_role_selected', { from_role: m.role, to_role: role });
+                            void act(`role-${m.id}`, () => teamApi.updateRole(projectId, m.id, role), `${person(m.account)} is now ${ROLE_LABEL[role]}.`, 'change_role', { from_role: m.role, to_role: role });
                           }}
                         >
                           {ROLES.filter((r) => isOwner || r !== 'owner').map((r) => <MenuItem key={r} value={r}>{ROLE_LABEL[r]}</MenuItem>)}
@@ -197,7 +213,7 @@ export default function TeamAccessPanel() {
                     <TableCell sx={{ fontSize: "var(--fs-12)" }}>{m.joinedAt ? date(m.joinedAt) : '—'}</TableCell>
                     <TableCell align="right">
                       {canEdit(m) && (
-                        <Button size="small" color="error" disabled={busy !== null} onClick={() => setConfirm({ kind: 'remove', member: m })}>
+                        <Button size="small" color="error" disabled={busy !== null} data-firebase-ignore="true" onClick={() => { trackNamedWebsiteEvent('team_member_remove_dialog_opened', { member_state: m.state, member_role: m.role }); setConfirm({ kind: 'remove', member: m }); }}>
                           Remove access
                         </Button>
                       )}
@@ -213,7 +229,7 @@ export default function TeamAccessPanel() {
       {canManage && (
         <Card className="saas-card">
           <Typography variant="h3">Pending invitations</Typography>
-          {invitations.isError && <Alert severity="error" sx={{ mt: 1 }}>{teamError(invitations.error)}</Alert>}
+          {invitations.isError && <Alert severity="error" sx={{ mt: 1 }} action={<Button color="inherit" size="small" data-firebase-ignore="true" onClick={() => { trackNamedWebsiteEvent('team_invitations_retry_clicked'); void invitations.refetch(); }}>Retry</Button>}>{teamError(invitations.error)}</Alert>}
           {invitations.isPending && <Skeleton variant="text" width={360} sx={{ mt: 1, fontSize: "var(--fs-12)", lineHeight: '19px' }} />}
           {invitations.data && pending.length === 0 && (
             <EmptyState size="compact" icon={<MailOutlineRounded />} title="No pending invitations" description="Invitees join once they accept the emailed invitation." />
@@ -245,16 +261,21 @@ export default function TeamAccessPanel() {
                             <Button
                               size="small"
                               disabled={busy !== null}
-                              onClick={() =>
-                                act(`resend-${i.id}`, async () => {
+                              data-firebase-ignore="true"
+                              onClick={() => {
+                                trackNamedWebsiteEvent('team_invitation_resend_clicked', { invitation_status: i.status, invitation_role: i.role });
+                                return void act(`resend-${i.id}`, async () => {
                                   const r = await teamApi.resendInvitation(projectId, i.id);
-                                  if (!r.emailSent) throw { code: 'EMAIL_NOT_SENT' };
-                                }, `Invitation resent to ${i.email}.`)
-                              }
+                                  if (!r.emailSent) {
+                                    trackNamedWebsiteEvent('team_invitation_email_delivery_failed', { action: 'resend_invitation', error_category: 'email_delivery' });
+                                    throw { code: 'EMAIL_NOT_SENT' };
+                                  }
+                                }, `Invitation resent to ${i.email}.`, 'resend_invitation', { invitation_status: i.status, invitation_role: i.role });
+                              }}
                             >
                               Resend
                             </Button>
-                            <Button size="small" color="error" disabled={busy !== null} onClick={() => setConfirm({ kind: 'revoke', invitation: i })}>Revoke</Button>
+                            <Button size="small" color="error" disabled={busy !== null} data-firebase-ignore="true" onClick={() => { trackNamedWebsiteEvent('team_invitation_revoke_dialog_opened', { invitation_status: i.status, invitation_role: i.role }); setConfirm({ kind: 'revoke', invitation: i }); }}>Revoke</Button>
                           </Stack>
                         )}
                       </TableCell>
@@ -278,9 +299,10 @@ export default function TeamAccessPanel() {
         <InviteDialog
           projectId={projectId}
           allowOwner={isOwner}
-          onClose={() => setInviteOpen(false)}
+          onClose={() => { trackNamedWebsiteEvent('team_invite_cancelled', { source: 'dialog_dismiss' }); setInviteOpen(false); }}
           onDone={(message, severity) => {
             setInviteOpen(false);
+            trackNamedWebsiteEvent('team_invite_dialog_completed', { severity });
             setToast({ message, severity });
             reload();
           }}
@@ -288,7 +310,7 @@ export default function TeamAccessPanel() {
       )}
 
       {confirm && (
-        <Dialog open onClose={busy ? undefined : () => setConfirm(null)}>
+        <Dialog open onClose={busy ? undefined : () => { trackNamedWebsiteEvent('team_access_action_cancelled', { action: confirm.kind === 'remove' ? 'remove_member' : 'revoke_invitation' }); trackNamedWebsiteEvent(confirm.kind === 'remove' ? 'team_member_remove_cancelled' : 'team_invitation_revoke_cancelled'); setConfirm(null); }}>
           <DialogTitle>{confirm.kind === 'remove' ? `Remove ${person(confirm.member.account)}?` : `Revoke the invitation to ${confirm.invitation.email}?`}</DialogTitle>
           <DialogContent>
             <Typography>
@@ -298,22 +320,24 @@ export default function TeamAccessPanel() {
             </Typography>
           </DialogContent>
           <DialogActions>
-            <Button onClick={() => setConfirm(null)} disabled={busy !== null}>Cancel</Button>
+            <Button data-firebase-ignore="true" onClick={() => { trackNamedWebsiteEvent('team_access_action_cancelled', { action: confirm.kind === 'remove' ? 'remove_member' : 'revoke_invitation' }); trackNamedWebsiteEvent(confirm.kind === 'remove' ? 'team_member_remove_cancelled' : 'team_invitation_revoke_cancelled'); setConfirm(null); }} disabled={busy !== null}>Cancel</Button>
             <Button
               color="error"
               variant="contained"
               disabled={busy !== null}
+              data-firebase-ignore="true"
               onClick={() =>
                 confirm.kind === 'remove'
-                  ? act(`remove-${confirm.member.id}`, () => teamApi.removeMember(projectId, confirm.member.id), `${person(confirm.member.account)} no longer has access.`)
+                  ? (trackNamedWebsiteEvent('team_member_remove_confirmed', { member_state: confirm.member.state, member_role: confirm.member.role }), void act(`remove-${confirm.member.id}`, () => teamApi.removeMember(projectId, confirm.member.id), `${person(confirm.member.account)} no longer has access.`, 'remove_member', { member_state: confirm.member.state, member_role: confirm.member.role }))
                   : act(`revoke-${confirm.invitation.id}`, async () => {
+                      trackNamedWebsiteEvent('team_invitation_revoke_confirmed', { invitation_status: confirm.invitation.status, invitation_role: confirm.invitation.role });
                       const id = confirm.invitation.id;
                       await teamApi.revokeInvitation(projectId, id);
                       // Drop it now so the row can't flash back while the list refetches.
                       queryClient.setQueryData<ProjectInvitation[]>(['projects', 'team', projectId, 'invitations'], (list) =>
                         list?.map((i) => (i.id === id ? { ...i, status: 'revoked' } : i)),
                       );
-                    }, 'Invitation revoked.')
+                    }, 'Invitation revoked.', 'revoke_invitation', { invitation_status: confirm.invitation.status, invitation_role: confirm.invitation.role })
               }
             >
               {confirm.kind === 'remove' ? 'Remove access' : 'Revoke invitation'}
@@ -347,17 +371,23 @@ function InviteDialog({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!valid) {
+      trackNamedWebsiteEvent('team_invite_validation_failed', { field_name: 'email', role });
+      trackNamedWebsiteEvent('team_invite_failed', { role, error_category: 'validation' });
       setError('Enter a valid email address.');
       return;
     }
     setBusy(true);
     setError(null);
+    trackNamedWebsiteEvent('team_invite_submitted', { role, has_valid_email: true });
     try {
       const result = await teamApi.invite(projectId, { email: email.trim(), role });
+      trackNamedWebsiteEvent('team_invite_succeeded', { role, result: result.type, email_sent: result.emailSent });
+      if (!result.emailSent) trackNamedWebsiteEvent('team_invite_email_delivery_failed', { action: 'invite_member', error_category: 'email_delivery' });
       const who = result.type === 'member' ? (result.member.account.name ?? result.member.account.email) : result.email;
       const base = result.type === 'member' ? `${who} now has access to this project.` : `Invitation sent to ${who}.`;
       onDone(result.emailSent ? base : `${base} The notification email could not be sent.`, result.emailSent ? 'success' : 'info');
     } catch (e) {
+      trackNamedWebsiteEvent('team_invite_failed', { role, error_category: analyticsErrorCategory(e) });
       setError(teamError(e));
     } finally {
       setBusy(false);
@@ -374,8 +404,8 @@ function InviteDialog({
               We email an invitation. Existing PixlPush users sign in to accept; new users create an account. Access starts once they accept.
             </Typography>
             {error && <Alert severity="error">{error}</Alert>}
-            <TextField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus required fullWidth />
-            <Select value={role} onChange={(e) => setRole(e.target.value as ProjectRole)} inputProps={{ 'aria-label': 'Role' }}>
+            <TextField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} onBlur={() => trackNamedWebsiteEvent('team_invite_email_validated', { result: valid ? 'valid' : 'invalid', has_value: Boolean(email.trim()) })} autoFocus required fullWidth />
+            <Select value={role} onChange={(e) => { const nextRole = e.target.value as ProjectRole; trackNamedWebsiteEvent('team_invite_role_changed', { from_role: role, to_role: nextRole }); setRole(nextRole); }} inputProps={{ 'aria-label': 'Role' }}>
               {ROLES.filter((r) => allowOwner || r !== 'owner').map((r) => <MenuItem key={r} value={r}>{ROLE_LABEL[r]}</MenuItem>)}
             </Select>
           </Stack>

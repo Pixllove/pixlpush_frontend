@@ -12,6 +12,7 @@ import ProjectDetailsPanel from './ProjectDetailsPanel';
 import BusinessSetupPanel from './BusinessSetupPanel';
 import SdkKeysPanel from './SdkKeysPanel';
 import SettingsStatus from './SettingsStatus';
+import { trackNamedWebsiteEvent, trackWebsiteEvent } from '@/lib/analytics/events';
 
 const tabs = ['Project', 'Business details', 'Push setup', 'Domain', 'SDK keys', 'Data & privacy', 'Danger zone'];
 
@@ -62,5 +63,5 @@ export default function ProjectSettingsCenter({ initialTab = 'Project' }: { init
     if (routeTab) setTab(routeTab);
   }, [routeTab]);
   const Panel = panels[tab] ?? ProjectDetailsPanel;
-  return <Box className="settings-layout"><Tabs value={tab} onChange={(_, value) => setTab(value)}>{tabs.map((item) => routes[item] ? <Tab key={item} value={item} label={item} component={Link} href={routes[item]} /> : <Tab key={item} value={item} label={item} />)}</Tabs><Box className="settings-panel"><Panel onNavigate={setTab} /></Box></Box>;
+  return <Box className="settings-layout"><Tabs value={tab} onChange={(_, value) => { trackNamedWebsiteEvent('project_settings_tab_clicked', { tab_name: value }); trackWebsiteEvent('project_settings_tab_changed', { tab_name: value }); setTab(value); }}>{tabs.map((item) => routes[item] ? <Tab key={item} value={item} label={item} component={Link} href={routes[item]} /> : <Tab key={item} value={item} label={item} />)}</Tabs><Box className="settings-panel"><Panel onNavigate={setTab} /></Box></Box>;
 }

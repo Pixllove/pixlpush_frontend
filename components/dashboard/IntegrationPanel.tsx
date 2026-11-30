@@ -13,6 +13,7 @@ import SettingsStatus from './SettingsStatus';
 import SidePanel from './SidePanel';
 import type { ApiError } from '@/types/auth';
 import type { IntegrationProvider } from '@/types/project';
+import { analyticsErrorCategory, trackWebsiteEvent } from '@/lib/analytics/events';
 
 const CONFIG_ROLES = ['owner', 'admin', 'developer'];
 
@@ -67,7 +68,16 @@ export default function IntegrationPanel({ provider }: { provider: IntegrationPr
       setError(`${crm.name} was not connected: ${why}`);
       return;
     }
-    if (code && state) void run(async () => { await finishOauth({ code, state }); setReplacing(false); });
+    if (code && state) void run(async () => {
+      try {
+        await finishOauth({ code, state });
+        trackWebsiteEvent('integration_connection_succeeded', { provider, method: 'oauth' });
+        setReplacing(false);
+      } catch (cause) {
+        trackWebsiteEvent('integration_connection_failed', { provider, method: 'oauth', error_category: analyticsErrorCategory(cause) });
+        throw cause;
+      }
+    });
     else if (code) setMarketplaceCode(code);
   };
 
@@ -120,12 +130,15 @@ export default function IntegrationPanel({ provider }: { provider: IntegrationPr
       awaitReturn();
     }
     return run(async () => {
+      trackWebsiteEvent('integration_connection_started', { provider, method: 'oauth' });
       setRedirecting(true);
       try {
         const { url } = await integrationsApi.oauthStart(active!.id, provider);
+        trackWebsiteEvent('integration_connection_succeeded', { provider, method: 'oauth_redirect_started' });
         if (tab) tab.location.href = url;
         else window.location.assign(url); // popup blocked: fall back to same tab
       } catch (cause) {
+        trackWebsiteEvent('integration_connection_failed', { provider, method: 'oauth', error_category: analyticsErrorCategory(cause) });
         tab?.close();
         listener.current?.close();
         throw cause;
@@ -137,12 +150,35 @@ export default function IntegrationPanel({ provider }: { provider: IntegrationPr
   const reset = () => { setForm({}); setReplacing(false); };
   const { fields } = crm.manual;
   const submit = () => run(async () => {
-    await connect.mutateAsync(Object.fromEntries(fields.map((f) => [f.key, (form[f.key] ?? '').trim()])));
-    reset();
+    trackWebsiteEvent('integration_connection_started', { provider, method: 'manual' });
+    try {
+      await connect.mutateAsync(Object.fromEntries(fields.map((f) => [f.key, (form[f.key] ?? '').trim()])));
+      trackWebsiteEvent('integration_connection_succeeded', { provider, method: 'manual' });
+      reset();
+    } catch (cause) {
+      trackWebsiteEvent('integration_connection_failed', { provider, method: 'manual', error_category: analyticsErrorCategory(cause) });
+      throw cause;
+    }
   });
   const confirmDisconnect = () => run(async () => {
-    await disconnect.mutateAsync();
-    setDisconnectOpen(false);
+    try {
+      await disconnect.mutateAsync();
+      trackWebsiteEvent('integration_disconnection_succeeded', { provider });
+      setDisconnectOpen(false);
+    } catch (cause) {
+      trackWebsiteEvent('integration_disconnection_failed', { provider, error_category: analyticsErrorCategory(cause) });
+      throw cause;
+    }
+  });
+  const syncNowAction = () => run(async () => {
+    trackWebsiteEvent('integration_sync_started', { provider });
+    try {
+      await syncNow.mutateAsync();
+      trackWebsiteEvent('integration_sync_succeeded', { provider });
+    } catch (cause) {
+      trackWebsiteEvent('integration_sync_failed', { provider, error_category: analyticsErrorCategory(cause) });
+      throw cause;
+    }
   });
 
   const busy = !canEdit || connect.isPending;
@@ -229,7 +265,7 @@ export default function IntegrationPanel({ provider }: { provider: IntegrationPr
             {crm.account(settings.accountLabel)} · {crm.authLabel[settings.authType] ?? 'Connected'}
           </Typography>
         </Box>
-        <Button variant="outlined" disabled={!canEdit || !settings.syncEnabled || syncing || syncNow.isPending} onClick={() => run(() => syncNow.mutateAsync())}>Sync now</Button>
+        <Button variant="outlined" disabled={!canEdit || !settings.syncEnabled || syncing || syncNow.isPending} onClick={syncNowAction}>Sync now</Button>
       </Stack>
 
       <Stack direction="row" alignItems="center" gap={1.25} sx={{ mt: 2, p: 1.5, borderRadius: 2, bgcolor: syncing ? '#f4effc' : settings.syncEnabled ? '#eefaf3' : '#f5f4f7' }}>

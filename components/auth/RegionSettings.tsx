@@ -8,6 +8,7 @@ import { useCurrentUser } from '@/hooks/auth/use-current-user';
 import { useLocalPricing } from '@/hooks/use-local-pricing';
 import { authApi, authKeys } from '@/lib/auth/api';
 import { canonicalZone, countryTimezones, getDeviceTimezone, modernZone, offsetLabel, primaryTimezone, setTimezoneOverride, zoneInCountry } from '@/lib/timezone';
+import { analyticsErrorCategory, trackNamedWebsiteEvent, trackProfileAction } from '@/lib/analytics/events';
 
 /** ISO 3166-1 alpha-2 codes; names come from the browser in the viewer's language. */
 const COUNTRY_CODES = (
@@ -106,6 +107,7 @@ export default function RegionSettings() {
 
   /** Picking a country moves the zone to that country's, unless the device is already there. */
   const chooseCountry = (code: string | null) => {
+    trackNamedWebsiteEvent('profile_country_selection_changed', { has_selection: Boolean(code) });
     setCountry(code); save.reset(); setNotice(null);
     if (!code) return;
     const current = auto ? device : zone ?? device;
@@ -119,6 +121,7 @@ export default function RegionSettings() {
 
   const useCountryTime = () => {
     if (!mismatch) return;
+    trackNamedWebsiteEvent('profile_country_time_selected');
     setAuto(false); setZone(mismatch); save.reset();
     setNotice(null);
   };
@@ -131,10 +134,14 @@ export default function RegionSettings() {
 
   const save = useMutation({
     mutationFn: () => authApi.updatePreferences({ country: shownCountry, timezoneAuto: auto, timezone: modernZone((auto ? device : zone) ?? device) }),
+    onMutate: () => { trackProfileAction('save_region_preferences', 'started'); trackNamedWebsiteEvent('profile_region_save_started', { timezone_mode: auto ? 'automatic' : 'manual' }); },
     onSuccess: ({ account: saved }) => {
+      trackProfileAction('save_region_preferences', 'succeeded');
+      trackNamedWebsiteEvent('profile_region_save_succeeded');
       setTimezoneOverride(saved.timezoneAuto ? null : saved.timezone ?? null);
       queryClient.setQueryData(authKeys.currentUser(), (current: unknown) => current && typeof current === 'object' ? { ...current, account: saved } : current);
     },
+    onError: (cause) => { trackProfileAction('save_region_preferences', 'failed', { error_category: analyticsErrorCategory(cause) }); trackNamedWebsiteEvent('profile_region_save_failed', { error_category: analyticsErrorCategory(cause) }); },
   });
 
   const selectedCountry = countries.find((c) => c.code === shownCountry) ?? null;
@@ -179,7 +186,7 @@ export default function RegionSettings() {
 
         <Box>
           <FormControlLabel
-            control={<Switch checked={auto} onChange={(event) => { setAuto(event.target.checked); setNotice(null); save.reset(); }} />}
+            control={<Switch checked={auto} onChange={(event) => { trackNamedWebsiteEvent('profile_timezone_mode_changed', { mode: event.target.checked ? 'automatic' : 'manual' }); setAuto(event.target.checked); setNotice(null); save.reset(); }} />}
             label="Set time zone automatically"
           />
           <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ ml: 6, mt: -.5 }}>
@@ -224,7 +231,7 @@ export default function RegionSettings() {
         {clock && <Typography color="text.secondary" fontSize="var(--fs-13)" data-testid="local-time">Your local time: <b>{clock}</b></Typography>}
         {save.isSuccess && <Alert severity="success">Country and time zone saved.</Alert>}
         {save.isError && <Alert severity="error">{(save.error as { message?: string }).message ?? 'Could not save. Please try again.'}</Alert>}
-        <Button variant="contained" onClick={() => save.mutate()} disabled={!dirty || save.isPending || (!auto && !zone)} sx={{ alignSelf: 'flex-start' }}>
+        <Button variant="contained" data-firebase-button="save_region_preferences" data-firebase-event="save_region_preferences_clicked" data-firebase-section="profile" onClick={() => save.mutate()} disabled={!dirty || save.isPending || (!auto && !zone)} sx={{ alignSelf: 'flex-start' }}>
           {save.isPending ? 'Saving…' : 'Save changes'}
         </Button>
       </Stack>

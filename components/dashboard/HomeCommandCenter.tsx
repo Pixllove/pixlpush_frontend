@@ -27,6 +27,7 @@ import CollaborationResultCard, { CollaborationTimeline, type CollaborationAgent
 import OnboardingActionCard from "@/components/dashboard/OnboardingActionCard";
 import AiInteractionRenderer from "@/components/dashboard/AiInteractionRenderer";
 import AudienceGroupAiFlow from "@/components/dashboard/AudienceGroupAiFlow";
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from "@/lib/analytics/events";
 
 /** `flow` marks a guided-flow turn (it is re-run, not edited); `error` an answer that never arrived, so nothing was stored for it. */
 type ChatMessage = {
@@ -101,6 +102,14 @@ const shortcuts = [
   [PeopleAltOutlined, "Create segment", "Define the filters for a focused audience.", "segment"],
   [AutoGraphRounded, "Create audience group", "Organize users around a shared goal or behavior.", "audience-group"],
 ] as const;
+
+function homePromptCategory(prompt: AiSuggestedPrompt) {
+  if (prompt.action === "flow") return prompt.flow ?? "flow";
+  if (prompt.action === "link") return /import/i.test(prompt.label) ? "import_users" : /onboard/i.test(prompt.label) ? "onboarding" : "link";
+  if (/business analysis/i.test(prompt.label)) return "business_analysis";
+  if (/next steps/i.test(prompt.label)) return "next_steps";
+  return "chat";
+}
 
 const guidedFlows: GuidedFlow[] = [
   {
@@ -811,8 +820,17 @@ function GuidedFlowCard({ flow, steps, step, answers, onSelect, onNext, onBack, 
       <a className="paywall-doc-link" href="/dashboard/integrations/react-native/engagement-segment" target="_blank" rel="noreferrer">View developer documentation</a>
     </Alert>}
     <Stack gap={1}>
-      {current.choices.map((choice) => <Box key={choice.label}>
-        <ButtonBase aria-disabled={choice.disabled || undefined} className={`guided-flow-choice ${selected === choice.label ? "is-selected" : ""}${choice.disabled ? " is-disabled" : ""}`} onClick={() => choice.disabled ? setUnavailableChoice(choice.label) : (setUnavailableChoice(null), onSelect(choice.label))}>
+      {current.choices.map((choice, choiceIndex) => <Box key={choice.label}>
+        <ButtonBase aria-disabled={choice.disabled || undefined} className={`guided-flow-choice ${selected === choice.label ? "is-selected" : ""}${choice.disabled ? " is-disabled" : ""}`} onClick={() => {
+          if (choice.disabled) {
+            trackNamedWebsiteEvent("home_creation_choice_unavailable_clicked", { flow_id: flow.id, step_number: step + 1, choice_index: choiceIndex });
+            setUnavailableChoice(choice.label);
+            return;
+          }
+          trackNamedWebsiteEvent("home_creation_choice_selected", { flow_id: flow.id, step_number: step + 1, choice_index: choiceIndex });
+          setUnavailableChoice(null);
+          onSelect(choice.label);
+        }}>
           <span className="guided-choice-check">{selected === choice.label && <CheckRounded />}</span>
           <Box className="guided-choice-copy"><Stack direction="row" alignItems="center" gap={.35}><Typography>{choice.label}</Typography>{journeyChoiceExplanations[choice.label] && <Tooltip title={journeyChoiceExplanations[choice.label]} arrow><IconButton aria-label={`More information about ${choice.label}`} size="small" onClick={(event) => event.stopPropagation()} onMouseDown={(event) => event.stopPropagation()} sx={{ p: 0, color: "#6f5a82" }}><InfoOutlined sx={{ fontSize: 16 }} /></IconButton></Tooltip>}</Stack><span>{choice.description}</span></Box>
         </ButtonBase>
@@ -843,7 +861,7 @@ function GuidedFlowCard({ flow, steps, step, answers, onSelect, onNext, onBack, 
         {steps.map((_, index) => <span key={index} className={index === step ? "is-current" : index < step ? "is-done" : ""} />)}
       </Box>
       <Stack direction="row" gap={.75}>
-        {step > 0 && <Button className="guided-flow-secondary" onClick={onBack}>Back</Button>}
+        {step > 0 && <Button className="guided-flow-secondary" onClick={() => { trackNamedWebsiteEvent("home_creation_step_back_clicked", { flow_id: flow.id, step_number: step + 1 }); onBack(); }}>Back</Button>}
         <Button className="guided-flow-secondary" onClick={onSkip}>Skip</Button>
         <Button className="guided-flow-next" variant="contained" disabled={!selected} onClick={onNext}>{step === steps.length - 1 ? "Review" : "Next"}</Button>
       </Stack>
@@ -1466,6 +1484,18 @@ export default function HomeCommandCenter() {
       }
     },
     onSuccess: (response, input) => {
+      trackNamedWebsiteEvent("home_ai_request_succeeded", { assistant: response.assistant ?? input.assistant ?? selectedAgent, result: response.cancelled ? "cancelled" : "succeeded" });
+      trackNamedWebsiteEvent("home_agent_response_received", {
+        assistant: response.assistant ?? input.assistant ?? selectedAgent,
+        mode: response.mode ?? response.collaboration?.mode ?? input.mode ?? "direct",
+        result: response.cancelled ? "cancelled" : "succeeded",
+      });
+      if (response.handoff) {
+        trackNamedWebsiteEvent("home_agent_handoff_started", {
+          from_agent: input.assistant ?? selectedAgent,
+          to_agent: response.handoff.assistant,
+        });
+      }
       setRetryingTaskKey(null);
       scheduleThinking("Thinking through your request", MIN_AI_RESPONSE_MS, () => {
         setConversationId(response.conversationId);
@@ -1510,6 +1540,7 @@ export default function HomeCommandCenter() {
       });
     },
     onError: (error) => {
+      trackNamedWebsiteEvent("home_ai_request_failed", { error_category: analyticsErrorCategory(error) });
       setRetryingTaskKey(null);
       if ((error as { code?: string } | null)?.code === "ABORTED") return;
       setMessages((current) => [...current, { id: `assistant-error-${Date.now()}`, role: "assistant", text: apiMessage(error, "The AI assistant could not respond. Please try again."), error: true }]);
@@ -1557,6 +1588,12 @@ export default function HomeCommandCenter() {
       }
     },
     onSuccess: (response: AiInteractionResponse, input: InteractionMutationInput) => {
+      trackNamedWebsiteEvent("home_ai_interaction_action_succeeded", {
+        interaction_type: input.interaction.type,
+        step_number: input.interaction.step,
+        action: input.submitAction ?? input.action,
+        assistant: response.assistant ?? selectedAgent,
+      });
       setInteractionErrors((current) => { const next = { ...current }; delete next[input.interaction.interactionId]; return next; });
       const nextInteraction = response.interaction ?? input.interaction;
       const hasStructuredOnboarding = nextInteraction.type === "onboarding";
@@ -1599,6 +1636,13 @@ export default function HomeCommandCenter() {
       }
     },
     onError: (error, input) => {
+      trackNamedWebsiteEvent("home_ai_interaction_action_failed", {
+        interaction_type: input.interaction.type,
+        step_number: input.interaction.step,
+        action: input.submitAction ?? input.action,
+        assistant: selectedAgent,
+        error_category: analyticsErrorCategory(error),
+      });
       const code = (error as { code?: string } | null)?.code;
       if (code === "AI_INTERACTION_EXPIRED") {
         setMessages((current) => current.map((message) => message.interaction?.interactionId === input.interaction.interactionId
@@ -1728,11 +1772,13 @@ export default function HomeCommandCenter() {
     },
     onSuccess: (response) => {
       if (response.cancelled) return;
+      trackNamedWebsiteEvent("home_creation_recommendation_succeeded", { flow_id: "journey" });
       setConversationId(response.conversationId);
       setJourneyRecommendation(response.draft);
     },
     onError: (error) => {
       if ((error as { code?: string } | null)?.code === "ABORTED") return;
+      trackNamedWebsiteEvent("home_creation_recommendation_failed", { flow_id: "journey", error_category: analyticsErrorCategory(error) });
       setMessages((current) => [...current, { id: `assistant-recommendation-error-${Date.now()}`, role: "assistant", assistant: "Nova", text: apiMessage(error, "Nova could not prepare the journey recommendation. Please try again."), error: true }]);
     },
   });
@@ -1748,8 +1794,9 @@ export default function HomeCommandCenter() {
         if (activeRequestRef.current === controller) activeRequestRef.current = null;
       }
     },
-    onSuccess: (response) => {
+    onSuccess: (response, input) => {
       if (response.cancelled) return;
+      trackNamedWebsiteEvent("home_creation_flow_succeeded", { flow_id: input.flowId, result: "succeeded" });
       setConversationId(response.conversationId);
       setActiveFlow(null);
       setFlowConfirming(false);
@@ -1767,6 +1814,7 @@ export default function HomeCommandCenter() {
     },
     onError: (error) => {
       if ((error as { code?: string } | null)?.code === "ABORTED") return;
+      trackNamedWebsiteEvent("home_creation_flow_failed", { error_category: analyticsErrorCategory(error) });
       setMessages((current) => [...current, { id: `assistant-error-${Date.now()}`, role: "assistant", text: apiMessage(error, "The draft could not be prepared. Please try again."), flow: true, error: true }]);
     },
   });
@@ -1777,6 +1825,7 @@ export default function HomeCommandCenter() {
       return aiApi.deleteConversation(projectId, id);
     },
     onSuccess: (_response, deletedId) => {
+      trackNamedWebsiteEvent("home_conversation_delete_succeeded");
       setDeleteTarget(null);
       setDeletedConversationIds((current) => new Set(current).add(deletedId));
       if (conversationId === deletedId) {
@@ -1800,6 +1849,7 @@ export default function HomeCommandCenter() {
       void queryClient.invalidateQueries({ queryKey: ["projects", projectId, "ai", "conversations"] });
     },
     onError: (error) => {
+      trackNamedWebsiteEvent("home_conversation_delete_failed", { error_category: analyticsErrorCategory(error) });
       setDeleteTarget(null);
       setContextError(apiMessage(error, "That conversation could not be deleted. Please try again."));
     },
@@ -1940,6 +1990,7 @@ export default function HomeCommandCenter() {
 
   const requestAgentSelection = (name: string) => {
     if (name === selectedAgent || thinking) return;
+    trackNamedWebsiteEvent("home_agent_changed", { agent: name });
     if (!messages.length) {
       selectAgentDirect(name);
       return;
@@ -1977,6 +2028,7 @@ export default function HomeCommandCenter() {
     const assistant = (isOnboardingPrompt(text) ? "Max" : selectedAgent) as AiAgentId;
     const requestKey = stableRequestKey();
     const mode = isOnboardingPrompt(text) ? "direct" as const : collaborationModeFor(text, assistant);
+    trackNamedWebsiteEvent("home_message_submitted", { assistant, mode, request_type: isOnboardingPrompt(text) ? "onboarding" : "chat" });
     setMessages((current) => [...current, { id: `user-${Date.now()}`, role: "user", text, assistant, mode, requestKey }]);
     setDraft("");
     setEditing(null);
@@ -1984,6 +2036,7 @@ export default function HomeCommandCenter() {
   };
 
   const stopGeneration = () => {
+    trackNamedWebsiteEvent("home_generation_stop_clicked", { source: openingFlow ? "flow" : "chat" });
     const stoppedConversationId = conversationId;
     const activeCollaboration = [...messages].reverse().find((message) => message.role === "assistant" && message.collaboration && !["approved", "rejected", "cancelled"].includes(message.collaboration.approvalStatus))?.collaboration;
     activeRequestRef.current?.abort();
@@ -2000,6 +2053,7 @@ export default function HomeCommandCenter() {
     setMessages((current) => current.some((message) => message.text === "Generation stopped.")
       ? current
       : [...current, { id: `assistant-stopped-${Date.now()}`, role: "assistant", text: "Generation stopped." }]);
+    trackNamedWebsiteEvent("home_generation_cancelled", { source: openingFlow ? "flow" : "chat" });
   };
 
   const lastUserIndex = messages.map((message) => message.role).lastIndexOf("user");
@@ -2017,6 +2071,7 @@ export default function HomeCommandCenter() {
     const previous = messages[lastUserIndex];
     const assistant = (isOnboardingPrompt(prompt) ? "Max" : previous.assistant ?? selectedAgent) as AiAgentId;
     const mode = isOnboardingPrompt(prompt) ? "direct" as const : previous.mode ?? collaborationModeFor(prompt, assistant);
+    trackNamedWebsiteEvent("home_message_retried", { assistant, replaced_turn: stored ? "yes" : "no" });
     chatMutation.mutate({
       prompt,
       conversationId,
@@ -2063,8 +2118,9 @@ export default function HomeCommandCenter() {
     try {
       await navigator.clipboard.writeText(message.text);
       setCopied(message.id);
+      trackNamedWebsiteEvent("home_message_copied", { result: "succeeded", message_role: message.role });
       window.setTimeout(() => setCopied((current) => (current === message.id ? null : current)), 1600);
-    } catch { /* clipboard blocked by the browser: nothing was copied, so nothing is confirmed */ }
+    } catch { trackNamedWebsiteEvent("home_message_copied", { result: "failed", message_role: message.role }); /* clipboard blocked by the browser: nothing was copied, so nothing is confirmed */ }
   };
 
   const resetHomeView = (resetAgent = false) => {
@@ -2111,6 +2167,7 @@ export default function HomeCommandCenter() {
 
   const startNewChat = () => {
     if (thinking) return;
+    trackNamedWebsiteEvent("home_new_chat_started", { source: messages.length ? "conversation" : "home" });
     resetHomeView();
   };
 
@@ -2151,6 +2208,7 @@ export default function HomeCommandCenter() {
   /** Opens the same Nova business-context card used before journey creation. */
   const startBusinessAnalysisFlow = (prompt = "Get a business analysis for my product") => {
     if (!projectId || thinking) return;
+    trackNamedWebsiteEvent("home_business_analysis_started");
     const openingResponse = "Hi, I’m Nova. I’ll review your product and business context, then prepare an analysis for you to review and confirm.";
     selectAgentDirect("Nova");
     setMessages([
@@ -2174,6 +2232,7 @@ export default function HomeCommandCenter() {
     const prompt = `Analyze this ${typeLabel}: ${analysisResource.name}. Analyze the period: ${analysisPeriod}. Use the available delivery, open, click, conversion, entry, step, and exit data. Explain the evidence, limits of the data, and practical next steps. Do not change, activate, or optimize anything automatically.`;
     const requestKey = stableRequestKey();
     const range = analysisDateRange(analysisPeriod);
+    trackNamedWebsiteEvent("home_product_analysis_started", { analysis_type: analysisType, period: analysisPeriod });
     setMessages((current) => [...current, { id: `user-analysis-confirm-${Date.now()}`, role: "user", assistant: "Ben", mode: "direct", text: `Start analysis: ${typeLabel} “${analysisResource.name}”, ${analysisPeriod}.`, requestKey, resourceType: analysisType === "journey" ? "journey" : "campaign", resourceId: analysisResource.id, from: range.from, to: range.to }]);
     setAnalysisPhase(null);
     chatMutation.mutate({ prompt, conversationId, assistant: "Ben", mode: "direct", requestKey, resourceType: analysisType === "journey" ? "journey" : "campaign", resourceId: analysisResource.id, from: range.from, to: range.to });
@@ -2181,6 +2240,7 @@ export default function HomeCommandCenter() {
 
   const openConversation = async (id: string) => {
     if (!projectId || openingConversationId) return;
+    trackNamedWebsiteEvent("home_conversation_open_started");
     shouldStickToLatestRef.current = true;
     setOpeningConversationId(id);
     setContextError(null);
@@ -2224,7 +2284,9 @@ export default function HomeCommandCenter() {
       // workspace instead of leaving the history sidebar beside it.
       setHistoryOpen(false);
       setConversationSearch("");
+      trackNamedWebsiteEvent("home_conversation_open_succeeded");
     } catch (error) {
+      trackNamedWebsiteEvent("home_conversation_open_failed", { error_category: analyticsErrorCategory(error) });
       setContextError(apiMessage(error, "That conversation could not be opened. Please try again."));
     } finally {
       setOpeningConversationId(null);
@@ -2235,10 +2297,12 @@ export default function HomeCommandCenter() {
     if (deleteConversationMutation.isPending || thinking) return;
     setContextError(null);
     setDeleteTarget(conversation);
+    trackNamedWebsiteEvent("home_conversation_delete_started");
   };
 
   /** Suggested prompts act: links open the page, flows start the guided creation, the rest ask Max. */
   const runPrompt = (prompt: AiSuggestedPrompt) => {
+    trackNamedWebsiteEvent("home_prompt_selected", { prompt_category: homePromptCategory(prompt), action: prompt.action });
     // The recent-conversations panel may be open by default on Home, but it
     // must close before a prompt opens a chat or guided flow.
     setHistoryOpen(false);
@@ -2252,6 +2316,7 @@ export default function HomeCommandCenter() {
   };
 
   const startFlow = (flowId: string, prompt?: string, approved = false) => {
+    trackNamedWebsiteEvent("home_creation_flow_started", { flow_id: flowId });
     // The four Home feature cards open a chat/guided flow directly. Close the
     // landing-page Recent conversations panel before transitioning into that
     // flow, just like the suggested prompt buttons do.
@@ -2283,10 +2348,12 @@ export default function HomeCommandCenter() {
           return;
         }
         setConversationId(conversation.id);
+        trackNamedWebsiteEvent("home_creation_flow_open_succeeded", { flow_id: "audience-group" });
         setMessages((current) => [...current, { id: `assistant-${Date.now()}`, role: "assistant", text: openingResponse, flow: true }]);
         setOpeningFlow(false);
         void queryClient.invalidateQueries({ queryKey: ["projects", projectId, "ai", "context"] });
       }).catch((error) => {
+        trackNamedWebsiteEvent("home_creation_flow_open_failed", { flow_id: "audience-group", error_category: analyticsErrorCategory(error) });
         setMessages((current) => [...current, { id: `assistant-error-${Date.now()}`, role: "assistant", text: apiMessage(error, "The audience group setup could not be started. Please try again."), flow: true, error: true }]);
         setAudienceGroupFlowOpen(false);
         setOpeningFlow(false);
@@ -2354,11 +2421,13 @@ export default function HomeCommandCenter() {
         return;
       }
       setConversationId(conversation.id);
+      trackNamedWebsiteEvent("home_creation_flow_open_succeeded", { flow_id: flow.id });
       setMessages((current) => [...current, { id: `assistant-${Date.now()}`, role: "assistant", text: openingResponse, flow: true }]);
       setOpeningFlow(false);
       setFlowReady(true);
       void queryClient.invalidateQueries({ queryKey: ["projects", projectId, "ai", "context"] });
     }).catch((error) => {
+      trackNamedWebsiteEvent("home_creation_flow_open_failed", { flow_id: flow.id, error_category: analyticsErrorCategory(error) });
       setMessages((current) => [...current, { id: `assistant-error-${Date.now()}`, role: "assistant", text: apiMessage(error, "The guided setup could not be started. Please try again."), flow: true, error: true }]);
       setActiveFlow(null);
       setOpeningFlow(false);
@@ -2397,6 +2466,7 @@ export default function HomeCommandCenter() {
   };
 
   const completeBusinessContext = (updated: AiBusinessContext) => {
+    trackNamedWebsiteEvent("home_business_context_completed", { flow_id: "journey" });
     setBusinessContext(updated);
     setBusinessContextComplete(true);
     selectAgentDirect("Nova");
@@ -2411,6 +2481,7 @@ export default function HomeCommandCenter() {
   };
 
   const completeBusinessAnalysis = (updated: AiBusinessContext) => {
+    trackNamedWebsiteEvent("home_business_analysis_completed");
     setBusinessContext(updated);
     setBusinessAnalysisFlowOpen(false);
     selectAgentDirect("Nova");
@@ -2427,7 +2498,7 @@ export default function HomeCommandCenter() {
 
   const advanceFlow = (skip = false) => {
     if (!activeFlow) return;
-    void skip;
+    trackNamedWebsiteEvent("home_creation_step_advanced", { flow_id: activeFlow.id, step_number: flowStep + 1, action: skip ? "skip" : "next" });
     const nextStep = flowStep + 1;
     if (nextStep < visibleFlowSteps.length) {
       setFlowStep(nextStep);
@@ -2445,11 +2516,13 @@ export default function HomeCommandCenter() {
     const answers = Object.fromEntries(Object.entries(flowAnswers).map(([step, value]) => [step, value]));
     const input = { flowId: flow.id, answers, conversationId };
     setLastDraft(input);
+    trackNamedWebsiteEvent("home_creation_flow_submitted", { flow_id: flow.id, result: "started" });
     draftMutation.mutate(input);
   };
 
   const continueJourneyWithoutAudience = () => {
     if (!activeFlow || activeFlow.id !== "journey") return;
+    trackNamedWebsiteEvent("home_journey_without_audience_selected", { step_number: flowStep + 1 });
     const isPaywallTriggerStep = flowStep === 1 && flowAnswers[0] === "Paywall drop-off";
     setFlowAnswers((current) => ({
       ...current,
@@ -2466,6 +2539,7 @@ export default function HomeCommandCenter() {
 
   const generateJourneyRecommendation = () => {
     if (!activeFlow || activeFlow.id !== "journey" || !projectId) return;
+    trackNamedWebsiteEvent("home_journey_recommendation_requested");
     const answers = Object.fromEntries(Object.entries(flowAnswers).map(([step, value]) => [step, value]));
     const input = { flowId: activeFlow.id, answers, conversationId, assistant: "Nova" as AiAssistantId };
     setLastDraft(input);
@@ -2474,6 +2548,7 @@ export default function HomeCommandCenter() {
 
   const approveJourney = () => {
     if (!activeFlow || activeFlow.id !== "journey" || !projectId) return;
+    trackNamedWebsiteEvent("home_journey_creation_approved");
     const answers = Object.fromEntries(Object.entries(flowAnswers).map(([step, value]) => [step, value]));
     const input = { flowId: activeFlow.id, answers, conversationId, assistant: "Nova" as AiAssistantId };
     setLastDraft(input);
@@ -2484,10 +2559,12 @@ export default function HomeCommandCenter() {
 
   const regenerateJourney = () => {
     if (!lastDraft || lastDraft.flowId !== "journey") return;
+    trackNamedWebsiteEvent("home_journey_recommendation_regenerated");
     recommendationMutation.mutate({ ...lastDraft, conversationId });
   };
 
   const cancelFlow = () => {
+    trackNamedWebsiteEvent("home_creation_flow_cancelled", { flow_id: activeFlow?.id ?? "unknown", step_number: flowStep + 1 });
     setActiveFlow(null);
     setFlowReady(false);
     setFlowConfirming(false);
@@ -2497,12 +2574,14 @@ export default function HomeCommandCenter() {
   };
 
   const cancelBusinessAnalysisFlow = () => {
+    trackNamedWebsiteEvent("home_business_analysis_cancelled");
     setBusinessAnalysisFlowOpen(false);
     setBusinessContext(emptyBusinessContext);
     setMessages((current) => [...current, { id: `assistant-${Date.now()}`, role: "assistant", assistant: "Nova", text: "No problem — I paused the business analysis. You can start it again whenever you’re ready.", flow: true }]);
   };
 
   const cancelAudienceGroupFlow = () => {
+    trackNamedWebsiteEvent("home_audience_group_cancelled");
     setAudienceGroupFlowOpen(false);
     setMessages((current) => [...current, { id: `assistant-${Date.now()}`, role: "assistant", text: "No problem — I paused that audience group setup. You can start it again whenever you’re ready.", flow: true }]);
   };
@@ -2521,7 +2600,7 @@ export default function HomeCommandCenter() {
       inputProps={{ "aria-label": `Message ${selectedAgent}` }}
     />
     <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1} className="ai-composer-bar">
-      <ButtonBase className="ai-agent-pill" aria-haspopup="menu" aria-label={`Assistant: ${selectedAgent}. Change assistant`} onClick={(event) => setAgentAnchor(event.currentTarget)}>
+      <ButtonBase className="ai-agent-pill" aria-haspopup="menu" aria-label={`Assistant: ${selectedAgent}. Change assistant`} onClick={(event) => { trackNamedWebsiteEvent("home_agent_menu_opened"); setAgentAnchor(event.currentTarget); }}>
         <Image className="ai-agent-dot" src={agentAvatar} alt={`${selectedAgent} avatar`} width={30} height={30} />
         <b>{selectedAgent}</b>
         <span className="ai-agent-role">{agentRole}</span>
@@ -2539,6 +2618,7 @@ export default function HomeCommandCenter() {
   </Box>;
 
   const openContext = (value: "recent" | "insight" | "handoff") => {
+    trackNamedWebsiteEvent("home_context_view_selected", { view: value });
     setContext(value);
     setConversationSearch("");
     setContextError(null);
@@ -2573,8 +2653,13 @@ export default function HomeCommandCenter() {
     ? apiMessage(conversationSearchQuery.error, "Search is temporarily unavailable. Showing recent conversations.")
     : null;
 
+  useEffect(() => {
+    if (deferredConversationSearch) trackNamedWebsiteEvent("home_conversation_search_used", { result_count: recentConversations.length });
+  }, [deferredConversationSearch, recentConversations.length]);
+
   const toggleRecentHistory = () => {
     const nextOpen = !historyOpen;
+    trackNamedWebsiteEvent(nextOpen ? "home_conversations_opened" : "home_conversations_closed", { source: "history_toggle" });
     setHistoryOpen(nextOpen);
     setHistoryPreferenceSet(true);
     setContext("recent");
@@ -2587,13 +2672,16 @@ export default function HomeCommandCenter() {
     if (!projectId) return;
     const pinned = !conversation.pinnedAt;
     const previous = conversation.pinnedAt ?? null;
+    trackNamedWebsiteEvent(pinned ? "home_conversation_pin_started" : "home_conversation_unpin_started");
     setPinOverrides((current) => ({ ...current, [conversation.id]: pinned ? new Date().toISOString() : null }));
     aiApi.pinConversation(projectId, conversation.id, pinned)
       .then(() => {
+        trackNamedWebsiteEvent(pinned ? "home_conversation_pin_succeeded" : "home_conversation_unpin_succeeded");
         void queryClient.invalidateQueries({ queryKey: ["projects", projectId, "ai", "context"] });
         void queryClient.invalidateQueries({ queryKey: ["projects", projectId, "ai", "conversations"] });
       })
       .catch((error) => {
+        trackNamedWebsiteEvent(pinned ? "home_conversation_pin_failed" : "home_conversation_unpin_failed", { error_category: analyticsErrorCategory(error) });
         setPinOverrides((current) => ({ ...current, [conversation.id]: previous }));
         setContextError(apiMessage(error, "The conversation could not be pinned. Please try again."));
       });
@@ -2630,7 +2718,7 @@ export default function HomeCommandCenter() {
           placeholder="Search conversations"
           inputProps={{ "aria-label": "Search conversations" }}
         />
-        {conversationSearch && <IconButton size="small" aria-label="Clear conversation search" onClick={() => setConversationSearch("")}><CloseRounded /></IconButton>}
+        {conversationSearch && <IconButton size="small" aria-label="Clear conversation search" onClick={() => { trackNamedWebsiteEvent("home_conversation_search_cleared"); setConversationSearch(""); }}><CloseRounded /></IconButton>}
       </Box>
       {(contextError || conversationSearchError) && <Typography className="context-dialog-error" role="alert">{contextError || conversationSearchError}</Typography>}
       <Box className="home-history-list">
@@ -2712,7 +2800,7 @@ export default function HomeCommandCenter() {
         <Button className="home-recent-link" startIcon={<AddRounded />} disabled={thinking} onClick={startNewChat}>New chat</Button>
         <Stack direction="row" gap={1}>
           {!historyOpen && <Button className="home-recent-link" startIcon={<ViewSidebarOutlined />} onClick={toggleRecentHistory}>Conversations</Button>}
-          <Button className="home-recent-link" startIcon={<HistoryRounded />} onClick={(event) => setContextAnchor(event.currentTarget)}>Context</Button>
+          <Button className="home-recent-link" startIcon={<HistoryRounded />} onClick={(event) => { trackNamedWebsiteEvent("home_context_menu_opened"); setContextAnchor(event.currentTarget); }}>Context</Button>
         </Stack>
       </Stack>
       <Stack
@@ -2736,15 +2824,15 @@ export default function HomeCommandCenter() {
               <Box className="chat-edit">
                 <InputBase autoFocus fullWidth multiline maxRows={8} value={editing} className="chat-edit-input" inputProps={{ "aria-label": "Edit message" }} onChange={(event) => setEditing(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditing(null); if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); resend(editing); } }} />
                 <Stack direction="row" justifyContent="flex-end" gap={1}>
-                  <Button size="small" onClick={() => setEditing(null)}>Cancel</Button>
-                  <Button size="small" variant="contained" disabled={!editing.trim()} onClick={() => resend(editing)}>Send</Button>
+                  <Button size="small" onClick={() => { trackNamedWebsiteEvent("home_message_edit_cancelled"); setEditing(null); }}>Cancel</Button>
+                  <Button size="small" variant="contained" disabled={!editing.trim()} onClick={() => { trackNamedWebsiteEvent("home_message_edit_submitted"); resend(editing); }}>Send</Button>
                 </Stack>
               </Box>
             </Box>;
             return <Box key={message.id} className="chat-user-turn">
               <Box className="chat-user-message">{message.text}</Box>
               <Stack direction="row" className="chat-actions">
-                {editable && <Tooltip title="Edit"><IconButton size="small" aria-label="Edit message" onClick={() => setEditing(message.text)}><EditOutlined /></IconButton></Tooltip>}
+                {editable && <Tooltip title="Edit"><IconButton size="small" aria-label="Edit message" onClick={() => { trackNamedWebsiteEvent("home_message_edit_opened"); setEditing(message.text); }}><EditOutlined /></IconButton></Tooltip>}
                 {copyButton}
               </Stack>
             </Box>;
@@ -2820,7 +2908,7 @@ export default function HomeCommandCenter() {
 
     <Menu anchorEl={contextAnchor} open={Boolean(contextAnchor)} onClose={() => setContextAnchor(null)} className="home-context-menu">
       <MenuItem onClick={() => openContext("recent")}><HistoryRounded /> Recent conversations</MenuItem>
-      <MenuItem disabled={!conversationId} onClick={() => { setContextAnchor(null); setCollaborationHistoryOpen(true); void collaborationHistoryQuery.refetch(); }}><HistoryRounded /> Collaboration history</MenuItem>
+      <MenuItem disabled={!conversationId} onClick={() => { trackNamedWebsiteEvent("home_collaboration_history_opened"); setContextAnchor(null); setCollaborationHistoryOpen(true); void collaborationHistoryQuery.refetch(); }}><HistoryRounded /> Collaboration history</MenuItem>
       <MenuItem onClick={() => openContext("insight")}><InsightsRounded /> Ben’s latest insight</MenuItem>
       <MenuItem onClick={() => openContext("handoff")}><PsychologyRounded /> Handoff history</MenuItem>
     </Menu>
@@ -2896,9 +2984,9 @@ export default function HomeCommandCenter() {
     />}
     <DeleteConfirmDialog
       open={Boolean(deleteTarget)}
-      onClose={() => { if (!deleteConversationMutation.isPending) setDeleteTarget(null); }}
+      onClose={() => { if (!deleteConversationMutation.isPending) { trackNamedWebsiteEvent("home_conversation_delete_cancelled"); setDeleteTarget(null); } }}
       loading={deleteConversationMutation.isPending}
-      onConfirm={() => { if (deleteTarget) deleteConversationMutation.mutate(deleteTarget.id); }}
+      onConfirm={() => { if (deleteTarget) { trackNamedWebsiteEvent("home_conversation_delete_confirmed"); deleteConversationMutation.mutate(deleteTarget.id); } }}
       title="Are you sure you want to delete this conversation?"
       description="This conversation and all of its messages will be permanently deleted. This action cannot be undone."
     />

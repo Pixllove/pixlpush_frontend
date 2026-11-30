@@ -26,6 +26,7 @@ import type { SendingDomain } from '@/types/sending-domain';
 import DnsRecordCard from './DnsRecordCard';
 import { safeDnsUrl } from './DomainAnalysisDialog';
 import DomainStatusBadge from './DomainStatusBadge';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 /** After an automatic connection: how often and how long the records are re-checked on their own. */
 const RECHECK_MS = 15_000;
@@ -56,6 +57,10 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
   const [selector, setSelector] = useState<string | null>(null);
+  const closeDialog = () => {
+    trackNamedWebsiteEvent('sending_domain_dns_dialog_closed');
+    onClose();
+  };
 
   const domain = query.data;
   const records = domain?.dnsRecords ?? [];
@@ -64,12 +69,15 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
   const needsSesRefresh = records.length > 0 && sesDkimRecords.length < 3;
 
   const refreshRecords = async () => {
+    trackNamedWebsiteEvent('sending_domain_records_refresh_started');
     setChecking(true);
     setCheckError(null);
     try {
       await refreshSesRecords(projectId, domainId);
       await query.refetch();
+      trackNamedWebsiteEvent('sending_domain_records_refresh_succeeded');
     } catch (e) {
+      trackNamedWebsiteEvent('sending_domain_records_refresh_failed', { error_category: analyticsErrorCategory(e) });
       setCheckError(domainErrorMessage(e));
     } finally {
       onChanged();
@@ -77,12 +85,15 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
     }
   };
 
-  const runCheck = async () => {
+  const runCheck = async (source: 'manual' | 'automatic' = 'manual') => {
+    if (source === 'manual') trackNamedWebsiteEvent('sending_domain_dns_check_started');
     setChecking(true);
     setCheckError(null);
     try {
       await checkDns(projectId, domainId);
+      if (source === 'manual') trackNamedWebsiteEvent('sending_domain_dns_check_succeeded');
     } catch (e) {
+      if (source === 'manual') trackNamedWebsiteEvent('sending_domain_dns_check_failed', { error_category: analyticsErrorCategory(e) });
       setCheckError(domainErrorMessage(e));
     } finally {
       // Always reload from the backend (this also refreshes the dialog's query).
@@ -93,13 +104,16 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
 
   // Saving the selector resets the DKIM record, so it is checked again straight away.
   const saveSelector = async () => {
+    trackNamedWebsiteEvent('sending_domain_selector_save_started');
     setChecking(true);
     setCheckError(null);
     try {
       await updateSendingDomain(projectId, domainId, { dkimSelector: selector?.trim().toLowerCase() || null });
       setSelector(null);
       await checkDns(projectId, domainId);
+      trackNamedWebsiteEvent('sending_domain_selector_save_succeeded');
     } catch (e) {
+      trackNamedWebsiteEvent('sending_domain_selector_save_failed', { error_category: analyticsErrorCategory(e) });
       setCheckError(domainErrorMessage(e));
     } finally {
       onChanged();
@@ -113,7 +127,7 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
   useEffect(() => {
     if (!waiting) return;
     const tick = () => {
-      if (rechecks.current++ < RECHECK_LIMIT) void runCheck();
+      if (rechecks.current++ < RECHECK_LIMIT) void runCheck('automatic');
     };
     tick();
     const timer = setInterval(tick, RECHECK_MS);
@@ -133,7 +147,7 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
   return (
     <Dialog
       open
-      onClose={checking ? undefined : onClose}
+      onClose={checking ? undefined : closeDialog}
       fullWidth
       maxWidth="md"
       scroll="paper"
@@ -145,7 +159,7 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
             <span>DNS records for {domain?.domain ?? '…'}</span>
             {domain && <DomainStatusBadge status={domain.status} lastError={domain.lastError} />}
           </Stack>
-          <IconButton aria-label="Close" onClick={onClose} disabled={checking} size="small">
+          <IconButton aria-label="Close" onClick={closeDialog} disabled={checking} size="small">
             <CloseRounded />
           </IconButton>
         </Stack>
@@ -157,7 +171,7 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
         {query.isError && (
           <Stack gap={1.5}>
             <Alert severity="error">{domainErrorMessage(query.error)}</Alert>
-            <Button variant="outlined" onClick={() => query.refetch()} sx={{ alignSelf: 'flex-start' }}>Retry</Button>
+            <Button variant="outlined" onClick={() => { trackNamedWebsiteEvent('sending_domain_dns_load_retry_clicked'); void query.refetch(); }} sx={{ alignSelf: 'flex-start' }}>Retry</Button>
           </Stack>
         )}
         {domain && (
@@ -190,7 +204,7 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
               </Alert>
             )}
             {checkError && (
-              <Alert severity="error" action={<Button color="inherit" size="small" onClick={runCheck} disabled={checking}>Retry</Button>}>
+              <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => { void runCheck(); }} disabled={checking}>Retry</Button>}>
                 {checkError}
               </Alert>
             )}
@@ -253,16 +267,16 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
       </DialogContent>
       <DialogActions sx={{ position: 'sticky', bottom: 0, zIndex: 1, bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'divider' }}>
         {automaticProvider && domain?.status !== 'verified' && (
-          <Button onClick={() => onRetryAutomatic?.({ ...domain!, provider: automaticProvider! })} disabled={checking}>
+          <Button onClick={() => { trackNamedWebsiteEvent('sending_domain_automatic_connection_retry_clicked'); onRetryAutomatic?.({ ...domain!, provider: automaticProvider! }); }} disabled={checking}>
             Try automatic connection
           </Button>
         )}
         {domain && displayRecords.length > 0 && (
-          <Button variant="outlined" onClick={runCheck} disabled={checking}>
+          <Button variant="outlined" onClick={() => { void runCheck(); }} disabled={checking}>
             {checking ? 'Checking DNS…' : 'Check status'}
           </Button>
         )}
-        <Button variant="contained" onClick={onClose} disabled={checking}>Done</Button>
+        <Button variant="contained" onClick={closeDialog} disabled={checking}>Done</Button>
       </DialogActions>
     </Dialog>
   );

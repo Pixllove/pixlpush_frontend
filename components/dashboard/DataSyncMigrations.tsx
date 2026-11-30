@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Button, Card, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Skeleton, Stack, Step, StepLabel, Stepper, TextField, Typography } from '@mui/material';
 import EmptyState from '@/components/dashboard/EmptyState';
 import { dataSyncApi, journeysApi, type SyncMigrationRun, type SyncOverduePolicy, type SyncSourceComparison } from '@/lib/projects/api';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 const STEPS = ['Stage', 'Drain', 'Source stopped', 'Compare', 'Approve', 'Live'];
 const OVERDUE: Record<SyncOverduePolicy, string> = {
@@ -61,15 +62,18 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
   const [notice, setNotice] = useState('');
 
   const refresh = () => client.invalidateQueries({ queryKey });
-  const run = async (work: () => Promise<unknown>, done?: string) => {
+  const run = async (work: () => Promise<unknown>, done?: string, actionName?: string) => {
     setBusy(true);
     setError('');
     setNotice('');
+    if (actionName) trackNamedWebsiteEvent('data_sync_action_started', { action: actionName });
     try {
       await work();
       if (done) setNotice(done);
+      if (actionName) trackNamedWebsiteEvent('data_sync_action_succeeded', { action: actionName });
       await refresh();
     } catch (cause) {
+      if (actionName) trackNamedWebsiteEvent('data_sync_action_failed', { action: actionName, error_category: analyticsErrorCategory(cause) });
       setError(errorText(cause));
     } finally {
       setBusy(false);
@@ -77,6 +81,7 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
   };
 
   const open = (kind: Action['kind'], target: SyncMigrationRun) => {
+    trackNamedWebsiteEvent('data_sync_action_opened', { action: kind });
     setAction({ kind, run: target });
     setDialogError('');
     setWatermark('');
@@ -87,6 +92,8 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
 
   const submit = async () => {
     if (!action) return;
+    const actionName = action.kind;
+    trackNamedWebsiteEvent('data_sync_action_started', { action: actionName });
     setBusy(true);
     setDialogError('');
     try {
@@ -97,6 +104,7 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
         const journeys = Object.fromEntries(Object.entries(counts).map(([journeyId, value]) => [journeyId, { steps: Number(value.steps), active: Number(value.active || 0), stepCounts: parseStepCounts(value.stepCounts), ...(migrated && value.sentMessages ? { sentMessages: Number(value.sentMessages) } : {}) }]));
         const result = await dataSyncApi.compareMigration(projectId, id, { participantsMigrated: migrated, journeys });
         if (!result.matched) {
+          trackNamedWebsiteEvent('data_sync_action_failed', { action: actionName, error_category: 'validation' });
           await refresh();
           setDialogError(`Counts do not match: ${result.differences.map((item) => `${journeyName(item.journeyId)} ${item.field} (source ${item.source}, PixlPush ${item.pixlpush})`).join('; ') || 'a journey is missing.'}`);
           return;
@@ -106,8 +114,10 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
       if (action.kind === 'approve') await dataSyncApi.cutoverMigration(projectId, id, selfApproved);
       if (action.kind === 'rollback') await dataSyncApi.rollbackMigration(projectId, id);
       setAction(undefined);
+      trackNamedWebsiteEvent('data_sync_action_succeeded', { action: actionName });
       await refresh();
     } catch (cause) {
+      trackNamedWebsiteEvent('data_sync_action_failed', { action: actionName, error_category: analyticsErrorCategory(cause) });
       setDialogError(errorText(cause));
     } finally {
       setBusy(false);
@@ -152,7 +162,7 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
             <Button variant="contained" sx={{ alignSelf: 'flex-start' }} disabled={busy || !name.trim() || !journeyIds.length} onClick={() => void run(async () => {
               await dataSyncApi.createMigration(projectId, { name: name.trim(), sourceName: sourceName.trim() || 'External source', journeyIds });
               setName(''); setSourceName(''); setJourneyIds([]);
-            }, 'Staged run created.')}>Create staged run</Button>
+            }, 'Staged run created.', 'create_migration')}>Create staged run</Button>
           </Stack>
         </Card>
       )}
@@ -174,9 +184,9 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
                   <Typography variant="caption" color="text.secondary">{item.sourceName} · {item.journeyIds.map(journeyName).join(', ')}</Typography>
                 </Box>
                 <Stack direction="row" gap={0.75} flexWrap="wrap">
-                  {canEdit && item.status === 'draft' && <Button size="small" disabled={busy} onClick={() => void run(() => dataSyncApi.validateMigration(projectId, item.id), 'Validation refreshed.')}>Validate</Button>}
+                  {canEdit && item.status === 'draft' && <Button size="small" disabled={busy} onClick={() => void run(() => dataSyncApi.validateMigration(projectId, item.id), 'Validation refreshed.', 'validate_migration')}>Validate</Button>}
                   {canControl && item.status === 'draft' && <Button size="small" variant="contained" disabled={busy} onClick={() => open('drain', item)}>Start drain</Button>}
-                  {canControl && item.status === 'draining' && !item.drainConfirmedAt && <Button size="small" variant="contained" disabled={busy} onClick={() => void run(() => dataSyncApi.confirmMigrationDrain(projectId, item.id), 'PixlPush sends have drained.')}>Confirm drained</Button>}
+                  {canControl && item.status === 'draining' && !item.drainConfirmedAt && <Button size="small" variant="contained" disabled={busy} onClick={() => void run(() => dataSyncApi.confirmMigrationDrain(projectId, item.id), 'PixlPush sends have drained.', 'confirm_drain')}>Confirm drained</Button>}
                   {canControl && step === 2 && <Button size="small" variant="contained" onClick={() => open('hold', item)}>Confirm source stopped</Button>}
                   {canEdit && item.status === 'draining' && item.sourceHoldAt && <Button size="small" variant={step === 3 ? 'contained' : 'outlined'} onClick={() => open('compare', item)}>Compare counts</Button>}
                   {canControl && step === 4 && !requested && <Button size="small" variant="contained" onClick={() => open('request', item)}>Request cutover</Button>}
@@ -214,13 +224,13 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
                     }
                     setImportProblems(rejectedCount ? [`${rejectedCount} rows need fixing.`, ...problems] : []);
                     setNotice(`${staged} staged · ${messages} sent messages recorded · ${unknown} unknown users · ${duplicates} duplicates`);
-                  })}>Stage participants</Button>
+                  }, undefined, 'import_participants')}>Stage participants</Button>
                 </Stack>
               )}
               {editing === item.id && (
                 <Stack gap={1}>
                   <TextField multiline minRows={6} label="Staged definitions JSON" value={stagedText} onChange={(event) => setStagedText(event.target.value)} InputProps={{ sx: { fontFamily: 'var(--pp-mono)', fontSize: 'var(--fs-12)' } }} />
-                  <Button size="small" variant="outlined" sx={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => void run(async () => { await dataSyncApi.stageMigration(projectId, item.id, JSON.parse(stagedText)); setEditing(''); }, 'Staged definitions saved.')}>Save definitions</Button>
+                  <Button size="small" variant="outlined" sx={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => void run(async () => { await dataSyncApi.stageMigration(projectId, item.id, JSON.parse(stagedText)); setEditing(''); }, 'Staged definitions saved.', 'save_definitions')}>Save definitions</Button>
                 </Stack>
               )}
             </Stack>
@@ -228,7 +238,7 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
         );
       })}
 
-      <Dialog open={Boolean(action)} onClose={() => !busy && setAction(undefined)} fullWidth maxWidth="sm">
+      <Dialog open={Boolean(action)} onClose={() => { if (!busy && action) { trackNamedWebsiteEvent('data_sync_action_cancelled', { action: action.kind }); setAction(undefined); } }} fullWidth maxWidth="sm">
         <DialogTitle>{action ? titles[action.kind] : ''}</DialogTitle>
         <DialogContent>
           <Stack gap={2} sx={{ pt: 0.5 }}>
@@ -269,7 +279,7 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button disabled={busy} onClick={() => setAction(undefined)}>Cancel</Button>
+          <Button disabled={busy} onClick={() => { if (action) trackNamedWebsiteEvent('data_sync_action_cancelled', { action: action.kind }); setAction(undefined); }}>Cancel</Button>
           <Button variant="contained" color={action?.kind === 'rollback' ? 'error' : 'primary'} disabled={!canSubmit} onClick={() => void submit()}>{busy ? 'Saving…' : action?.kind === 'approve' ? 'Approve cutover' : action?.kind === 'rollback' ? 'Roll back' : 'Continue'}</Button>
         </DialogActions>
       </Dialog>

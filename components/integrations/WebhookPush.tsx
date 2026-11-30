@@ -36,6 +36,7 @@ import {
 } from "@mui/material";
 import { dataSyncApi, type SyncKey } from "@/lib/projects/api";
 import { formatUserDateTime } from "@/lib/timezone";
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from "@/lib/analytics/events";
 
 const mono = { fontFamily: "var(--pp-mono)", fontSize: "var(--fs-12)", overflowWrap: "anywhere" } as const;
 const date = (value: string) => formatUserDateTime(value);
@@ -167,6 +168,10 @@ export default function WebhookPush({ projectId, sourceId, pushUrl, canEdit }: {
   const handleCopyFeedback = (copied: boolean, label: string) => {
     setCopyFailed(!copied);
     setCopyToast(copied ? `${label} copied to clipboard` : `Could not copy ${label.toLowerCase()}`);
+    trackNamedWebsiteEvent("data_sync_secret_copied", {
+      item: label.toLowerCase().includes("url") ? "push_url" : "push_key",
+      result: copied ? "succeeded" : "failed",
+    });
   };
 
   const allKeys = keys.data ?? [];
@@ -178,7 +183,7 @@ export default function WebhookPush({ projectId, sourceId, pushUrl, canEdit }: {
     return active.filter((key) => `${key.name} ${key.keyPrefix} ${key.scopes.join(" ")}`.toLocaleLowerCase().includes(needle));
   }, [active, search]);
 
-  const run = async (action: () => Promise<unknown>) => {
+  const run = async (action: () => Promise<unknown>, onFailure?: (error: unknown) => void) => {
     setBusy(true);
     setError("");
     try {
@@ -187,6 +192,7 @@ export default function WebhookPush({ projectId, sourceId, pushUrl, canEdit }: {
       return true;
     } catch (e) {
       setError((e as { message?: string }).message ?? "Something went wrong. Try again.");
+      onFailure?.(e);
       return false;
     } finally {
       setBusy(false);
@@ -210,25 +216,32 @@ export default function WebhookPush({ projectId, sourceId, pushUrl, canEdit }: {
     if (revealed[key.id]) {
       setRevealed((current) => ({ ...current, [key.id]: false }));
       setKeyValues(({ [key.id]: _hidden, ...rest }) => rest);
+      trackNamedWebsiteEvent("push_key_hidden", { result: "succeeded" });
       return;
     }
+    trackNamedWebsiteEvent("push_key_reveal_started");
     try {
       await fetchKey(key);
       setRevealed((current) => ({ ...current, [key.id]: true }));
+      trackNamedWebsiteEvent("push_key_reveal_succeeded");
     } catch (e) {
       setError((e as { message?: string }).message ?? "Could not reveal this key. Try again.");
+      trackNamedWebsiteEvent("push_key_reveal_failed", { error_category: analyticsErrorCategory(e) });
     }
   };
 
   const copyKey = async (key: SyncKey) => {
+    trackNamedWebsiteEvent("push_key_copy_started");
     try {
       await navigator.clipboard.writeText(await fetchKey(key));
       setCopiedId(key.id);
       handleCopyFeedback(true, `${key.name} key`);
+      trackNamedWebsiteEvent("push_key_copy_succeeded");
       window.setTimeout(() => setCopiedId((current) => (current === key.id ? undefined : current)), 1800);
     } catch (e) {
       if (e instanceof Error && e.message) setError(e.message);
       handleCopyFeedback(false, `${key.name} key`);
+      trackNamedWebsiteEvent("push_key_copy_failed", { error_category: analyticsErrorCategory(e) });
     }
   };
 
@@ -243,29 +256,44 @@ export default function WebhookPush({ projectId, sourceId, pushUrl, canEdit }: {
       return;
     }
     setFormError("");
-    await run(async () => {
+    trackNamedWebsiteEvent("push_key_creation_started");
+    setBusy(true);
+    try {
       const created = await dataSyncApi.createKey(projectId, sourceId, name);
+      await queryClient.invalidateQueries({ queryKey: keysKey });
       setKeyValues((current) => ({ ...current, [created.id]: created.key }));
       setNewKey({ name: created.name || name, value: created.key });
       setCreateOpen(false);
       setKeyName("");
-    });
+      trackNamedWebsiteEvent("push_key_creation_succeeded");
+    } catch (e) {
+      setError((e as { message?: string }).message ?? "Could not create this key. Try again.");
+      trackNamedWebsiteEvent("push_key_creation_failed", { error_category: analyticsErrorCategory(e) });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const confirmRevoke = async () => {
     if (!revokeTarget) return;
     const target = revokeTarget;
-    if (await run(() => dataSyncApi.revokeKey(projectId, sourceId, target.id))) {
+    trackNamedWebsiteEvent("push_key_revocation_started");
+    if (await run(() => dataSyncApi.revokeKey(projectId, sourceId, target.id), (error) => trackNamedWebsiteEvent("push_key_revocation_failed", { error_category: analyticsErrorCategory(error) }))) {
       setRevokeTarget(null);
       setKeyValues(({ [target.id]: _revoked, ...rest }) => rest);
       setRevealed(({ [target.id]: _hidden, ...rest }) => rest);
+      trackNamedWebsiteEvent("push_key_revocation_succeeded");
     }
   };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     const target = deleteTarget;
-    if (await run(() => dataSyncApi.deleteKey(projectId, sourceId, target.id))) setDeleteTarget(null);
+    trackNamedWebsiteEvent("push_key_deletion_started");
+    if (await run(() => dataSyncApi.deleteKey(projectId, sourceId, target.id), (error) => trackNamedWebsiteEvent("push_key_deletion_failed", { error_category: analyticsErrorCategory(error) }))) {
+      setDeleteTarget(null);
+      trackNamedWebsiteEvent("push_key_deletion_succeeded");
+    }
   };
 
   return (
@@ -368,7 +396,7 @@ export default function WebhookPush({ projectId, sourceId, pushUrl, canEdit }: {
         <Alert severity={copyFailed ? "error" : "success"} variant="filled" onClose={() => setCopyToast("")} sx={{ width: "100%" }}>{copyToast}</Alert>
       </Snackbar>
 
-      <Dialog open={createOpen} onClose={() => !busy && setCreateOpen(false)} fullWidth maxWidth="xs">
+      <Dialog open={createOpen} onClose={() => { if (!busy) { setCreateOpen(false); trackNamedWebsiteEvent("push_key_creation_cancelled"); } }} fullWidth maxWidth="xs">
         <DialogTitle>Create push key</DialogTitle>
         <DialogContent>
           <Stack gap={1.5} sx={{ pt: 1 }}>
@@ -390,25 +418,25 @@ export default function WebhookPush({ projectId, sourceId, pushUrl, canEdit }: {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setCreateOpen(false)} disabled={busy}>Cancel</Button>
+          <Button onClick={() => { setCreateOpen(false); trackNamedWebsiteEvent("push_key_creation_cancelled"); }} disabled={busy}>Cancel</Button>
           <Button variant="contained" onClick={() => void createKey()} disabled={!canEdit || busy}>
             {busy ? "Creating…" : "Create key"}
           </Button>
         </DialogActions>
       </Dialog>
 
-      <Dialog open={Boolean(revokeTarget)} onClose={() => !busy && setRevokeTarget(null)} fullWidth maxWidth="xs">
+      <Dialog open={Boolean(revokeTarget)} onClose={() => { if (!busy) { setRevokeTarget(null); trackNamedWebsiteEvent("push_key_revocation_cancelled"); } }} fullWidth maxWidth="xs">
         <DialogTitle>Revoke {revokeTarget?.name}?</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">Requests using this key will stop working. If you’re rotating, make sure the replacement is configured first.</Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setRevokeTarget(null)} disabled={busy}>Cancel</Button>
+          <Button onClick={() => { setRevokeTarget(null); trackNamedWebsiteEvent("push_key_revocation_cancelled"); }} disabled={busy}>Cancel</Button>
           <Button color="error" variant="contained" onClick={() => void confirmRevoke()} disabled={busy}>{busy ? "Revoking…" : "Revoke key"}</Button>
         </DialogActions>
       </Dialog>
 
-      <Dialog open={Boolean(deleteTarget)} onClose={() => !busy && setDeleteTarget(null)} fullWidth maxWidth="xs">
+      <Dialog open={Boolean(deleteTarget)} onClose={() => { if (!busy) { setDeleteTarget(null); trackNamedWebsiteEvent("push_key_deletion_cancelled"); } }} fullWidth maxWidth="xs">
         <DialogTitle>Delete {deleteTarget?.name} permanently?</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
@@ -416,7 +444,7 @@ export default function WebhookPush({ projectId, sourceId, pushUrl, canEdit }: {
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDeleteTarget(null)} disabled={busy}>Cancel</Button>
+          <Button onClick={() => { setDeleteTarget(null); trackNamedWebsiteEvent("push_key_deletion_cancelled"); }} disabled={busy}>Cancel</Button>
           <Button color="error" variant="contained" onClick={() => void confirmDelete()} disabled={busy}>
             {busy ? "Deleting…" : "Delete permanently"}
           </Button>

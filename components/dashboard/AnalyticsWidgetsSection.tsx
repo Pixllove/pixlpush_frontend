@@ -69,6 +69,7 @@ import DashboardFrame from "./DashboardFrame";
 import EmptyState from "./EmptyState";
 import { greeting } from "./HomeCommandCenter";
 import { accountGreetingName } from "@/lib/auth/display-name";
+import { analyticsErrorCategory, trackWebsiteEvent } from "@/lib/analytics/events";
 import SegmentedTabs from "./SegmentedTabs";
 import { Sparkline, TrendChart } from "./analytics/Charts";
 type RangeDays = AnalyticsRange;
@@ -402,7 +403,8 @@ function AnalyticsSupportingData({ projectId, range }: { projectId: string; rang
       const journeyOptions = nextJourneys.items.map((journey) => ({ id: journey.id, name: journey.name }));
       setJourneys(journeyOptions);
       setSelectedJourneyId((current) => current && journeyOptions.some((journey) => journey.id === current) ? current : journeyOptions[0]?.id ?? "");
-    }).catch(() => {
+    }).catch((error) => {
+      trackWebsiteEvent("analytics_data_load_failed", { scope: "supporting_data", error_category: analyticsErrorCategory(error) });
       if (!cancelled) setError("Some supporting analytics could not be loaded. Please try again.");
     }).finally(() => {
       if (!cancelled) setLoading(false);
@@ -420,7 +422,8 @@ function AnalyticsSupportingData({ projectId, range }: { projectId: string; rang
     setError(null);
     analyticsApi.journeyActivity(projectId, selectedJourneyId, { page: 1, limit: 10 }).then((result) => {
       if (!cancelled) setJourneyActivity(result);
-    }).catch(() => {
+    }).catch((error) => {
+      trackWebsiteEvent("analytics_data_load_failed", { scope: "journey_activity", error_category: analyticsErrorCategory(error) });
       if (!cancelled) setError("Journey activity could not be loaded. Please try again.");
     }).finally(() => {
       if (!cancelled) setJourneyLoading(false);
@@ -445,8 +448,8 @@ function AnalyticsSupportingData({ projectId, range }: { projectId: string; rang
       <Card className="pp-panel"><Box><Typography variant="h3">Lifecycle and retention</Typography><Typography variant="body2" color="text.secondary">Current stages and cohort retention.</Typography></Box>{lifecycle?.stages.length ? <Meters rows={lifecycle.stages.slice(0, 5).map((stage) => [stage.name, displayCount(stage.users)])} /> : <Typography color="text.secondary">No lifecycle data for this period.</Typography>}<Typography variant="body2" color="text.secondary">Churn risk: {displayCount(lifecycle?.churn.atRisk)} · Inactive 14+ days: {displayCount(lifecycle?.churn.inactive14d)}</Typography></Card>
     </Box>
     <Card className="pp-panel"><Box><Typography variant="h3">Geography and devices</Typography><Typography variant="body2" color="text.secondary">Privacy-safe breakdowns from the demographics API.</Typography></Box><Box className="pp-panel-grid">{demographicGroups.map(([label, values]) => <Box key={label}><Typography variant="body2" fontWeight={600}>{label}</Typography><Rows rows={values?.slice(0, 5).map((row) => [row.label, displayCount(row.count)]) ?? []} /></Box>)}</Box></Card>
-    <Card className="pp-panel"><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" gap={2}><Box><Typography variant="h3">Delivery history</Typography><Typography variant="body2" color="text.secondary">Recent email and push delivery records.</Typography></Box><SegmentedTabs value={deliveryTab} options={[{ value: "email", label: "Email" }, { value: "push", label: "Push" }]} onChange={setDeliveryTab} ariaLabel="Delivery channel" /></Stack><DeliveryHistoryTable email={deliveryTab === "email"} rows={deliveryTab === "email" ? emailDeliveries?.items ?? [] : pushDeliveries?.items ?? []} /></Card>
-    <Card className="pp-panel"><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" gap={2}><Box><Typography variant="h3">Journey activity</Typography><Typography variant="body2" color="text.secondary">Entries, exits, steps, and engagement from the selected journey.</Typography></Box><Select size="small" value={selectedJourneyId} onChange={(event) => setSelectedJourneyId(event.target.value)} displayEmpty aria-label="Select journey" disabled={!journeys.length}><MenuItem value="">No journeys available</MenuItem>{journeys.map((journey) => <MenuItem value={journey.id} key={journey.id}>{journey.name}</MenuItem>)}</Select></Stack>{journeyLoading ? <Skeleton variant="rounded" height={120} /> : journeyActivity ? <><Box className="analytics-detail-metrics">{[["Entered", journeyActivity.metrics.entered], ["Active", journeyActivity.metrics.active], ["Completed", journeyActivity.metrics.completed], ["Exited", journeyActivity.metrics.exited]].map(([label, value]) => <Box key={label as string}><Typography variant="caption" color="text.secondary">{label}</Typography><Typography variant="h3">{displayCount(value)}</Typography></Box>)}</Box><Rows rows={journeyActivity.items.slice(0, 5).map((item) => [item.title || item.type, displayDate(item.occurredAt)])} /></> : <Typography color="text.secondary">No journey activity for this project.</Typography>}</Card>
+    <Card className="pp-panel"><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" gap={2}><Box><Typography variant="h3">Delivery history</Typography><Typography variant="body2" color="text.secondary">Recent email and push delivery records.</Typography></Box><SegmentedTabs value={deliveryTab} options={[{ value: "email", label: "Email" }, { value: "push", label: "Push" }]} onChange={(channel) => { trackWebsiteEvent("analytics_delivery_channel_changed", { channel }); setDeliveryTab(channel); }} ariaLabel="Delivery channel" /></Stack><DeliveryHistoryTable email={deliveryTab === "email"} rows={deliveryTab === "email" ? emailDeliveries?.items ?? [] : pushDeliveries?.items ?? []} /></Card>
+    <Card className="pp-panel"><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" gap={2}><Box><Typography variant="h3">Journey activity</Typography><Typography variant="body2" color="text.secondary">Entries, exits, steps, and engagement from the selected journey.</Typography></Box><Select size="small" value={selectedJourneyId} onChange={(event) => { const nextValue = event.target.value; trackWebsiteEvent("analytics_journey_selected", { has_journey: Boolean(nextValue) }); setSelectedJourneyId(nextValue); }} displayEmpty aria-label="Select journey" disabled={!journeys.length}><MenuItem value="">No journeys available</MenuItem>{journeys.map((journey) => <MenuItem value={journey.id} key={journey.id}>{journey.name}</MenuItem>)}</Select></Stack>{journeyLoading ? <Skeleton variant="rounded" height={120} /> : journeyActivity ? <><Box className="analytics-detail-metrics">{[["Entered", journeyActivity.metrics.entered], ["Active", journeyActivity.metrics.active], ["Completed", journeyActivity.metrics.completed], ["Exited", journeyActivity.metrics.exited]].map(([label, value]) => <Box key={label as string}><Typography variant="caption" color="text.secondary">{label}</Typography><Typography variant="h3">{displayCount(value)}</Typography></Box>)}</Box><Rows rows={journeyActivity.items.slice(0, 5).map((item) => [item.title || item.type, displayDate(item.occurredAt)])} /></> : <Typography color="text.secondary">No journey activity for this project.</Typography>}</Card>
   </Stack>;
 }
 
@@ -478,7 +481,8 @@ export default function AnalyticsWidgetsSection() {
       if (cancelled) return;
       setOverview(nextOverview);
       setCampaigns(nextCampaigns);
-    }).catch(() => {
+    }).catch((error) => {
+      trackWebsiteEvent("analytics_data_load_failed", { scope: "overview", error_category: analyticsErrorCategory(error) });
       if (!cancelled) setWidgetError("Analytics data could not be loaded. Please try again.");
     }).finally(() => {
       if (!cancelled) setOverviewLoading(false);
@@ -494,7 +498,8 @@ export default function AnalyticsWidgetsSection() {
       if (cancelled) return;
       setWidgetPreference(preference);
       setSelectedWidgets(preference.selected);
-    }).catch(() => {
+    }).catch((error) => {
+      trackWebsiteEvent("analytics_data_load_failed", { scope: "widgets", error_category: analyticsErrorCategory(error) });
       if (!cancelled) setWidgetError("Analytics widgets could not be loaded. Please try again.");
     }).finally(() => {
       if (!cancelled) setWidgetsLoading(false);
@@ -510,7 +515,11 @@ export default function AnalyticsWidgetsSection() {
       setWidgetPreference(preference);
       setSelectedWidgets(preference.selected);
       setPickerOpen(false);
-    }).catch(() => setWidgetError("The widget could not be added. Please try again.")).finally(() => setSavingWidget(null));
+      trackWebsiteEvent("analytics_widget_added", { widget_type: id, range_days: range });
+    }).catch((error) => {
+      trackWebsiteEvent("analytics_widget_add_failed", { widget_type: id, range_days: range, error_category: analyticsErrorCategory(error) });
+      setWidgetError("The widget could not be added. Please try again.");
+    }).finally(() => setSavingWidget(null));
   };
   const removeWidget = (id: AnalyticsWidgetId) => {
     if (!project?.id || savingWidget) return;
@@ -519,7 +528,11 @@ export default function AnalyticsWidgetsSection() {
     analyticsApi.removeWidget(project.id, id, range).then((preference) => {
       setWidgetPreference(preference);
       setSelectedWidgets(preference.selected);
-    }).catch(() => setWidgetError("The widget could not be removed. Please try again.")).finally(() => setSavingWidget(null));
+      trackWebsiteEvent("analytics_widget_removed", { widget_type: id, range_days: range });
+    }).catch((error) => {
+      trackWebsiteEvent("analytics_widget_remove_failed", { widget_type: id, range_days: range, error_category: analyticsErrorCategory(error) });
+      setWidgetError("The widget could not be removed. Please try again.");
+    }).finally(() => setSavingWidget(null));
   };
   const availableWidgetIds = widgetPreference?.available?.length ? widgetPreference.available : widgetCatalog.map((item) => item.id);
   const pickerWidgets = availableWidgetIds.map(widgetConfig);
@@ -540,6 +553,7 @@ export default function AnalyticsWidgetsSection() {
     setExporting(true);
     setExportStatus(null);
     try {
+      trackWebsiteEvent("analytics_export_started", { range_days: range });
       const payload = await analyticsApi.exportJson(project.id, range);
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -549,7 +563,9 @@ export default function AnalyticsWidgetsSection() {
       anchor.click();
       URL.revokeObjectURL(url);
       setExportStatus("Analytics export downloaded.");
-    } catch {
+      trackWebsiteEvent("analytics_export_succeeded", { range_days: range });
+    } catch (error) {
+      trackWebsiteEvent("analytics_export_failed", { range_days: range, error_category: analyticsErrorCategory(error) });
       setExportStatus("Analytics export could not be downloaded.");
     } finally {
       setExporting(false);
@@ -558,7 +574,7 @@ export default function AnalyticsWidgetsSection() {
 
   const action = (
     <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1.5}>
-      <SegmentedTabs value={range} options={RANGES.map((days) => ({ value: days, label: `${days}d`, ariaLabel: `Last ${days} days` }))} onChange={setRange} ariaLabel="Date range" className="pp-segmented-tabs-wide" />
+      <SegmentedTabs value={range} options={RANGES.map((days) => ({ value: days, label: `${days}d`, ariaLabel: `Last ${days} days` }))} onChange={(nextRange) => { trackWebsiteEvent("analytics_range_changed", { range_days: nextRange }); setRange(nextRange); }} ariaLabel="Date range" className="pp-segmented-tabs-wide" />
       <Button variant="outlined" startIcon={<DownloadRounded />} onClick={exportAnalytics} disabled={!project?.id || exporting}>{exporting ? "Exporting…" : "Export"}</Button>
     </Stack>
   );
@@ -584,7 +600,7 @@ export default function AnalyticsWidgetsSection() {
               <Typography variant="body2" color="text.secondary">{sends ? "Messages sent per day" : "Daily open and click rate"}{weekly ? ", averaged by week" : ""}, last {range} days</Typography>
             </Box>
             {/* The theme leaves 16px under a tab bar for the panel below it; here it shares a row with the title. */}
-            <SegmentedTabs value={metric} options={[{ value: "sends", label: "Sends" }, { value: "engagement", label: "Engagement" }]} onChange={setMetric} ariaLabel="Chart metric" />
+            <SegmentedTabs value={metric} options={[{ value: "sends", label: "Sends" }, { value: "engagement", label: "Engagement" }]} onChange={(nextMetric) => { trackWebsiteEvent("analytics_metric_changed", { metric: nextMetric }); setMetric(nextMetric); }} ariaLabel="Chart metric" />
           </Stack>
           {pageLoading ? <Skeleton variant="rounded" className="pp-chart-skeleton" /> : !hasChartData
             ? <Typography color="text.secondary" sx={{ py: 6, textAlign: "center" }}>No analytics activity for this period.</Typography>
@@ -655,7 +671,7 @@ export default function AnalyticsWidgetsSection() {
               <Typography variant="h2">Custom widgets</Typography>
               {widgets.length > 0 && <Chip size="small" label={`${widgets.length} added`} />}
             </Stack>
-            <Button variant="contained" startIcon={<AddRounded />} onClick={() => setPickerOpen(true)}>Add widget</Button>
+            <Button variant="contained" startIcon={<AddRounded />} onClick={() => { trackWebsiteEvent("analytics_widget_picker_opened", { current_widget_count: selectedWidgets.length }); setPickerOpen(true); }}>Add widget</Button>
           </Stack>
           {widgetError && <Typography color="error" role="alert">{widgetError}</Typography>}
           {widgetsLoading && selectedWidgets.length === 0
@@ -664,7 +680,7 @@ export default function AnalyticsWidgetsSection() {
             ? <Card><EmptyState size="compact" icon={<WidgetsOutlined />} title="No custom widgets yet" description="Add the signals your team wants to keep an eye on." /></Card>
             : <Box className="analytics-widget-grid">
               {widgets.map((config) => <WidgetCard config={config} data={widgetData.get(config.id)} removing={savingWidget === config.id} onRemove={() => removeWidget(config.id)} key={config.id} />)}
-              <ButtonBase className="analytics-add-widget-card" onClick={() => setPickerOpen(true)} aria-label="Add another widget">
+              <ButtonBase className="analytics-add-widget-card" onClick={() => { trackWebsiteEvent("analytics_widget_picker_opened", { current_widget_count: selectedWidgets.length }); setPickerOpen(true); }} aria-label="Add another widget">
                 <Box className="analytics-add-widget-icon"><AddRounded /></Box>
                 <Typography className="analytics-add-widget-title">Add a widget</Typography>
                 <Typography className="analytics-add-widget-description">Choose another signal to add to your dashboard.</Typography>
@@ -675,11 +691,11 @@ export default function AnalyticsWidgetsSection() {
         {project?.id && <AnalyticsSupportingData projectId={project.id} range={range} />}
       </Stack>
 
-      <Dialog open={pickerOpen} onClose={() => setPickerOpen(false)} fullWidth maxWidth="md">
+      <Dialog open={pickerOpen} onClose={() => { trackWebsiteEvent("analytics_widget_picker_closed", { current_widget_count: selectedWidgets.length, close_reason: "backdrop" }); setPickerOpen(false); }} fullWidth maxWidth="md">
         <DialogTitle>
           <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={2}>
             <Box>Add an analytics widget<Typography component="span" display="block" variant="body2" color="text.secondary">Preview each widget before adding it to your workspace.</Typography></Box>
-            <IconButton onClick={() => setPickerOpen(false)} aria-label="Close widget picker"><CloseRounded /></IconButton>
+            <IconButton onClick={() => { trackWebsiteEvent("analytics_widget_picker_closed", { current_widget_count: selectedWidgets.length, close_reason: "close" }); setPickerOpen(false); }} aria-label="Close widget picker"><CloseRounded /></IconButton>
           </Stack>
         </DialogTitle>
         <DialogContent>
@@ -702,7 +718,7 @@ export default function AnalyticsWidgetsSection() {
             })}
           </Grid>
         </DialogContent>
-        <DialogActions><Button onClick={() => setPickerOpen(false)}>Done</Button></DialogActions>
+        <DialogActions><Button onClick={() => { trackWebsiteEvent("analytics_widget_picker_closed", { current_widget_count: selectedWidgets.length, close_reason: "done" }); setPickerOpen(false); }}>Done</Button></DialogActions>
       </Dialog>
     </DashboardFrame>
   );

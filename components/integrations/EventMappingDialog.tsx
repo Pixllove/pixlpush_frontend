@@ -20,6 +20,7 @@ import {
   Typography,
 } from "@mui/material";
 import { eventsApi, type WebhookSample } from "@/lib/projects/api";
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from "@/lib/analytics/events";
 
 type Match = WebhookSample["eventMatches"][number];
 type Known = WebhookSample["knownEvents"][number];
@@ -95,7 +96,12 @@ export default function EventMappingDialog({
       : Boolean(choice && choice !== "other") || Boolean(pickedOther));
 
   const save = async () => {
-    if (choice !== "custom") return onConfirm(pickedOther ?? choice);
+    const targetType = choice === "custom" ? "custom" : choice === "other" ? "known_event" : "suggested_event";
+    trackNamedWebsiteEvent("event_mapping_save_started", { target_type: targetType });
+    if (choice !== "custom") {
+      trackNamedWebsiteEvent("event_mapping_save_succeeded", { target_type: targetType });
+      return onConfirm(pickedOther ?? choice);
+    }
     setBusy(true);
     setError("");
     try {
@@ -104,8 +110,10 @@ export default function EventMappingDialog({
         description: description.trim(),
       });
       onConfirm(createdEvent.name, true);
+      trackNamedWebsiteEvent("event_mapping_save_succeeded", { target_type: "custom" });
     } catch (cause) {
       setError(errorText(cause));
+      trackNamedWebsiteEvent("event_mapping_save_failed", { target_type: "custom", error_category: analyticsErrorCategory(cause) });
     } finally {
       setBusy(false);
     }
@@ -276,11 +284,11 @@ export default function EventMappingDialog({
         </Stack>
       </DialogContent>
       <DialogActions sx={{ justifyContent: "space-between", px: 3, py: 2 }}>
-        <Button onClick={onLeave} disabled={busy}>
+        <Button onClick={() => { trackNamedWebsiteEvent("event_mapping_left_unmapped"); onLeave(); }} disabled={busy}>
           Leave unmapped
         </Button>
         <Stack direction="row" gap={1}>
-          <Button onClick={onClose} disabled={busy}>
+          <Button onClick={() => { trackNamedWebsiteEvent("event_mapping_cancelled"); onClose(); }} disabled={busy}>
             Cancel
           </Button>
           <Button

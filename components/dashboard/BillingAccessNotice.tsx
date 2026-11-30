@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { Alert, AlertTitle, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from "@mui/material";
 import { CreditCardRounded, LockRounded, WarningAmberRounded } from "@mui/icons-material";
 import { canManageBilling } from "@/lib/billing";
 import { supportApi } from "@/lib/support/api";
 import type { Project } from "@/types/project";
+import { trackWebsiteEvent } from "@/lib/analytics/events";
 
 export const PAYMENT_METHODS_HREF = "/dashboard/billing?tab=methods";
 
@@ -52,6 +53,11 @@ export function BillingLockGate({ project, children }: { project?: Project | nul
   const [sending, setSending] = useState(false);
   const [reference, setReference] = useState("");
   const [error, setError] = useState("");
+  useEffect(() => {
+    if (project?.billing?.state === "locked") {
+      trackWebsiteEvent("paywall_viewed", { placement: "billing_lock_gate", current_plan: "locked", required_plan: "active_billing" });
+    }
+  }, [project?.billing?.state]);
   if (!project || project.billing?.state !== "locked") return <>{children}</>;
 
   const intercept = (event: MouseEvent) => {

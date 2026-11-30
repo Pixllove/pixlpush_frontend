@@ -23,7 +23,7 @@ const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffe
  */
 export function SiteAccount() {
   const { account, isAuthenticated, isPending } = useCurrentUser();
-  const logout = useLogout({ redirectTo: '/' });
+  const logout = useLogout({ redirectTo: '/', source: 'site_account_menu' });
   const [anchor, setAnchor] = useState<null | HTMLElement>(null);
 
   // The session check takes a moment. Rather than a placeholder that then jumps to the real buttons, show at
@@ -43,7 +43,7 @@ export function SiteAccount() {
   if (isPending && hinted) {
     return (
       <>
-        <Button variant="contained" href="/dashboard" endIcon={<ArrowOutwardRounded />}>Dashboard</Button>
+        <Button variant="contained" href="/dashboard" data-firebase-button="dashboard" data-firebase-event="dashboard_clicked" data-firebase-section="site_header" endIcon={<ArrowOutwardRounded />}>Dashboard</Button>
         {/* Same box as the account button below, so nothing moves when the name arrives. */}
         <Box aria-hidden sx={{ display: 'flex', alignItems: 'center', gap: 0.5, p: '3px', pr: 0.75, borderRadius: 999, border: '1px solid rgba(255,255,255,.18)' }}>
           <Box sx={{ width: 32, height: 32, borderRadius: '50%', bgcolor: 'rgba(255,255,255,.14)' }} />
@@ -56,8 +56,8 @@ export function SiteAccount() {
   if (!isAuthenticated || !account) {
     return (
       <>
-        <Link href="/login" underline="none" sx={{ px: 1.5, fontSize: "var(--fs-16)", fontWeight: 700, color: 'rgba(255,255,255,.92)', '&:hover': { color: '#ffab8e' } }}>Log in</Link>
-        <Button className="hero-gradient-button" variant="contained" href="/get-started" endIcon={<ArrowOutwardRounded />} sx={{ color: '#000' }}>Start for free</Button>
+        <Link href="/login" underline="none" data-firebase-button="login" data-firebase-event="login_clicked" data-firebase-section="site_header" sx={{ px: 1.5, fontSize: "var(--fs-16)", fontWeight: 700, color: 'rgba(255,255,255,.92)', '&:hover': { color: '#ffab8e' } }}>Log in</Link>
+        <Button className="hero-gradient-button" variant="contained" href="/get-started" data-firebase-button="start_for_free" data-firebase-event="start_for_free_clicked" data-firebase-section="site_header" endIcon={<ArrowOutwardRounded />} sx={{ color: '#000' }}>Start for free</Button>
       </>
     );
   }
@@ -67,10 +67,13 @@ export function SiteAccount() {
 
   return (
     <>
-      <Button variant="contained" href="/dashboard" endIcon={<ArrowOutwardRounded />}>Dashboard</Button>
+      <Button variant="contained" href="/dashboard" data-firebase-button="dashboard" data-firebase-event="dashboard_clicked" data-firebase-section="site_header" endIcon={<ArrowOutwardRounded />}>Dashboard</Button>
       <ButtonBase
         onClick={(event) => setAnchor(event.currentTarget)}
         aria-label={`Account menu for ${name}`}
+        data-firebase-button="account_menu"
+        data-firebase-event="account_menu_opened"
+        data-firebase-section="site_header"
         aria-haspopup="menu"
         aria-expanded={Boolean(anchor)}
         sx={{
@@ -109,12 +112,12 @@ export function SiteAccount() {
           <ListItemIcon><DashboardRounded fontSize="small" /></ListItemIcon>
           Dashboard
         </MenuItem>
-        <MenuItem component={NextLink} href="/dashboard/account" onClick={close} sx={{ px: 2.2, py: 1.25, '&:hover': { bgcolor: '#f5edff', color: 'primary.main' } }}>
+        <MenuItem component={NextLink} href="/dashboard/account" onClick={close} data-firebase-button="profile_menu" data-firebase-event="profile_menu_clicked" data-firebase-section="account_menu" sx={{ px: 2.2, py: 1.25, '&:hover': { bgcolor: '#f5edff', color: 'primary.main' } }}>
           <ListItemIcon><PersonOutlineRounded fontSize="small" /></ListItemIcon>
           My profile
         </MenuItem>
         <Divider />
-        <MenuItem disabled={logout.isPending} onClick={() => { close(); logout.mutate(); }} sx={{ px: 2.2, py: 1.25, '&:hover': { bgcolor: '#fff1ef', color: '#d94841' } }}>
+        <MenuItem disabled={logout.isPending} onClick={() => { close(); logout.mutate(); }} data-firebase-button="sign_out" data-firebase-event="sign_out_clicked" data-firebase-section="account_menu" sx={{ px: 2.2, py: 1.25, '&:hover': { bgcolor: '#fff1ef', color: '#d94841' } }}>
           <ListItemIcon><LogoutRounded fontSize="small" /></ListItemIcon>
           {logout.isPending ? 'Signing out…' : 'Sign out'}
         </MenuItem>
@@ -126,7 +129,7 @@ export function SiteAccount() {
 /** The same choice for the mobile drawer, as plain stacked links. */
 export function SiteAccountDrawer({ onNavigate }: { onNavigate: () => void }) {
   const { account, isAuthenticated } = useCurrentUser();
-  const logout = useLogout({ redirectTo: '/' });
+  const logout = useLogout({ redirectTo: '/', source: 'site_account_drawer' });
   const linkSx = { color: 'rgba(255,255,255,.84)' };
 
   if (!isAuthenticated || !account) {
@@ -148,8 +151,8 @@ export function SiteAccountDrawer({ onNavigate }: { onNavigate: () => void }) {
         </Box>
       </Stack>
       <Button variant="contained" href="/dashboard">Go to dashboard</Button>
-      <Link href="/dashboard/account" onClick={onNavigate} underline="none" fontWeight={500} sx={linkSx}>My profile</Link>
-      <Link component="button" type="button" underline="none" fontWeight={500} disabled={logout.isPending} onClick={() => { onNavigate(); logout.mutate(); }} sx={{ ...linkSx, textAlign: 'left', font: 'inherit', fontWeight: 500 }}>
+      <Link href="/dashboard/account" onClick={onNavigate} underline="none" fontWeight={500} data-firebase-button="profile_menu" data-firebase-event="profile_menu_clicked" data-firebase-section="site_header" sx={linkSx}>My profile</Link>
+      <Link component="button" type="button" underline="none" fontWeight={500} disabled={logout.isPending} data-firebase-button="sign_out" data-firebase-event="sign_out_clicked" data-firebase-section="site_header" onClick={() => { onNavigate(); logout.mutate(); }} sx={{ ...linkSx, textAlign: 'left', font: 'inherit', fontWeight: 500 }}>
         {logout.isPending ? 'Signing out…' : 'Sign out'}
       </Link>
     </>

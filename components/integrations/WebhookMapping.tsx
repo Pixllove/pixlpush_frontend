@@ -48,6 +48,7 @@ import {
 import { LifecyclePicker, MembershipEditor, membershipIssues, type Membership } from "./SegmentMembership";
 import { SEGMENT_PURPOSES } from "@/lib/lifecycle-purposes";
 import EventMappingDialog from "./EventMappingDialog";
+import { analyticsErrorCategory, trackWebsiteEvent } from "@/lib/analytics/events";
 import {
   CampaignTable,
   HistoryNotice,
@@ -756,6 +757,7 @@ export default function WebhookMapping({
     setBusy(true);
     setError("");
     setSaved(false);
+    trackWebsiteEvent('data_sync_publish_started', { source: 'webhook_mapping' });
     try {
       if (fieldConflicts.size)
         throw new Error(
@@ -849,8 +851,10 @@ export default function WebhookMapping({
       setSaved(true);
       setBaseline(snapshot);
       setTouched(false);
+      trackWebsiteEvent('data_sync_publish_succeeded', { source: 'webhook_mapping' });
       return true;
     } catch (cause) {
+      trackWebsiteEvent('data_sync_publish_failed', { source: 'webhook_mapping', error_category: analyticsErrorCategory(cause) });
       setError(errorText(cause));
       return false;
     } finally {

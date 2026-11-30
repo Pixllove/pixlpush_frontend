@@ -44,6 +44,7 @@ import type { JourneyDisplayStatus, JourneyListItem } from "@/types/project";
 import SearchField from "./SearchField";
 import PremiumWorkspaceTabs from "./PremiumWorkspaceTabs";
 import { formatUserDateTime } from "@/lib/timezone";
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from "@/lib/analytics/events";
 
 type JourneyStatus = "Running" | "Draft" | "Paused" | "Scheduled" | "Stopped";
 type JourneyRow = {
@@ -207,6 +208,8 @@ export default function JourneyWorkspace() {
     done: string,
   ) => {
     if (busy || !projectId) return;
+    const action = key.split("-")[0] || "journey_action";
+    trackNamedWebsiteEvent("journey_action_started", { action });
     setBusy(key);
     try {
       await work();
@@ -214,7 +217,9 @@ export default function JourneyWorkspace() {
         queryKey: ["projects", projectId, "journeys"],
       });
       setNotice({ message: done, severity: "success" });
+      trackNamedWebsiteEvent("journey_action_succeeded", { action });
     } catch (error) {
+      trackNamedWebsiteEvent("journey_action_failed", { action, error_category: analyticsErrorCategory(error) });
       setNotice({ message: journeyError(error), severity: "error" });
     } finally {
       setBusy(null);
@@ -242,9 +247,7 @@ export default function JourneyWorkspace() {
             type="button"
             fontSize="var(--fs-12)"
             fontWeight={500}
-            onClick={() =>
-              router.push(`/dashboard/journeys/builder?id=${row.id}`)
-            }
+            onClick={() => { trackNamedWebsiteEvent("journey_edit_opened", { journey_id: row.id }); router.push(`/dashboard/journeys/builder?id=${row.id}`); }}
             sx={{
               display: "block",
               p: 0,
@@ -366,9 +369,7 @@ export default function JourneyWorkspace() {
             size="small"
             className="edit-action"
             aria-label={`Edit ${row.name}`}
-            onClick={() =>
-              router.push(`/dashboard/journeys/builder?id=${row.id}`)
-            }
+            onClick={() => { trackNamedWebsiteEvent("journey_edit_opened", { journey_id: row.id }); router.push(`/dashboard/journeys/builder?id=${row.id}`); }}
           >
             <EditRounded fontSize="small" />
           </IconButton>
@@ -391,7 +392,7 @@ export default function JourneyWorkspace() {
             size="small"
             aria-label={`Emergency stop ${row.name}`}
             disabled={Boolean(busy) || !canToggle(row)}
-            onClick={() => setToEmergencyStop(row)}
+            onClick={() => { trackNamedWebsiteEvent("journey_emergency_stop_dialog_opened", { journey_id: row.id }); setToEmergencyStop(row); }}
           >
             <StopCircleRounded fontSize="small" />
           </IconButton>
@@ -400,7 +401,7 @@ export default function JourneyWorkspace() {
             className="delete-action"
             aria-label={`Delete ${row.name}`}
             disabled={Boolean(busy)}
-            onClick={() => setToDelete(row)}
+            onClick={() => { trackNamedWebsiteEvent("journey_delete_started", { journey_id: row.id }); setToDelete(row); }}
           >
             <DeleteOutlineRounded fontSize="small" />
           </IconButton>
@@ -410,12 +411,12 @@ export default function JourneyWorkspace() {
   ];
 
   return (
-    <Stack gap={2.5} className="journey-workspace">
+    <Stack gap={2.5} className="journey-workspace" data-firebase-editor="journey">
       <Stack direction="row" justifyContent="flex-end" alignItems="center">
         <Button
           variant="contained"
           startIcon={<RocketLaunchRounded />}
-          onClick={() => router.push("/dashboard/journeys/create")}
+          onClick={() => { trackNamedWebsiteEvent("journey_creation_started", { source: "journey_workspace" }); router.push("/dashboard/journeys/create"); }}
         >
           Create journey
         </Button>
@@ -562,7 +563,7 @@ export default function JourneyWorkspace() {
       </Card>
       <DeleteConfirmDialog
         open={Boolean(toDelete)}
-        onClose={() => setToDelete(null)}
+        onClose={() => { if (toDelete) trackNamedWebsiteEvent("journey_delete_cancelled", { journey_id: toDelete.id }); setToDelete(null); }}
         onConfirm={() => {
           const row = toDelete!;
           setToDelete(null);
@@ -585,9 +586,10 @@ export default function JourneyWorkspace() {
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setToEmergencyStop(null)} disabled={Boolean(busy)}>Cancel</Button>
+          <Button onClick={() => { if (toEmergencyStop) trackNamedWebsiteEvent("journey_emergency_stop_cancelled", { journey_id: toEmergencyStop.id }); setToEmergencyStop(null); }} disabled={Boolean(busy)}>Cancel</Button>
           <Button color="error" variant="contained" disabled={Boolean(busy)} onClick={() => {
             const row = toEmergencyStop!;
+            trackNamedWebsiteEvent("journey_emergency_stop_submitted", { journey_id: row.id });
             setToEmergencyStop(null);
             void act(`emergency-stop-${row.id}`, () => journeysApi.action(projectId!, row.id, "pause", { cancelQueued: true }), "Journey paused and queued messages canceled");
           }}>Emergency stop</Button>

@@ -8,7 +8,7 @@ import { getAuth, getRedirectResult, GoogleAuthProvider, signInWithRedirect } fr
  * The security of Google sign-in comes from Google's signature on the ID token,
  * which the backend verifies - not from hiding these values.
  */
-const config = {
+export const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   // On HTTPS, our own host: /__/auth is proxied to Firebase (next.config.mjs),
   // keeping the redirect flow first-party. Firebase always opens the handler
@@ -20,12 +20,13 @@ const config = {
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID ?? 'G-F4KR1GPHQ3',
 };
 
-export const isGoogleSignInConfigured = Boolean(config.apiKey && config.projectId && config.appId);
+export const isGoogleSignInConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId);
 
-function firebaseApp(): FirebaseApp {
-  return getApps()[0] ?? initializeApp(config as Required<typeof config>);
+export function firebaseApp(): FirebaseApp {
+  return getApps()[0] ?? initializeApp(firebaseConfig as Required<typeof firebaseConfig>);
 }
 
 /** Where Google sends the user back to. Sign-in is finished there, never on the page it started from. */

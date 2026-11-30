@@ -11,6 +11,7 @@ import ChangePasswordForm from './ChangePasswordForm';
 import TwoFactorSettings from './TwoFactorSettings';
 import RegionSettings from './RegionSettings';
 import UserAvatar from './UserAvatar';
+import { analyticsErrorCategory, trackNamedWebsiteEvent, trackProfileAction } from '@/lib/analytics/events';
 
 const display = (value: string | null | undefined) => value?.trim() || '-';
 // A fixed locale and time zone: the server and the browser must print the same text.
@@ -32,8 +33,13 @@ export default function AccountProfile({ section = 'all', showCompanyHeading = t
   const deletionQuery = useQuery({ queryKey: ['auth', 'account-deletion-preflight'], queryFn: authApi.deletionPreflight, enabled: section !== 'company' });
   const deleteAccount = useMutation({
     mutationFn: () => authApi.deleteMe(confirmEmail.trim()),
-    onSuccess: () => { window.location.assign('/login?deleted=1'); },
-    onError: (cause) => setDeleteError((cause as { message?: string }).message ?? 'We could not delete your account. Please try again.'),
+    onMutate: () => { trackProfileAction('delete_account', 'started'); trackNamedWebsiteEvent('profile_account_deletion_started'); },
+    onSuccess: () => { trackProfileAction('delete_account', 'succeeded'); trackNamedWebsiteEvent('profile_account_deletion_succeeded'); window.location.assign('/login?deleted=1'); },
+    onError: (cause) => {
+      trackProfileAction('delete_account', 'failed', { error_category: analyticsErrorCategory(cause) });
+      trackNamedWebsiteEvent('profile_account_deletion_failed', { error_category: analyticsErrorCategory(cause) });
+      setDeleteError((cause as { message?: string }).message ?? 'We could not delete your account. Please try again.');
+    },
   });
   useEffect(() => setCompany(billingQuery.data?.billingContact?.company ?? ''), [billingQuery.data?.billingContact?.company]);
   const saveCompany = useMutation({
@@ -48,7 +54,13 @@ export default function AccountProfile({ section = 'all', showCompanyHeading = t
       country: billingQuery.data?.billingContact?.country ?? undefined,
       vatId: billingQuery.data?.billingContact?.vatId ?? undefined,
     }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['projects', 'billing', active?.id, 'subscription'] }),
+    onMutate: () => { trackProfileAction('save_company_name', 'started'); trackNamedWebsiteEvent('profile_company_save_started'); },
+    onSuccess: () => {
+      trackProfileAction('save_company_name', 'succeeded');
+      trackNamedWebsiteEvent('profile_company_save_succeeded');
+      return queryClient.invalidateQueries({ queryKey: ['projects', 'billing', active?.id, 'subscription'] });
+    },
+    onError: (cause) => { trackProfileAction('save_company_name', 'failed', { error_category: analyticsErrorCategory(cause) }); trackNamedWebsiteEvent('profile_company_save_failed', { error_category: analyticsErrorCategory(cause) }); },
   });
   // The active Project is picked in an effect, so until it is known the fields are still loading: showing
   // them empty and locked would tell an owner they lack permission.
@@ -66,13 +78,13 @@ export default function AccountProfile({ section = 'all', showCompanyHeading = t
       <TextField label="Company name" value={companyLoading ? '' : company} onChange={event => setCompany(event.target.value)} {...(companyLoading ? loadingField : {})} disabled={!companyLoading && (!active || saveCompany.isPending || !canEditCompany)} helperText={!companyLoading && !canEditCompany ? 'Only owners, admins, and billing managers can update this.' : undefined} />
       {saveCompany.isSuccess && <Alert severity="success">Company name saved.</Alert>}
       {saveCompany.isError && <Alert severity="error">Could not save company name.</Alert>}
-      <Button type="button" variant="contained" onClick={() => !companyLoading && saveCompany.mutate()} disabled={!companyLoading && (saveCompany.isPending || !canEditCompany)} sx={{ alignSelf: 'flex-start' }}>{saveCompany.isPending ? 'Saving…' : 'Save company name'}</Button>
+      <Button type="button" variant="contained" data-firebase-button="save_company_name" data-firebase-event="profile_company_save_clicked" data-firebase-section="profile" onClick={() => !companyLoading && saveCompany.mutate()} disabled={!companyLoading && (saveCompany.isPending || !canEditCompany)} sx={{ alignSelf: 'flex-start' }}>{saveCompany.isPending ? 'Saving…' : 'Save company name'}</Button>
     </Stack>
   </section>;
 
-  if (embedded) return <Stack gap={3}>{companyContent}</Stack>;
+  if (embedded) return <Stack gap={3} data-firebase-section="profile">{companyContent}</Stack>;
 
-  return <Stack gap={3} sx={{ maxWidth: 960 }}>
+  return <Stack gap={3} sx={{ maxWidth: 960 }} data-firebase-section="profile">
     {section !== 'company' && <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems={{ md: 'center' }} gap={3}>
       <Stack direction="row" alignItems="center" gap={2} sx={{ minWidth: 0 }}>
         {isLoading ? <Skeleton variant="circular" width={56} height={56} /> : <UserAvatar account={account} size={56} />}
@@ -117,12 +129,12 @@ export default function AccountProfile({ section = 'all', showCompanyHeading = t
         <Box sx={{ minWidth: 0 }}>
           {deletionQuery.isLoading ? <Skeleton width="70%" /> : deletionQuery.isError ? <Alert severity="error">We could not check account deletion eligibility. Please refresh and try again.</Alert> : deletionQuery.data?.canDelete ? <>
             <Typography color="text.secondary" fontSize="var(--fs-12)">Eligible projects stay active. If you created one, ownership will be transferred to another owner or admin.</Typography>
-            <Button color="error" variant="outlined" sx={{ mt: 2 }} onClick={() => { setDeleteError(null); setConfirmEmail(''); setDeleteOpen(true); }}>Delete personal account</Button>
+            <Button color="error" variant="outlined" data-firebase-button="delete_personal_account" data-firebase-event="profile_account_deletion_dialog_opened" data-firebase-section="profile" data-firebase-ignore="true" sx={{ mt: 2 }} onClick={() => { setDeleteError(null); setConfirmEmail(''); setDeleteOpen(true); trackProfileAction('delete_account_confirmation', 'started'); trackNamedWebsiteEvent('profile_account_deletion_dialog_opened'); }}>Delete personal account</Button>
           </> : <Alert severity="warning">Delete or transfer ownership of {deletionQuery.data?.blockingProjects.length ?? 0} project{deletionQuery.data?.blockingProjects.length === 1 ? '' : 's'} before deleting your account.</Alert>}
         </Box>
       </Box>}
     </Card>
-    <Dialog open={deleteOpen} onClose={() => !deleteAccount.isPending && setDeleteOpen(false)} maxWidth="sm" fullWidth>
+    <Dialog open={deleteOpen} onClose={() => { if (!deleteAccount.isPending) { setDeleteOpen(false); trackProfileAction('delete_account_confirmation', 'cancelled'); trackNamedWebsiteEvent('profile_account_deletion_cancelled', { source: 'backdrop' }); } }} maxWidth="sm" fullWidth>
       <DialogTitle>Delete your personal account?</DialogTitle>
       <DialogContent>
         <Stack gap={2} sx={{ mt: 1 }}>
@@ -131,7 +143,7 @@ export default function AccountProfile({ section = 'all', showCompanyHeading = t
           <TextField label={`Type “${account?.email ?? ''}” to confirm`} value={confirmEmail} onChange={(event) => setConfirmEmail(event.target.value)} autoComplete="off" fullWidth />
         </Stack>
       </DialogContent>
-      <DialogActions><Button onClick={() => setDeleteOpen(false)} disabled={deleteAccount.isPending}>Cancel</Button><Button color="error" variant="contained" disabled={confirmEmail.trim().toLowerCase() !== account?.email?.toLowerCase() || deleteAccount.isPending} onClick={() => deleteAccount.mutate()}>{deleteAccount.isPending ? 'Deleting…' : 'Delete account'}</Button></DialogActions>
+      <DialogActions><Button data-firebase-button="cancel_delete_account" data-firebase-event="profile_account_deletion_cancelled" data-firebase-section="profile" data-firebase-ignore="true" onClick={() => { setDeleteOpen(false); trackProfileAction('delete_account_confirmation', 'cancelled'); trackNamedWebsiteEvent('profile_account_deletion_cancelled', { source: 'button' }); }} disabled={deleteAccount.isPending}>Cancel</Button><Button color="error" variant="contained" data-firebase-button="confirm_delete_account" data-firebase-event="profile_account_deletion_confirmed" data-firebase-section="profile" data-firebase-ignore="true" disabled={confirmEmail.trim().toLowerCase() !== account?.email?.toLowerCase() || deleteAccount.isPending} onClick={() => { trackNamedWebsiteEvent('profile_account_deletion_confirmed'); deleteAccount.mutate(); }}>{deleteAccount.isPending ? 'Deleting…' : 'Delete account'}</Button></DialogActions>
     </Dialog>
   </Stack>;
 }

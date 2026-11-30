@@ -15,6 +15,7 @@ import { FormPreview } from './FormEditor';
 import { conversion, formatDate } from './FormsList';
 import { behaviourErrors, kindLabel, templates, type FormBehaviour, type FormDraft } from './model';
 import { FormThumbnail, InstallPanel, StatusChip, StatusControl, useNotice } from './shared';
+import { analyticsErrorCategory, trackWebsiteEvent } from '@/lib/analytics/events';
 
 export default function FormOverview({ id }: { id: string }) {
   const { active } = useActiveProject();
@@ -27,14 +28,15 @@ export default function FormOverview({ id }: { id: string }) {
   const [deleting, setDeleting] = useState(false);
   const [preview, setPreview] = useState(false);
   const [notice, notify] = useNotice();
-  const statusChange = useMutation({ mutationFn: (status: FormDraft['status']) => setFormStatus(id, status, projectId!), onSuccess: (saved) => { client.setQueryData(formsKeys.one(projectId!, id), saved); void client.invalidateQueries({ queryKey: formsKeys.all }); notify(saved.status === 'active' ? 'Form is live' : 'Form paused'); } });
-  const duplicate = useMutation({ mutationFn: () => duplicateForm(id, projectId!), onSuccess: (copy) => { void client.invalidateQueries({ queryKey: formsKeys.all }); router.push(`/dashboard/forms/${copy.id}`); } });
+  const statusChange = useMutation({ mutationFn: (status: FormDraft['status']) => setFormStatus(id, status, projectId!), onSuccess: (saved) => { trackWebsiteEvent('form_action_succeeded', { action: 'status_changed' }); client.setQueryData(formsKeys.one(projectId!, id), saved); void client.invalidateQueries({ queryKey: formsKeys.all }); notify(saved.status === 'active' ? 'Form is live' : 'Form paused'); }, onError: (cause) => trackWebsiteEvent('form_action_failed', { action: 'status_changed', error_category: analyticsErrorCategory(cause) }) });
+  const duplicate = useMutation({ mutationFn: () => duplicateForm(id, projectId!), onSuccess: (copy) => { trackWebsiteEvent('form_action_succeeded', { action: 'duplicated' }); void client.invalidateQueries({ queryKey: formsKeys.all }); router.push(`/dashboard/forms/${copy.id}`); }, onError: (cause) => trackWebsiteEvent('form_action_failed', { action: 'duplicated', error_category: analyticsErrorCategory(cause) }) });
   // "How it is used" edits save on their own, shortly after the last change, once nothing in them is invalid.
   const [behaviour, setBehaviour] = useState<FormBehaviour | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>();
   const saveBehaviour = useMutation({
     mutationFn: (next: FormBehaviour) => saveForm({ ...form.data!, behaviour: next }, projectId!),
-    onSuccess: (saved) => { client.setQueryData(formsKeys.one(projectId!, id), saved); void client.invalidateQueries({ queryKey: formsKeys.all }); notify('Changes saved'); },
+    onSuccess: (saved) => { trackWebsiteEvent('form_action_succeeded', { action: 'behaviour_saved' }); client.setQueryData(formsKeys.one(projectId!, id), saved); void client.invalidateQueries({ queryKey: formsKeys.all }); notify('Changes saved'); },
+    onError: (cause) => trackWebsiteEvent('form_action_failed', { action: 'behaviour_saved', error_category: analyticsErrorCategory(cause) }),
   });
   useEffect(() => () => clearTimeout(saveTimer.current), []);
   const changeBehaviour = (next: FormBehaviour) => {
@@ -42,7 +44,7 @@ export default function FormOverview({ id }: { id: string }) {
     clearTimeout(saveTimer.current);
     if (Object.keys(behaviourErrors(next)).length === 0) saveTimer.current = setTimeout(() => saveBehaviour.mutate(next), 700);
   };
-  const remove = useMutation({ mutationFn: () => deleteForm(id, projectId!), onSuccess: () => { void client.invalidateQueries({ queryKey: formsKeys.all }); router.push('/dashboard/forms'); } });
+  const remove = useMutation({ mutationFn: () => deleteForm(id, projectId!), onSuccess: () => { trackWebsiteEvent('form_action_succeeded', { action: 'deleted' }); void client.invalidateQueries({ queryKey: formsKeys.all }); router.push('/dashboard/forms'); }, onError: (cause) => trackWebsiteEvent('form_action_failed', { action: 'deleted', error_category: analyticsErrorCategory(cause) }) });
 
   if (form.isError) return <EmptyState tone="error" title="This form could not be opened" description={(form.error as Error).message} action={{ label: 'Back to forms', href: '/dashboard/forms' }} />;
   if (!form.data) return <Box className="pp-form-wizard"><Skeleton height={48} width={280} /><Skeleton variant="rounded" height={320} sx={{ mt: 2 }} /></Box>;

@@ -36,6 +36,7 @@ import { toMinor, useLocalPricing, type LocalPricing } from '@/hooks/use-local-p
 import { ProviderComparison } from './ProviderComparison';
 import { useCurrentUser } from '@/hooks/auth/use-current-user';
 import type { BillingInterval, PaidPlan } from '@/types/project';
+import { trackNamedWebsiteEvent, trackWebsiteEvent } from '@/lib/analytics/events';
 
 type Currency = string;
 type PlanKey = 'free' | PaidPlan | 'enterprise';
@@ -158,6 +159,7 @@ const money = (minor: number, currency: Currency) => new Intl.NumberFormat('en-U
 const moneyExact = (minor: number, currency: Currency) => minor === 0 ? money(0, currency) : new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase(), minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(minor / 100);
 const moneyPerUser = (rate: number, currency: Currency) => new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase(), minimumFractionDigits: rate < 0.01 ? 3 : 2, maximumFractionDigits: 3 }).format(rate);
 const number = (value: number) => value.toLocaleString('en-US');
+const pricingValueBand = (value: number) => value <= 2000 ? '0_2k' : value <= 10000 ? '2k_10k' : value <= 50000 ? '10k_50k' : value <= 250000 ? '50k_250k' : '250k_plus';
 
 function CostTooltip({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -262,12 +264,27 @@ export default function PricingExperience() {
   const calculatorRef = useRef<HTMLDivElement>(null);
 
   const chooseCurrency = (value: Currency) => {
+    if (value !== currency) {
+      trackNamedWebsiteEvent('pricing_currency_changed', { currency: value, source: 'pricing_controls' });
+    }
     setCurrency(value);
     window.localStorage.setItem('pixlpush-pricing-currency', value);
   };
+  const chooseInterval = (value: BillingInterval, source: 'plans' | 'calculator') => {
+    if (value !== interval) {
+      trackWebsiteEvent('pricing_interval_changed', { interval: value, source });
+    }
+    setInterval(value);
+  };
   const displayCurrencies: Currency[] = localCurrency ? ['usd', localCurrency] : ['usd'];
-  const scrollToCalculator = () => calculatorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const goToSales = () => router.push('/contact-sales');
+  const scrollToCalculator = () => {
+    trackNamedWebsiteEvent('pricing_calculator_opened', { source: 'pricing_card' });
+    calculatorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const goToSales = () => {
+    trackNamedWebsiteEvent('pricing_sales_clicked', { source: 'pricing_page' });
+    router.push('/contact-sales');
+  };
   const calculator = useMemo(() => {
     const audience = Math.max(0, pushReachable);
     const eligible: PlanKey[] = audience <= 2000 && emailSends <= 10000
@@ -341,12 +358,12 @@ export default function PricingExperience() {
       <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 }, display: 'flex', flexDirection: 'column' }}>
         <Stack gap={2.5} sx={{ mb: 3, pb: 3, borderBottom: '1px solid #e9e2f0', order: 1 }}>
           <Box sx={{ position: 'relative', minHeight: 52, display: 'flex', flexDirection: { xs: 'column', md: 'row' }, alignItems: { xs: 'stretch', md: 'center' }, justifyContent: 'space-between', gap: { xs: 1.5, md: 2 } }}>
-            <Tabs value={interval} onChange={(_, value) => setInterval(value)} aria-label="Billing interval" sx={{ mb: 0 }}>
+            <Tabs value={interval} onChange={(_, value) => chooseInterval(value, 'plans')} aria-label="Billing interval" data-firebase-button="pricing_interval" data-firebase-event="pricing_interval_tab_clicked" data-firebase-section="pricing_controls" sx={{ mb: 0 }}>
               <Tab value="month" label="Monthly" />
               <Tab value="year" label={<>Yearly<Chip label={`Save ${pricing.savePercent}%`} size="small" color="success" /></>} />
             </Tabs>
             <Box sx={{ alignSelf: { xs: 'flex-end', md: 'auto' } }}>
-              <Tabs value={currency} onChange={(_, value) => chooseCurrency(value)} aria-label="Currency" sx={{ mb: 0 }}>
+              <Tabs value={currency} onChange={(_, value) => chooseCurrency(value)} aria-label="Currency" data-firebase-button="pricing_currency" data-firebase-event="pricing_currency_tab_clicked" data-firebase-section="pricing_controls" sx={{ mb: 0 }}>
                 {displayCurrencies.map((value) => <Tab key={value} value={value} label={value.toUpperCase()} />)}
               </Tabs>
             </Box>
@@ -370,7 +387,7 @@ export default function PricingExperience() {
           <Box sx={{ p: { xs: 1, md: 2.25 }, borderRadius: 1.75, background: 'linear-gradient(135deg,#2a1852 0%,#5d3aa0 58%,#a66b86 100%)', boxShadow: '0 22px 48px rgba(65,35,110,.24)' }}>
             <Card sx={{ position: 'relative', overflow: 'hidden', borderRadius: 1.5, boxShadow: '0 14px 32px rgba(31,16,63,.17)', backgroundColor: '#fff' }}>
               <Box sx={{ position: 'absolute', top: { xs: 10, md: 14 }, right: { xs: 10, md: 18 }, zIndex: 2 }}>
-                <Tabs value={interval} onChange={(_, value) => setInterval(value)} aria-label="Estimate billing interval">
+              <Tabs value={interval} onChange={(_, value) => chooseInterval(value, 'calculator')} aria-label="Estimate billing interval" data-firebase-button="pricing_calculator_interval" data-firebase-event="pricing_calculator_interval_clicked" data-firebase-section="pricing_calculator">
                   <Tab value="month" label="Monthly" />
                   <Tab value="year" label={<Stack direction="row" alignItems="center" gap={.6}>Yearly<Chip label={`Save ${pricing.savePercent}%`} size="small" color="success" /></Stack>} />
                 </Tabs>
@@ -383,14 +400,14 @@ export default function PricingExperience() {
                       <Typography fontSize="var(--fs-16)" fontWeight={600} sx={{ color: '#102235' }}>Reachable users</Typography>
                       <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1} sx={{ mt: 1.4 }}>
                         <Typography fontSize="var(--fs-13)" sx={{ color: '#27313d' }}>Reachable users for Email and Push</Typography>
-                        <TextField aria-label="Reachable users for Email and Push" type="number" inputProps={{ min: 0 }} value={pushReachable} onChange={(event) => setPushReachable(Math.max(0, Number(event.target.value)))} sx={{ width: 132 }} />
+                        <TextField aria-label="Reachable users for Email and Push" type="number" inputProps={{ min: 0 }} value={pushReachable} onChange={(event) => setPushReachable(Math.max(0, Number(event.target.value)))} onBlur={() => trackNamedWebsiteEvent('pricing_calculator_input_completed', { field: 'reachable_users', value_band: pricingValueBand(pushReachable), result: 'completed' })} data-firebase-section="pricing_calculator" sx={{ width: 132 }} />
                       </Stack>
                     </Box>
                     <Box sx={{ p: 1.5, borderRadius: 1, backgroundColor: '#e8e8ea' }}>
                       <Typography fontSize="var(--fs-16)" fontWeight={600} sx={{ color: '#102235' }}>Email</Typography>
                       <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1} sx={{ mt: 1.4 }}>
                         <Typography fontSize="var(--fs-13)" sx={{ color: '#27313d' }}>Number of email sends</Typography>
-                        <TextField aria-label="Number of email sends" type="number" inputProps={{ min: 0 }} value={emailSends} onChange={(event) => setEmailSends(Math.max(0, Number(event.target.value)))} sx={{ width: 132 }} />
+                        <TextField aria-label="Number of email sends" type="number" inputProps={{ min: 0 }} value={emailSends} onChange={(event) => setEmailSends(Math.max(0, Number(event.target.value)))} onBlur={() => trackNamedWebsiteEvent('pricing_calculator_input_completed', { field: 'email_sends', value_band: pricingValueBand(emailSends), result: 'completed' })} data-firebase-section="pricing_calculator" sx={{ width: 132 }} />
                       </Stack>
                     </Box>
                     {!showProductSpecialistCta && <Card sx={{ p: 1.7, borderRadius: 1.25, color: '#fff', background: 'linear-gradient(135deg,#2d145e 0%,#6422c5 100%)', boxShadow: '0 10px 20px rgba(100,34,197,.18)' }}>
@@ -398,7 +415,7 @@ export default function PricingExperience() {
                         <Box>
                           <Typography fontSize="var(--fs-16)" fontWeight={600}>Need more customize offer?</Typography>
                         </Box>
-                        <Button variant="contained" onClick={goToSales} sx={{ flexShrink: 0, minHeight: 38, px: 2, borderRadius: 1, color: '#32114d', backgroundColor: '#fff', textTransform: 'none', '&:hover': { backgroundColor: '#f5edff' } }}>Talk to sales</Button>
+                        <Button variant="contained" onClick={goToSales} data-firebase-button="pricing_calculator_sales" data-firebase-event="pricing_sales_clicked" data-firebase-section="pricing_calculator" sx={{ flexShrink: 0, minHeight: 38, px: 2, borderRadius: 1, color: '#32114d', backgroundColor: '#fff', textTransform: 'none', '&:hover': { backgroundColor: '#f5edff' } }}>Talk to sales</Button>
                       </Stack>
                     </Card>}
                   </Stack>
@@ -429,7 +446,7 @@ export default function PricingExperience() {
                           <Typography fontSize="var(--fs-12)" fontWeight={500} letterSpacing=".12em">PREMIUM SUPPORT</Typography>
                         </Stack>
                         <Typography textAlign="center" fontSize={{ xs: "var(--fs-14)", md: "var(--fs-16)" }} fontWeight={600} lineHeight={1.45} sx={{ maxWidth: 660 }}>Talk to us for volume-based discounting, support package, custom contract, and more</Typography>
-                        <Button component="a" href="https://calendly.com/" target="_blank" rel="noreferrer" fullWidth startIcon={<AutoAwesomeRounded sx={{ fontSize: 18 }} />} sx={{ minHeight: 50, mt: .2, px: 3, color: '#241536', background: 'linear-gradient(135deg,#fff 0%,#f0e6ff 100%)', border: '1px solid rgba(255,255,255,.72)', boxShadow: '0 10px 20px rgba(7,7,36,.28), inset 0 1px 0 rgba(255,255,255,.95)', textTransform: 'none', fontSize: { xs: 13, md: 14 }, letterSpacing: '.01em', borderRadius: 1, '& .MuiButton-startIcon': { color: '#6422c5' }, '&:hover': { color: '#241536', background: 'linear-gradient(135deg,#fff 0%,#e6d3ff 100%)', boxShadow: '0 13px 24px rgba(7,7,36,.34), inset 0 1px 0 rgba(255,255,255,.95)' } }}>Talk to a product specialist</Button>
+                        <Button component="a" href="https://calendly.com/" target="_blank" rel="noreferrer" fullWidth startIcon={<AutoAwesomeRounded sx={{ fontSize: 18 }} />} data-firebase-button="pricing_product_specialist" data-firebase-event="pricing_product_specialist_clicked" data-firebase-section="pricing_calculator" sx={{ minHeight: 50, mt: .2, px: 3, color: '#241536', background: 'linear-gradient(135deg,#fff 0%,#f0e6ff 100%)', border: '1px solid rgba(255,255,255,.72)', boxShadow: '0 10px 20px rgba(7,7,36,.28), inset 0 1px 0 rgba(255,255,255,.95)', textTransform: 'none', fontSize: { xs: 13, md: 14 }, letterSpacing: '.01em', borderRadius: 1, '& .MuiButton-startIcon': { color: '#6422c5' }, '&:hover': { color: '#241536', background: 'linear-gradient(135deg,#fff 0%,#e6d3ff 100%)', boxShadow: '0 13px 24px rgba(7,7,36,.34), inset 0 1px 0 rgba(255,255,255,.95)' } }}>Talk to a product specialist</Button>
                       </Stack>
                     </Box>}
                     <Typography color="text.secondary" fontSize="var(--fs-12)">Additional Reachable Users and email overages are billed monthly in arrears. Annual discounts apply to the base plan only.</Typography>
@@ -442,7 +459,7 @@ export default function PricingExperience() {
 
         <Box sx={{ order: 4 }}><ProviderComparison onScenarioChange={(users, emailSends) => { setPushReachable(users); setEmailSends(emailSends); }} /></Box>
 
-        <Box sx={{ mt: 7, order: 7 }}><Typography fontSize="var(--fs-12)" fontWeight={500} letterSpacing=".13em" color="primary.main">QUESTIONS, ANSWERED</Typography><Typography variant="h2" sx={{ fontSize: { xs: "var(--fs-32)", md: "var(--fs-40)" }, mt: 0.5, mb: 2.5 }}>Pricing without surprises.</Typography><Box sx={{ border: '1px solid #ded5e8', borderRadius: 2, overflow: 'hidden', backgroundColor: '#fff', boxShadow: '0 14px 32px rgba(69,30,91,.1)' }}>{faq.map(([question, answer]) => <Accordion key={question} disableGutters elevation={0} sx={{ border: 0, borderBottom: '1px solid #eee8f3', borderRadius: 0, '&:last-child': { borderBottom: 0 }, '&:before': { display: 'none' } }}><AccordionSummary expandIcon={<ExpandMoreRounded />} sx={{ minHeight: 52, '& .MuiAccordionSummary-content': { my: 1.4 } }}><Typography fontWeight={600}>{question}</Typography></AccordionSummary><AccordionDetails sx={{ pt: 0, pb: 2.2 }}><Typography color="text.secondary" fontSize="var(--fs-14)" lineHeight={1.6}>{answer}</Typography></AccordionDetails></Accordion>)}</Box></Box>
+        <Box sx={{ mt: 7, order: 7 }}><Typography fontSize="var(--fs-12)" fontWeight={500} letterSpacing=".13em" color="primary.main">QUESTIONS, ANSWERED</Typography><Typography variant="h2" sx={{ fontSize: { xs: "var(--fs-32)", md: "var(--fs-40)" }, mt: 0.5, mb: 2.5 }}>Pricing without surprises.</Typography><Box sx={{ border: '1px solid #ded5e8', borderRadius: 2, overflow: 'hidden', backgroundColor: '#fff', boxShadow: '0 14px 32px rgba(69,30,91,.1)' }}>{faq.map(([question, answer], index) => <Accordion key={question} disableGutters elevation={0} onChange={(_, expanded) => trackNamedWebsiteEvent('pricing_faq_toggled', { faq_index: index, state: expanded ? 'opened' : 'closed' })} sx={{ border: 0, borderBottom: '1px solid #eee8f3', borderRadius: 0, '&:last-child': { borderBottom: 0 }, '&:before': { display: 'none' } }}><AccordionSummary expandIcon={<ExpandMoreRounded />} sx={{ minHeight: 52, '& .MuiAccordionSummary-content': { my: 1.4 } }}><Typography fontWeight={600}>{question}</Typography></AccordionSummary><AccordionDetails sx={{ pt: 0, pb: 2.2 }}><Typography color="text.secondary" fontSize="var(--fs-14)" lineHeight={1.6}>{answer}</Typography></AccordionDetails></Accordion>)}</Box></Box>
       </Container>
       </Box>
     </SiteShell>
@@ -462,6 +479,7 @@ function PricingCard({ plan, interval, pricing, currency, authenticated, recomme
   const tag = plan === 'free' ? 'Start simple' : plan === 'starter' ? 'For growing teams' : plan === 'pro' ? 'For scaling teams' : 'Tailored partnership';
   const surface = '#fff';
   const priceSurface = recommended ? '#f1eaff' : '#faf9fc';
+  const selectPlan = () => trackWebsiteEvent('pricing_plan_selected', { plan, interval, source: 'pricing_card', auth_state: authenticated ? 'authenticated' : 'anonymous' });
   return (
     <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
       <Card sx={{ position: 'relative', mt: 0, width: '100%', height: '100%', display: 'flex', overflow: 'visible', borderRadius: 2, border: recommended ? '2px solid #6422c5' : '1px solid #ded5e8', borderTop: `4px solid ${accent}`, boxShadow: recommended ? '0 18px 36px rgba(100,34,197,.22)' : '0 12px 28px rgba(69,30,91,.12)', background: surface, transition: 'transform .2s ease, box-shadow .2s ease', '&:hover': { transform: 'translateY(-3px)', boxShadow: recommended ? '0 22px 42px rgba(100,34,197,.29)' : '0 18px 34px rgba(69,30,91,.18)' } }}>
@@ -485,9 +503,9 @@ function PricingCard({ plan, interval, pricing, currency, authenticated, recomme
               {detail.summary && <Typography color="text.secondary" fontSize="var(--fs-12)" lineHeight={1.35} sx={{ mt: .45, minHeight: 32, whiteSpace: 'pre-line' }}>{detail.summary}</Typography>}
             </Stack>
           </Box>
-          <Button variant={recommended ? 'contained' : 'outlined'} fullWidth href={plan === 'enterprise' ? undefined : href} onClick={plan === 'enterprise' ? onSales : undefined} sx={{ mt: 1.7, textTransform: 'none', borderRadius: 1.5, minHeight: 42 }}>{plan === 'enterprise' ? 'Talk to Sales' : authenticated ? 'Choose plan' : 'Start for free'}</Button>
+          <Button variant={recommended ? 'contained' : 'outlined'} fullWidth href={plan === 'enterprise' ? undefined : href} onClick={() => { selectPlan(); if (plan === 'enterprise') onSales?.(); }} data-firebase-button={`pricing_${plan}`} data-firebase-event={`pricing_${plan}_clicked`} data-firebase-section="pricing_cards" sx={{ mt: 1.7, textTransform: 'none', borderRadius: 1.5, minHeight: 42 }}>{plan === 'enterprise' ? 'Talk to Sales' : authenticated ? 'Choose plan' : 'Start for free'}</Button>
           {plan !== 'enterprise' && <Typography color="text.secondary" fontSize="var(--fs-12)" textAlign="center" sx={{ mt: .8 }}>No credit card required</Typography>}
-          {plan === 'enterprise' && <Button variant="text" size="small" onClick={onEstimate} sx={{ mt: .4, textTransform: 'none', color: '#6422c5', textDecoration: 'underline', '&:hover': { textDecoration: 'underline' } }}>Estimate your cost</Button>}
+          {plan === 'enterprise' && <Button variant="text" size="small" onClick={onEstimate} data-firebase-button="pricing_estimate_cost" data-firebase-event="pricing_calculator_opened" data-firebase-section="pricing_cards" sx={{ mt: .4, textTransform: 'none', color: '#6422c5', textDecoration: 'underline', '&:hover': { textDecoration: 'underline' } }}>Estimate your cost</Button>}
           <Divider sx={{ my: 1.75 }} />
           <Typography fontSize="var(--fs-12)" fontWeight={500} letterSpacing='.08em' color='#8b719e' sx={{ mb: .9, textTransform: 'uppercase' }}>What’s included</Typography>
           <Stack gap={1.05}>{detail.features.map((feature) => <Stack direction="row" gap={.8} alignItems="flex-start" key={feature}><CheckCircleRounded sx={{ color: '#22a064', fontSize: 17, mt: .1 }} /><Typography fontSize="var(--fs-13)" lineHeight={1.35}>{feature}</Typography></Stack>)}</Stack>
@@ -551,7 +569,7 @@ function ComparisonTable({ interval, pricing, currency, authenticated, onSales }
                 return <TableCell key={plan} align="center" sx={{ minWidth: 175, py: 1.8, px: 1.2, backgroundColor: plan === 'starter' ? '#faf6ff' : '#fff', borderLeft: '1px solid #f0ebf4' }}>
                   <Typography fontSize="var(--fs-16)" fontWeight={600} sx={{ color: '#241536' }}>{planDetails[plan].label}</Typography>
                   <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: .4, mb: 1.2 }}>{planPrice(plan)}</Typography>
-                  <Button variant={plan === 'starter' ? 'contained' : 'outlined'} size="small" href={action.href} onClick={action.onClick} sx={{ minWidth: 140, minHeight: 36, px: 1.2, borderRadius: .7, textTransform: 'none', fontSize: "var(--fs-12)", whiteSpace: 'nowrap' }}>{action.label}</Button>
+                  <Button variant={plan === 'starter' ? 'contained' : 'outlined'} size="small" href={action.href} onClick={action.onClick} data-firebase-button={`pricing_comparison_${plan}`} data-firebase-event={`pricing_${plan}_comparison_clicked`} data-firebase-section="pricing_feature_table" sx={{ minWidth: 140, minHeight: 36, px: 1.2, borderRadius: .7, textTransform: 'none', fontSize: "var(--fs-12)", whiteSpace: 'nowrap' }}>{action.label}</Button>
                 </TableCell>;
               })}
             </TableRow>
@@ -560,7 +578,7 @@ function ComparisonTable({ interval, pricing, currency, authenticated, onSales }
         </Table>
       </TableContainer>
       <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2.5 }}>
-        <Button variant="outlined" onClick={() => setExpanded((value) => !value)} sx={{ px: 3, borderRadius: 99, borderColor: '#6422c5', color: '#6422c5', textTransform: 'none', fontWeight: 600, '&:hover': { borderColor: '#4d179d', backgroundColor: '#f5efff' } }}>
+        <Button variant="outlined" onClick={() => setExpanded((value) => { const next = !value; trackNamedWebsiteEvent('pricing_feature_table_toggled', { state: next ? 'expanded' : 'collapsed' }); return next; })} data-firebase-button="pricing_feature_table_toggle" data-firebase-event="pricing_feature_table_toggled" data-firebase-section="pricing_feature_table" sx={{ px: 3, borderRadius: 99, borderColor: '#6422c5', color: '#6422c5', textTransform: 'none', fontWeight: 600, '&:hover': { borderColor: '#4d179d', backgroundColor: '#f5efff' } }}>
           {expanded ? 'Show fewer features' : 'Show all features'}
         </Button>
       </Box>

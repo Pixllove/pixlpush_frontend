@@ -5,6 +5,7 @@ import { ContentCopyRounded, VerifiedUserRounded } from '@mui/icons-material';
 import { Alert, Box, Button, Card, Chip, Stack, Typography } from '@mui/material';
 import { authRequest } from '@/lib/auth/client';
 import type { ApiError } from '@/types/auth';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 const SECRET_ROLES = ['owner', 'admin'];
 
@@ -37,7 +38,12 @@ export default function IdentityVerificationCard({ projectId, role }: { projectI
   }, [path]);
 
   const run = async (method: 'POST' | 'DELETE', confirmText: string) => {
-    if (!window.confirm(confirmText)) return;
+    const action = method === 'POST' ? (enabled ? 'rotate_secret' : 'enable') : 'disable';
+    if (!window.confirm(confirmText)) {
+      trackNamedWebsiteEvent('identity_verification_cancelled', { action });
+      return;
+    }
+    trackNamedWebsiteEvent('identity_verification_started', { action });
     setBusy(true);
     setError(undefined);
     try {
@@ -45,7 +51,9 @@ export default function IdentityVerificationCard({ projectId, role }: { projectI
       setEnabled(data.enabled);
       setSecret(data.secret);
       setCopied(false);
+      trackNamedWebsiteEvent('identity_verification_succeeded', { action, state: data.enabled ? 'enabled' : 'disabled' });
     } catch (cause) {
+      trackNamedWebsiteEvent('identity_verification_failed', { action, error_category: analyticsErrorCategory(cause) });
       setError((cause as ApiError).message);
     } finally {
       setBusy(false);
@@ -54,8 +62,13 @@ export default function IdentityVerificationCard({ projectId, role }: { projectI
 
   const copy = async () => {
     if (!secret) return;
-    await navigator.clipboard.writeText(secret);
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(secret);
+      trackNamedWebsiteEvent('identity_verification_secret_copied', { result: 'succeeded' });
+      setCopied(true);
+    } catch {
+      trackNamedWebsiteEvent('identity_verification_secret_copied', { result: 'failed' });
+    }
   };
 
   return (

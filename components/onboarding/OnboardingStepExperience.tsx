@@ -8,6 +8,7 @@ import { supportApi } from '@/lib/support/api';
 import { sdkKeyApi } from '@/lib/projects/api';
 import type { ApiError } from '@/types/auth';
 import type { CreatedSdkKey, SdkKey } from '@/types/project';
+import { analyticsErrorCategory, trackWebsiteEvent } from '@/lib/analytics/events';
 
 export type DeveloperInstructionsInput = { developerEmail: string; sdk: string; prompt: string; guideUrl?: string };
 
@@ -103,13 +104,17 @@ export default function OnboardingStepExperience({
     if (!projectId || !sdkKeyName.trim() || sdkKeyBusy || !canCreateSdkKey) return;
     setSdkKeyBusy(true);
     setSdkKeyError('');
+    const platform = isWebsite ? 'web' : selectedSdkOption.id;
+    trackWebsiteEvent('sdk_key_creation_started', { platform });
     try {
       const created = await sdkKeyApi.create(projectId, sdkKeyName.trim());
       setCreatedSdkKey(created);
       setRevealedSdkKey(created.key);
       onSdkKeyCreated?.(created);
       setIncludeSdkKeyInPrompt(false);
+      trackWebsiteEvent('sdk_key_creation_succeeded', { platform });
     } catch (cause) {
+      trackWebsiteEvent('sdk_key_creation_failed', { platform, error_category: analyticsErrorCategory(cause) });
       setSdkKeyError((cause as Partial<ApiError>)?.message || 'Could not create the SDK key. Please try again.');
     } finally {
       setSdkKeyBusy(false);
@@ -140,6 +145,8 @@ export default function OnboardingStepExperience({
     if (!onSendDeveloperInstructions || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(developerEmail.trim())) return;
     setDeveloperEmailBusy(true);
     setDeveloperEmailMessage('');
+    const platform = isWebsite ? 'web' : selectedSdkOption.id;
+    trackWebsiteEvent('developer_instructions_submitted', { platform });
     try {
       const result = await onSendDeveloperInstructions({
         developerEmail: developerEmail.trim(),
@@ -148,8 +155,11 @@ export default function OnboardingStepExperience({
         ...(selectedSdkOption.guide ? { guideUrl: `${window.location.origin}${selectedSdkOption.guide}` } : {}),
       });
       setDeveloperEmailMessage(result.sent ? 'Instructions sent to your developer.' : 'We could not send the instructions. Please try again.');
+      if (result.sent) trackWebsiteEvent('developer_instructions_succeeded', { platform });
+      else trackWebsiteEvent('developer_instructions_failed', { platform, error_category: 'provider' });
       if (result.sent) setDeveloperEmail('');
     } catch (cause) {
+      trackWebsiteEvent('developer_instructions_failed', { platform, error_category: analyticsErrorCategory(cause) });
       const message = cause instanceof Error ? cause.message : (cause as Partial<ApiError> | undefined)?.message;
       setDeveloperEmailMessage(message || 'Could not send the instructions. Please try again.');
     } finally {
@@ -244,12 +254,15 @@ export function SdkRequestDialog({ open, onClose, projectId }: { open: boolean; 
     if (!projectId || !framework.trim() || !details.trim()) return;
     setBusy(true);
     setMessage('');
+    trackWebsiteEvent('sdk_support_request_submitted', { platform: 'sdk_request' });
     try {
       await supportApi.create({ projectId, topic: 'technical', source: 'dashboard', subject: `SDK request: ${framework.trim()}`, message: `Please add support for ${framework.trim()}.\n\nRequest details:\n${details.trim()}` });
+      trackWebsiteEvent('sdk_support_request_succeeded', { platform: 'sdk_request' });
       setMessage('Request sent. The PixlPush team will follow up in Help & Support.');
       setFramework('');
       setDetails('');
     } catch (cause) {
+      trackWebsiteEvent('sdk_support_request_failed', { platform: 'sdk_request', error_category: analyticsErrorCategory(cause) });
       setMessage(cause instanceof Error ? cause.message : 'Could not send the SDK request. Please try again.');
     } finally {
       setBusy(false);

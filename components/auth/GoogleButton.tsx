@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Button, SvgIcon } from '@mui/material';
 import type { ApiError } from '@/types/auth';
+import { analyticsErrorCategory, trackWebsiteEvent } from '@/lib/analytics/events';
 
 /** A message a person can act on, for a failed Google sign-in. */
 export function googleErrorMessage(error: unknown): string {
@@ -30,11 +31,13 @@ export default function GoogleButton({
   label = 'Continue with Google',
   onError,
   redirect,
+  analyticsFlow = 'login',
 }: {
   label?: string;
   onError: (message: string) => void;
   /** Where to land after sign-in; defaults to the page's ?redirect=. */
   redirect?: string;
+  analyticsFlow?: 'login' | 'signup';
 }) {
   const searchParams = useSearchParams();
   const leaving = useRef(false);
@@ -52,9 +55,11 @@ export default function GoogleButton({
   const handleClick = async () => {
     if (leaving.current) return;
     leaving.current = true;
+    trackWebsiteEvent(analyticsFlow === 'signup' ? 'sign_up_submitted' : 'login_submitted', { method: 'google', source: analyticsFlow });
     try {
       const { startGoogleRedirect, isGoogleSignInConfigured } = await import('@/lib/auth/firebase');
       if (!isGoogleSignInConfigured) {
+        trackWebsiteEvent(analyticsFlow === 'signup' ? 'sign_up_failed' : 'login_failed', { method: 'google', error_category: 'configuration' });
         onError('Google sign-in is not configured.');
         return;
       }
@@ -62,6 +67,7 @@ export default function GoogleButton({
       // sign-in and opens the app, so this page is not shown again.
       await startGoogleRedirect(redirect ?? searchParams.get('redirect'), window.location.pathname + window.location.search);
     } catch (error) {
+      trackWebsiteEvent(analyticsFlow === 'signup' ? 'sign_up_failed' : 'login_failed', { method: 'google', error_category: analyticsErrorCategory(error) });
       onError(googleErrorMessage(error));
     } finally {
       leaving.current = false;

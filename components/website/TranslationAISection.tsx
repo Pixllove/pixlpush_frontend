@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box, Button, Container, Stack, Typography } from '@mui/material';
 import ArrowOutwardRounded from '@mui/icons-material/ArrowOutwardRounded';
+import { trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 const productViews = [
   {
@@ -83,7 +84,7 @@ export default function TranslationAISection() {
                 </Stack>
               ))}
             </Stack>
-            <Button href="/product" variant="contained" className="translation-ai-cta" endIcon={<ArrowOutwardRounded />}>
+            <Button href="/product" variant="contained" className="translation-ai-cta" data-firebase-button="translation_product_cta" data-firebase-event="landing_cta_clicked" data-firebase-section="translation_ai" endIcon={<ArrowOutwardRounded />}>
               Explore AI translation
             </Button>
           </Box>
@@ -98,7 +99,7 @@ export default function TranslationAISection() {
                   role="tab"
                   aria-selected={activeView === index}
                   className={`translation-ai-tab${activeView === index ? ' is-active' : ''}`}
-                  onClick={() => setActiveView(index)}
+                  onClick={() => { trackNamedWebsiteEvent('landing_translation_view_changed', { view_index: index }); setActiveView(index); }}
                 >
                   {view.label}
                 </Box>

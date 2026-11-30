@@ -2,7 +2,7 @@
 
 import { ArrowForwardRounded, CheckCircleRounded, CheckRounded, CloseRounded, LockRounded, ReplayRounded, RefreshRounded, SearchRounded, WarningAmberRounded } from "@mui/icons-material";
 import { Alert, Box, Button, ButtonBase, Checkbox, FormControlLabel, MenuItem, Select, Stack, TextField, Typography } from "@mui/material";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { normalizeOnboardingUrl, onboardingUrlError } from "@/lib/onboarding";
 import type { AiInteraction, AiInteractionAction, AiInteractionField } from "@/lib/projects/ai";
 import { domainFromEmail } from "@/components/dashboard/sending-domains/AddDomainDialog";
@@ -11,6 +11,7 @@ import OnboardingStepExperience, { type DeveloperInstructionsInput } from "@/com
 import { channelOptions, platformOptions } from "@/components/onboarding/onboardingStepConfig";
 import { toggleProjectPlatform } from "@/lib/project-platforms";
 import type { ProjectPlatform } from "@/types/project";
+import { trackNamedWebsiteEvent, trackWebsiteEvent } from "@/lib/analytics/events";
 
 export type OnboardingLinkCheckResult = { androidAppUrl: string | null; iosAppUrl: string | null };
 
@@ -264,7 +265,27 @@ function InteractionFormCard({ interaction, projectId, projectSlug, canCreateSdk
   const [detectedLinks, setDetectedLinks] = useState<OnboardingLinkCheckResult>({ androidAppUrl: null, iosAppUrl: null });
   const [domainVerificationBusy, setDomainVerificationBusy] = useState(false);
   const [domainVerificationError, setDomainVerificationError] = useState("");
+  const lifecycleTracked = useRef(false);
+  const outcomeTracked = useRef<string | null>(null);
   const fields = useMemo(() => currentStepFields(interaction), [interaction]);
+  useEffect(() => {
+    if (!lifecycleTracked.current) {
+      lifecycleTracked.current = true;
+      trackWebsiteEvent('ai_interaction_started', { interaction_type: interaction.type, source: kind });
+      trackNamedWebsiteEvent('home_ai_interaction_started', { interaction_type: interaction.type, step_number: interaction.step, source: kind });
+    }
+    const outcomeKey = `${interaction.type}:${interaction.status}`;
+    if (outcomeTracked.current === outcomeKey) return;
+    if (interaction.status === 'completed') {
+      outcomeTracked.current = outcomeKey;
+      trackWebsiteEvent('ai_interaction_completed', { interaction_type: interaction.type });
+      trackNamedWebsiteEvent('home_ai_interaction_completed', { interaction_type: interaction.type, step_number: interaction.step });
+    } else if (interaction.status === 'failed') {
+      outcomeTracked.current = outcomeKey;
+      trackWebsiteEvent('ai_interaction_failed', { interaction_type: interaction.type, error_category: 'interaction_failed' });
+      trackNamedWebsiteEvent('home_ai_interaction_failed', { interaction_type: interaction.type, step_number: interaction.step, error_category: 'interaction_failed' });
+    }
+  }, [interaction.type, interaction.status, kind]);
   useEffect(() => {
     setUrlErrors({});
     setLinkCheckState("idle");
@@ -380,6 +401,15 @@ function InteractionFormCard({ interaction, projectId, projectSlug, canCreateSdk
       : null;
 
   const updateField = (field: AiInteractionField, value: unknown) => {
+    const type = field.type.toLowerCase();
+    if (["choice", "select", "dropdown", "timezone", "checkbox", "boolean"].includes(type) || Array.isArray(value)) {
+      trackNamedWebsiteEvent('home_ai_interaction_option_selected', {
+        interaction_type: interaction.type,
+        step_number: interaction.step,
+        field_key: field.key,
+        input_kind: type,
+      });
+    }
     setValues((current) => ({ ...current, [field.key]: value }));
     if (isOnboardingUrlField(field)) setUrlErrors((current) => ({ ...current, [field.key]: "" }));
     if (field.key === "senderEmail" || field.key === "domain") setDomainVerificationError("");
@@ -406,6 +436,8 @@ function InteractionFormCard({ interaction, projectId, projectSlug, canCreateSdk
   };
 
   const submitInteraction = (action: AiInteractionAction) => {
+    trackWebsiteEvent('ai_interaction_step_submitted', { interaction_type: interaction.type, step_number: interaction.step, action, result: 'attempted' });
+    trackNamedWebsiteEvent('home_ai_interaction_action_clicked', { interaction_type: interaction.type, step_number: interaction.step, action });
     if (isDeferAction(action) || isResumeAction(action)) {
       onSubmit({}, action);
       return;
@@ -577,7 +609,7 @@ function InteractionFormCard({ interaction, projectId, projectSlug, canCreateSdk
     /></Box> : null}
     <SafeInteractionData data={interaction.data ?? {}} />
     <Stack direction={{ xs: "column", sm: "row" }} justifyContent="flex-end" gap={.8} sx={{ mt: 1.6 }}>
-      {onCancel && interaction.status !== "completed" && interaction.status !== "cancelled" ? <Button className="guided-flow-cancel" startIcon={<CloseRounded />} onClick={onCancel} disabled={controlsDisabled}>Cancel</Button> : null}
+      {onCancel && interaction.status !== "completed" && interaction.status !== "cancelled" ? <Button className="guided-flow-cancel" startIcon={<CloseRounded />} onClick={() => { trackWebsiteEvent('ai_interaction_cancelled', { interaction_type: interaction.type, step_number: interaction.step }); trackNamedWebsiteEvent('home_ai_interaction_cancelled', { interaction_type: interaction.type, step_number: interaction.step }); onCancel(); }} disabled={controlsDisabled}>Cancel</Button> : null}
       {onReload && (interaction.status === "expired" || interaction.status === "failed") ? <Button variant="outlined" startIcon={<RefreshRounded />} onClick={onReload} disabled={busy}>Reload</Button> : null}
       {onRetry && (interaction.status === "failed" || interaction.status === "expired") ? <Button variant="outlined" startIcon={<ReplayRounded />} onClick={onRetry} disabled={busy}>{interaction.status === "expired" ? "Start again" : "Retry"}</Button> : null}
       {secureAction && onSecureAction ? <Button variant="outlined" startIcon={<LockRounded />} onClick={() => onSecureAction(secureAction)} disabled={controlsDisabled}>Open secure setup</Button> : null}

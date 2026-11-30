@@ -7,6 +7,7 @@ import { useApnsSettings } from '@/hooks/projects/use-project-settings';
 import type { ApnsSettings } from '@/types/project';
 import type { ApiError } from '@/types/auth';
 import FileDropZone from './FileDropZone';
+import { analyticsErrorCategory, trackNamedWebsiteEvent, trackWebsiteEvent } from '@/lib/analytics/events';
 
 const APPLE_ID = /^[A-Z0-9]{10}$/;
 const BUNDLE_ID = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
@@ -33,6 +34,10 @@ export default function ApnsConnectDialog({ open, onClose, projectId, existing, 
   const [file, setFile] = useState<{ name: string; text: string }>();
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string>();
+  const closeDialog = () => {
+    trackWebsiteEvent('apns_connection_cancelled', { source: 'apns_connect_dialog' });
+    onClose();
+  };
 
   // Opening starts from what is stored (ids only; the key never leaves the backend).
   useEffect(() => {
@@ -47,12 +52,17 @@ export default function ApnsConnectDialog({ open, onClose, projectId, existing, 
 
   const pick = async (picked?: File) => {
     setError(undefined);
-    if (!picked) return setFile(undefined);
+    if (!picked) {
+      trackNamedWebsiteEvent('apns_key_selection_cancelled');
+      return setFile(undefined);
+    }
     const text = await picked.text();
     if (!text.includes('BEGIN PRIVATE KEY')) {
+      trackNamedWebsiteEvent('apns_key_validation_failed', { error_category: 'validation' });
       setFile(undefined);
       return setError('This is not an APNs key. Upload the AuthKey_XXXXXXXXXX.p8 file from Apple Developer → Keys.');
     }
+    trackNamedWebsiteEvent('apns_key_selected', { file_type: 'p8', validation: 'valid' });
     setFile({ name: picked.name, text });
     const fromName = keyIdFromFileName(picked.name);
     if (fromName) setKeyId(fromName);
@@ -72,6 +82,7 @@ export default function ApnsConnectDialog({ open, onClose, projectId, existing, 
 
   const submit = async () => {
     setError(undefined);
+    trackWebsiteEvent('apns_connection_started', { source: 'apns_connect_dialog' });
     try {
       await upload.mutateAsync({
         teamId: team,
@@ -81,14 +92,16 @@ export default function ApnsConnectDialog({ open, onClose, projectId, existing, 
         ...(isSwitch ? { confirmBundleId: confirm.trim() } : {}),
       });
       onConnected?.();
+      trackWebsiteEvent('apns_connection_succeeded', { source: 'apns_connect_dialog' });
       onClose();
     } catch (cause) {
+      trackWebsiteEvent('apns_connection_failed', { source: 'apns_connect_dialog', error_category: analyticsErrorCategory(cause) });
       setError((cause as ApiError).message ?? 'Could not connect APNs. Please try again.');
     }
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={closeDialog} maxWidth="sm" fullWidth>
       <DialogTitle>{configured ? 'Replace APNs key' : 'Connect Apple Push (APNs)'}</DialogTitle>
       <DialogContent>
         <Stack gap={2} sx={{ mt: 1 }}>
@@ -120,7 +133,7 @@ export default function ApnsConnectDialog({ open, onClose, projectId, existing, 
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={closeDialog}>Cancel</Button>
         <Button variant="contained" disabled={!ready || upload.isPending} onClick={submit}>
           {upload.isPending ? 'Checking with Apple…' : 'Validate and connect'}
         </Button>

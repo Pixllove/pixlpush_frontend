@@ -20,6 +20,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import { trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 export type Provider = 'brevo' | 'mailchimp' | 'mailerlite' | 'onesignal';
 
@@ -175,12 +176,14 @@ export function ProviderComparison({ onScenarioChange }: { onScenarioChange?: (u
     setAudienceIsCapped(showCap && ['brevo', 'mailerlite', 'onesignal'].includes(nextProvider) && requested > limit);
     const nextEmailSends = emailVolumeAuto ? automaticEmailVolume(value) : emailSends;
     if (emailVolumeAuto) setEmailSends(nextEmailSends);
+    trackNamedWebsiteEvent('comparison_reach_changed', { source: 'audience_slider' });
     onScenarioChange?.(value, nextEmailSends);
   };
   const updateEmailSends = (rawValue: string) => {
     setEmailVolumeAuto(false);
     const value = Math.min(3000000, Math.max(0, Number(rawValue) || 0));
     setEmailSends(value);
+    trackNamedWebsiteEvent('comparison_email_volume_changed', { source: 'email_volume_input' });
     onScenarioChange?.(users, value);
   };
   const maxUsers = audienceLimit(provider);
@@ -223,8 +226,8 @@ export function ProviderComparison({ onScenarioChange }: { onScenarioChange?: (u
               <Box>
                 <Typography variant="subtitle2" color="text.secondary">Which channels do you use?</Typography>
                 <Stack direction="row" gap={1.5} flexWrap="wrap" sx={{ mt: 1.5 }}>
-                  <Button aria-pressed={emailOn} variant="outlined" size="large" className={emailOn ? 'pp-compare-channel is-on' : 'pp-compare-channel'} startIcon={<MailOutlineRounded />} endIcon={emailOn ? <CheckRounded /> : undefined} onClick={() => setEmailOn((selected) => !selected)}>Email</Button>
-                  <Button aria-pressed={pushOn} variant="outlined" size="large" className={pushOn ? 'pp-compare-channel is-on' : 'pp-compare-channel'} startIcon={<NotificationsActiveOutlined />} endIcon={pushOn ? <CheckRounded /> : undefined} onClick={() => setPushOn((selected) => !selected)}>Push notifications</Button>
+                  <Button aria-pressed={emailOn} variant="outlined" size="large" className={emailOn ? 'pp-compare-channel is-on' : 'pp-compare-channel'} startIcon={<MailOutlineRounded />} endIcon={emailOn ? <CheckRounded /> : undefined} data-firebase-event="comparison_email_toggled" data-firebase-section="provider_comparison" onClick={() => setEmailOn((selected) => { const next = !selected; trackNamedWebsiteEvent('comparison_channel_toggled', { channel: 'email', state: next ? 'enabled' : 'disabled' }); return next; })}>Email</Button>
+                  <Button aria-pressed={pushOn} variant="outlined" size="large" className={pushOn ? 'pp-compare-channel is-on' : 'pp-compare-channel'} startIcon={<NotificationsActiveOutlined />} endIcon={pushOn ? <CheckRounded /> : undefined} data-firebase-event="comparison_push_toggled" data-firebase-section="provider_comparison" onClick={() => setPushOn((selected) => { const next = !selected; trackNamedWebsiteEvent('comparison_channel_toggled', { channel: 'push', state: next ? 'enabled' : 'disabled' }); return next; })}>Push notifications</Button>
                 </Stack>
               </Box>
               <Box>
@@ -270,6 +273,7 @@ export function ProviderComparison({ onScenarioChange }: { onScenarioChange?: (u
                   value={provider}
                   onChange={(event) => {
                     const next = event.target.value as Provider;
+                    trackNamedWebsiteEvent('comparison_provider_changed', { provider: next });
                     setProvider(next);
                     syncAudienceValue(users, next, false);
                   }}
@@ -292,7 +296,7 @@ export function ProviderComparison({ onScenarioChange }: { onScenarioChange?: (u
                   </MenuItem>)}
                 </Select>
               </FormControl>
-              <Button href="/get-started?plan=free" variant="contained" size="large" endIcon={<ArrowForwardRounded />}>Try PixlPush for free</Button>
+              <Button href="/get-started?plan=free" variant="contained" size="large" endIcon={<ArrowForwardRounded />} data-firebase-section="provider_comparison" onClick={() => trackNamedWebsiteEvent('comparison_cta_clicked', { source: 'provider_comparison', destination: 'signup' })}>Try PixlPush for free</Button>
             </Stack>
 
             <Typography variant="caption" className="pp-compare-note">

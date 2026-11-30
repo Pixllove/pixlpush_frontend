@@ -68,6 +68,7 @@ import { stripePromise } from "@/lib/stripe";
 import UpdatePaymentMethodDialog from "./UpdatePaymentMethodDialog";
 import SavedCards from "./SavedCards";
 import type { AiCreditPackageName, BillingContact, BillingCurrency, BillingInterval, PaidPlan, PlanName } from "@/types/project";
+import { analyticsErrorCategory, trackWebsiteEvent } from "@/lib/analytics/events";
 
 type BillingTab = "overview" | "history" | "methods" | "profile";
 
@@ -120,6 +121,7 @@ export function BillingSection() {
   const [creditCurrency, setCreditCurrency] = useState<BillingCurrency>("usd");
   const polls = useRef(0);
   const creditPolls = useRef(0);
+  const checkoutOutcomeReported = useRef<string | null>(null);
   const plansRef = useRef<HTMLDivElement>(null);
 
   // Every key carries the project id, so one Project's billing is never shown inside another.
@@ -209,6 +211,17 @@ export function BillingSection() {
   const hasBillingAccount = Boolean(subscription?.stripeStatus);
   const currentInterval = subscription?.billingInterval ?? "month";
 
+  useEffect(() => {
+    if (checkoutOutcomeReported.current === checkout) return;
+    if (checkout === "cancelled") {
+      checkoutOutcomeReported.current = checkout;
+      trackWebsiteEvent("checkout_cancelled", { plan: wantedPlan ?? "unknown", interval: "unknown" });
+    } else if (checkout === "success" && subscribed && !isSettling(subscription)) {
+      checkoutOutcomeReported.current = checkout;
+      trackWebsiteEvent("subscription_started", { plan: subscription?.plan ?? "unknown", interval: subscription?.billingInterval ?? "unknown" });
+    }
+  }, [checkout, wantedPlan, subscribed, subscription]);
+
   const scrollToPlans = () => plansRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
 
   /** Opens the in-app card dialog with a fresh SetupIntent. */
@@ -257,8 +270,10 @@ export function BillingSection() {
     try {
       await request();
       await refresh();
+      if (key === "cancel") trackWebsiteEvent("subscription_cancelled", { plan: currentPlan, interval: currentInterval });
       setNotice(done);
     } catch (failure) {
+      if (key === "cancel") trackWebsiteEvent("subscription_cancel_failed", { plan: currentPlan, interval: currentInterval, error_category: analyticsErrorCategory(failure) });
       setError(billingErrorMessage(failure));
     } finally {
       setBusy(null);

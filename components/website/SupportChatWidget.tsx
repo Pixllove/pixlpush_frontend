@@ -10,6 +10,7 @@ import SendRounded from "@mui/icons-material/SendRounded";
 import SupportAgentRounded from "@mui/icons-material/SupportAgentRounded";
 import type { SupportChatMessage, SupportTicket, SupportTopic } from "@/lib/support/api";
 import { supportApi } from "@/lib/support/api";
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from "@/lib/analytics/events";
 
 type ChatLine = SupportChatMessage & { id: string; links?: Array<{ label: string; href: string }> };
 type SalesDetails = { name: string; company: string; users: string; industry: string; channels: string };
@@ -86,8 +87,9 @@ export default function SupportChatWidget({ showLauncher = true, isOpen, onClose
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to reopen this conversation."); }
     finally { setBusy(false); }
   };
-  const startNewChat = () => { setTicket(null); setStartedFresh(true); setShowTicketHistory(false); setConversationId(undefined); setChat([initialChat]); setDraft(""); setError(""); setShowTicketForm(false); setShowSalesForm(false); setSubject(""); setTicketDetails(""); seenAdminRef.current = 0; };
+  const startNewChat = () => { trackNamedWebsiteEvent("support_chat_new_started", { source: ticket ? "ticket" : showTicketHistory ? "history" : "assistant" }); setTicket(null); setStartedFresh(true); setShowTicketHistory(false); setConversationId(undefined); setChat([initialChat]); setDraft(""); setError(""); setShowTicketForm(false); setShowSalesForm(false); setSubject(""); setTicketDetails(""); seenAdminRef.current = 0; };
   const showAllChats = () => {
+    trackNamedWebsiteEvent("support_chat_history_opened");
     setTicket(null);
     setStartedFresh(true);
     setShowTicketHistory(true);
@@ -97,17 +99,20 @@ export default function SupportChatWidget({ showLauncher = true, isOpen, onClose
     });
   };
   const openHistoryTicket = async (id: string) => {
+    trackNamedWebsiteEvent("support_chat_history_item_opened");
     setError("");
     try {
       const full = await supportApi.get(id);
       setTicket(full);
+      trackNamedWebsiteEvent("support_chat_history_item_loaded", { result: "succeeded" });
       setStartedFresh(false);
       setShowTicketHistory(false);
     } catch (caught) {
+      trackNamedWebsiteEvent("support_chat_history_item_loaded", { result: "failed", error_category: analyticsErrorCategory(caught) });
       setError(caught instanceof Error ? caught.message : "Unable to load this chat.");
     }
   };
-  const changeOpen = (next: boolean) => { openRef.current = next; scrollBehaviorRef.current = "auto"; setLocalOpen(next); if (next) setUnreadCount(0); else onClose?.(); };
+  const changeOpen = (next: boolean) => { trackNamedWebsiteEvent(next ? "support_chat_opened" : "support_chat_closed", { source: showLauncher ? "launcher" : "embedded" }); openRef.current = next; scrollBehaviorRef.current = "auto"; setLocalOpen(next); if (next) setUnreadCount(0); else onClose?.(); };
 
   useEffect(() => {
     openRef.current = open;
@@ -285,6 +290,7 @@ export default function SupportChatWidget({ showLauncher = true, isOpen, onClose
     event?.preventDefault();
     const message = draft.trim();
     if (!message || busy) return;
+    trackNamedWebsiteEvent("support_chat_question_submitted", { source: "assistant" });
     scrollBehaviorRef.current = "smooth";
     const userLine: ChatLine = { id: crypto.randomUUID(), role: "user", content: message };
     setDraft(""); setChat((current) => [...current, userLine]); setBusy(true); setAssistantTyping(true); setError("");
@@ -299,23 +305,26 @@ export default function SupportChatWidget({ showLauncher = true, isOpen, onClose
       if (answer.salesForm) { setShowSalesForm(true); setShowTicketForm(false); }
       else if (answer.handoff) { setShowSalesForm(false); setTicketDetails(message); setShowTicketForm(true); }
       else { setShowSalesForm(false); setShowTicketForm(false); }
-    } catch (caught) { await wait(Math.max(0, responseDelayMs - (performance.now() - startedAt))); setError(caught instanceof Error ? caught.message : "The assistant is unavailable. You can still create a ticket."); setShowTicketForm(true); if (!openRef.current) setUnreadCount((current) => current + 1); }
+      trackNamedWebsiteEvent("support_chat_question_succeeded", { result: answer.handoff ? "handoff" : answer.salesForm ? "sales_form" : "answered" });
+    } catch (caught) { await wait(Math.max(0, responseDelayMs - (performance.now() - startedAt))); trackNamedWebsiteEvent("support_chat_question_failed", { error_category: analyticsErrorCategory(caught) }); setError(caught instanceof Error ? caught.message : "The assistant is unavailable. You can still create a ticket."); setShowTicketForm(true); if (!openRef.current) setUnreadCount((current) => current + 1); }
     finally { setAssistantTyping(false); setBusy(false); }
   };
 
   const createTicket = async (event: FormEvent, salesRequest = false) => {
     event.preventDefault();
+    const flow = salesRequest ? "sales" : "support";
     const finalMessage = salesRequest
       ? `Special offer request\nName: ${sales.name}\nCompany: ${sales.company}\nUsers: ${sales.users}\nIndustry: ${sales.industry}\nChannels: ${sales.channels}\n\nConversation:\n${transcript()}`
       : `Issue details:\n${ticketDetails.trim()}\n\nConversation with PixlPush assistant:\n${transcript()}`;
-    if (!authenticated && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError("Enter a valid email address to start."); return; }
-    if (!salesRequest && !subject.trim()) { setError("Add a short subject so the support team can route your request."); return; }
-    if (!salesRequest && !ticketDetails.trim()) { setError("Describe the issue so the support team can help faster."); return; }
-    if (salesRequest && (!sales.users.trim() || !sales.industry.trim() || !sales.channels.trim())) { setError("Add your user count, industry, and preferred channels."); return; }
+    if (!authenticated && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { trackNamedWebsiteEvent("support_ticket_validation_failed", { flow, error_category: "validation" }); setError("Enter a valid email address to start."); return; }
+    if (!salesRequest && !subject.trim()) { trackNamedWebsiteEvent("support_ticket_validation_failed", { flow, error_category: "validation" }); setError("Add a short subject so the support team can route your request."); return; }
+    if (!salesRequest && !ticketDetails.trim()) { trackNamedWebsiteEvent("support_ticket_validation_failed", { flow, error_category: "validation" }); setError("Describe the issue so the support team can help faster."); return; }
+    if (salesRequest && (!sales.users.trim() || !sales.industry.trim() || !sales.channels.trim())) { trackNamedWebsiteEvent("support_ticket_validation_failed", { flow, error_category: "validation" }); setError("Add your user count, industry, and preferred channels."); return; }
     const payload = { ...(authenticated ? {} : { email: email.trim() }), topic: salesRequest ? "general" : selectedTopic, subject: salesRequest ? "Special offer request" : subject.trim() || "Support request", message: finalMessage, ...(authenticated && ticketProjectId ? { projectId: ticketProjectId } : {}), source: authenticated ? "dashboard" as const : "website" as const };
     const signature = JSON.stringify(payload);
     const createRequest = createRequestRef.current?.signature === signature ? createRequestRef.current : { signature, key: crypto.randomUUID() };
     createRequestRef.current = createRequest;
+    trackNamedWebsiteEvent("support_ticket_submitted", { flow });
     setBusy(true); setError("");
     try {
       const result = await supportApi.create({ ...payload, idempotencyKey: createRequest.key });
@@ -323,7 +332,8 @@ export default function SupportChatWidget({ showLauncher = true, isOpen, onClose
       setTicketHistory((current) => [result.ticket, ...current.filter((item) => item.id !== result.ticket.id)]);
       seenAdminRef.current = 0; setStartedFresh(false);
       setTicket(result.ticket); setShowTicketForm(false); setShowSalesForm(false); setDraft("");
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to create the support ticket."); }
+      trackNamedWebsiteEvent("support_ticket_succeeded", { flow });
+    } catch (caught) { trackNamedWebsiteEvent("support_ticket_failed", { flow, error_category: analyticsErrorCategory(caught) }); setError(caught instanceof Error ? caught.message : "Unable to create the support ticket."); }
     finally { setBusy(false); }
   };
 
@@ -331,12 +341,13 @@ export default function SupportChatWidget({ showLauncher = true, isOpen, onClose
     event?.preventDefault();
     const message = draft.trim();
     if (!ticket || !message || busy) return;
+    trackNamedWebsiteEvent("support_chat_message_submitted", { source: "support_ticket" });
     scrollBehaviorRef.current = "smooth";
     const sendRequest = sendRequestRef.current?.ticketId === ticket.id && sendRequestRef.current.message === message ? sendRequestRef.current : { ticketId: ticket.id, message, key: crypto.randomUUID() };
     sendRequestRef.current = sendRequest;
     setBusy(true); setError("");
-    try { setTicket(await supportApi.send(ticket.id, message, sendRequest.key)); sendRequestRef.current = null; setDraft(""); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to send your message."); }
+    try { setTicket(await supportApi.send(ticket.id, message, sendRequest.key)); sendRequestRef.current = null; setDraft(""); trackNamedWebsiteEvent("support_chat_message_succeeded", { source: "support_ticket" }); }
+    catch (caught) { trackNamedWebsiteEvent("support_chat_message_failed", { source: "support_ticket", error_category: analyticsErrorCategory(caught) }); setError(caught instanceof Error ? caught.message : "Unable to send your message."); }
     finally { setBusy(false); }
   };
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (ticket) void sendMessage(); else void askChatbot(); } };
@@ -427,7 +438,7 @@ export default function SupportChatWidget({ showLauncher = true, isOpen, onClose
         {showTicketHistory && <Box role="region" aria-label="All support chats" sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: 1.5, py: 1.5, bgcolor: "rgba(22,13,32,.84)", ...scrollAreaSx }}><Typography sx={{ px: .5, pb: 1, color: "rgba(248,243,252,.7)", fontSize: 12, fontWeight: 700 }}>Your chats</Typography>{ticketHistory.length ? ticketHistory.map((item) => <Button key={item.id} fullWidth onClick={() => void openHistoryTicket(item.id)} sx={{ display: "flex", justifyContent: "space-between", gap: 1, mb: .6, px: 1.2, py: 1, color: "#f8f3fc", textAlign: "left", bgcolor: "rgba(255,255,255,.045)", border: "1px solid rgba(226,207,247,.1)", borderRadius: 1.5, textTransform: "none", "&:hover": { bgcolor: "rgba(169,107,234,.16)" } }}><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.subject || item.reference}</span><span style={{ flexShrink: 0, opacity: .62, fontSize: 10 }}>{item.status.replaceAll("_", " ")}</span></Button>) : <Typography sx={{ px: .5, py: 1, color: "rgba(248,243,252,.58)", fontSize: 11 }}>No previous chats yet.</Typography>}{error && <Typography role="alert" sx={{ px: .5, py: 1, color: "#ffad9e", fontSize: 11 }}>{error}</Typography>}</Box>}
         <Box sx={{ display: showTicketHistory ? "none" : "flex", flex: 1, minHeight: 0, flexDirection: "column", overflowY: "auto", px: 2, py: 2, bgcolor: "rgba(22,13,32,.84)", ...scrollAreaSx }}><Stack gap={1.7}>{chat.map((line) => <Stack key={line.id} direction="row" justifyContent={line.role === "user" ? "flex-end" : "flex-start"} alignItems="flex-end" gap={.8}>{line.role === "assistant" && <Avatar sx={{ width: 28, height: 28, color: "#291534", bgcolor: "#ffc66d" }}><BrandMark /></Avatar>}<Box sx={{ maxWidth: "86%" }}><Typography sx={{ mb: .45, color: "rgba(248,243,252,.42)", fontSize: 10 }}>{line.role === "user" ? "You" : "PixlPush assistant"}</Typography><Box sx={{ p: 1.4, borderRadius: line.role === "user" ? "16px 5px 16px 16px" : "5px 16px 16px 16px", color: "#f8f3fc", bgcolor: line.role === "user" ? "#7444df" : "rgba(255,255,255,.07)", border: line.role === "user" ? "none" : "1px solid rgba(226,207,247,.14)" }}><Typography sx={{ whiteSpace: "pre-wrap", fontSize: 12.5, lineHeight: 1.6 }}>{line.content}</Typography>{line.links?.length ? <Stack direction="row" flexWrap="wrap" gap={.6} sx={{ mt: 1 }}>{line.links.map((link) => { const href = supportRouteHref(link.href); return <Button key={link.href} component={NextLink} href={href} onClick={() => changeOpen(false)} size="small" sx={linkButtonSx} variant="outlined">{link.label}</Button>; })}</Stack> : null}</Box></Box></Stack>)}{assistantTyping && <Stack direction="row" alignItems="flex-end" gap={.8} role="status" aria-label="PixlPush assistant is typing"><Avatar sx={{ width: 28, height: 28, color: "#291534", bgcolor: "#ffc66d" }}><BrandMark /></Avatar><Box sx={{ px: 1.35, py: 1.05, borderRadius: "5px 16px 16px 16px", color: "rgba(248,243,252,.82)", bgcolor: "rgba(255,255,255,.07)", border: "1px solid rgba(226,207,247,.14)" }}><Typography sx={{ mb: .55, color: "rgba(248,243,252,.48)", fontSize: 9.5 }}>PixlPush assistant</Typography><Stack direction="row" gap={.45} aria-hidden="true">{[0, 1, 2].map((index) => <Box key={index} sx={{ width: 5, height: 5, borderRadius: "50%", bgcolor: "#ffd36e", opacity: .45, animation: "supportChatTyping 1.15s ease-in-out infinite", animationDelay: `${index * 140}ms`, "@keyframes supportChatTyping": { "0%, 60%, 100%": { transform: "translateY(0)", opacity: .35 }, "30%": { transform: "translateY(-3px)", opacity: 1 } } }} />)}</Stack></Box></Stack>}</Stack>
           {showSalesForm && <Box ref={supportFormRef} component="form" onSubmit={(event) => void createTicket(event, true)} sx={{ mt: 2, p: 1.5, border: "1px solid rgba(255,198,109,.35)", borderRadius: 2, bgcolor: "rgba(255,198,109,.08)" }}><Typography sx={{ mb: 1, color: "#ffd36e", fontSize: 12, fontWeight: 800 }}>Prepare a special offer</Typography><Stack gap={1.5}>{([['name', 'Your name'], ['company', 'Company'], ['users', 'How many users?'], ['industry', 'Industry'], ['channels', 'Channels you want to use']] as const).map(([key, label]) => <TextField key={key} size="small" required={key !== "name" && key !== "company"} label={label} value={sales[key]} onChange={(event) => setSales((current) => ({ ...current, [key]: event.target.value }))} sx={fieldSx} />)}{!authenticated && <TextField size="small" required type="email" label="Your work email" value={email} onChange={(event) => setEmail(event.target.value)} sx={fieldSx} />}<Button type="submit" disabled={busy} variant="contained" sx={actionButtonSx}>Send to sales <ArrowForwardRounded sx={{ ml: .5, fontSize: 16 }} /></Button></Stack></Box>}
-          {showTicketForm && !showSalesForm && <Box ref={supportFormRef} component="form" onSubmit={(event) => void createTicket(event)} sx={{ mt: 2, p: 1.5, border: "1px solid rgba(255,198,109,.35)", borderRadius: 2, bgcolor: "rgba(255,198,109,.08)" }}><Typography sx={{ mb: .4, color: "#ffd36e", fontSize: 12, fontWeight: 800 }}>Create a support ticket</Typography><Typography sx={{ mb: 1.5, color: "rgba(248,243,252,.58)", fontSize: 10.5, lineHeight: 1.45 }}>Add the key details below. Your chat transcript will be attached automatically.</Typography><Stack gap={1.5}>{!authenticated && <TextField fullWidth required type="email" size="small" label="Your work email" value={email} onChange={(event) => { setEmail(event.target.value); setError(""); }} sx={fieldSx} />}{authenticated && <TextField select fullWidth required size="small" label="Ticket scope" value={ticketProjectId} onChange={(event) => { setTicketProjectId(event.target.value); setError(""); }} sx={{ ...fieldSx, "& .MuiSelect-icon": { color: "#ffd36e" } }} SelectProps={{ MenuProps: { PaperProps: { sx: { mt: 1, bgcolor: "#21152d", color: "#f8f3fc", border: "1px solid rgba(255,211,110,.55)", borderRadius: 1.5, boxShadow: "0 18px 45px rgba(9, 3, 18, .5)", "& .MuiMenuItem-root": { minHeight: 42, px: 1.5, color: "rgba(248,243,252,.82)", fontSize: 13 }, "& .MuiMenuItem-root:hover": { bgcolor: "rgba(255,211,110,.12)", color: "#ffd36e" }, "& .MuiMenuItem-root.Mui-selected": { bgcolor: "rgba(255,211,110,.2)", color: "#ffd36e", fontWeight: 700 }, "& .MuiMenuItem-root.Mui-selected:hover": { bgcolor: "rgba(255,211,110,.28)" } } } } }}><MenuItem value="">No project — account support</MenuItem>{projects.map((project) => <MenuItem key={project.id} value={project.id}>{project.name} — project support</MenuItem>)}</TextField>}<Box><Typography sx={{ mb: .7, color: "rgba(248,243,252,.72)", fontSize: 12 }}>Topic <Box component="span" sx={{ color: "#ffd36e" }}>*</Box></Typography><Stack direction="row" flexWrap="wrap" gap={.7}>{topics.map((topic) => <Button key={topic.value} type="button" aria-pressed={selectedTopic === topic.value} onClick={() => { setSelectedTopic(topic.value); setError(""); }} sx={topicOptionSx(selectedTopic === topic.value)}>{topic.label}</Button>)}</Stack></Box><TextField fullWidth required size="small" label="Subject" placeholder="What do you need help with?" value={subject} onChange={(event) => { setSubject(event.target.value); setError(""); }} sx={fieldSx} /><TextField fullWidth required multiline minRows={3} maxRows={6} label="Describe the issue" placeholder="Tell us what happened, what you expected, and any safe error message." value={ticketDetails} onChange={(event) => { setTicketDetails(event.target.value); setError(""); }} sx={fieldSx} /><Button type="submit" disabled={busy} variant="contained" sx={actionButtonSx}>Create support ticket <ArrowForwardRounded sx={{ ml: .5, fontSize: 16 }} /></Button></Stack></Box>}
+          {showTicketForm && !showSalesForm && <Box ref={supportFormRef} component="form" onSubmit={(event) => void createTicket(event)} sx={{ mt: 2, p: 1.5, border: "1px solid rgba(255,198,109,.35)", borderRadius: 2, bgcolor: "rgba(255,198,109,.08)" }}><Typography sx={{ mb: .4, color: "#ffd36e", fontSize: 12, fontWeight: 800 }}>Create a support ticket</Typography><Typography sx={{ mb: 1.5, color: "rgba(248,243,252,.58)", fontSize: 10.5, lineHeight: 1.45 }}>Add the key details below. Your chat transcript will be attached automatically.</Typography><Stack gap={1.5}>{!authenticated && <TextField fullWidth required type="email" size="small" label="Your work email" value={email} onChange={(event) => { setEmail(event.target.value); setError(""); }} sx={fieldSx} />}{authenticated && <TextField select fullWidth required size="small" label="Ticket scope" value={ticketProjectId} onChange={(event) => { setTicketProjectId(event.target.value); setError(""); }} sx={{ ...fieldSx, "& .MuiSelect-icon": { color: "#ffd36e" } }} SelectProps={{ MenuProps: { PaperProps: { sx: { mt: 1, bgcolor: "#21152d", color: "#f8f3fc", border: "1px solid rgba(255,211,110,.55)", borderRadius: 1.5, boxShadow: "0 18px 45px rgba(9, 3, 18, .5)", "& .MuiMenuItem-root": { minHeight: 42, px: 1.5, color: "rgba(248,243,252,.82)", fontSize: 13 }, "& .MuiMenuItem-root:hover": { bgcolor: "rgba(255,211,110,.12)", color: "#ffd36e" }, "& .MuiMenuItem-root.Mui-selected": { bgcolor: "rgba(255,211,110,.2)", color: "#ffd36e", fontWeight: 700 }, "& .MuiMenuItem-root.Mui-selected:hover": { bgcolor: "rgba(255,211,110,.28)" } } } } }}><MenuItem value="">No project — account support</MenuItem>{projects.map((project) => <MenuItem key={project.id} value={project.id}>{project.name} — project support</MenuItem>)}</TextField>}<Box><Typography sx={{ mb: .7, color: "rgba(248,243,252,.72)", fontSize: 12 }}>Topic <Box component="span" sx={{ color: "#ffd36e" }}>*</Box></Typography><Stack direction="row" flexWrap="wrap" gap={.7}>{topics.map((topic) => <Button key={topic.value} type="button" aria-pressed={selectedTopic === topic.value} onClick={() => { setSelectedTopic(topic.value); trackNamedWebsiteEvent("support_ticket_topic_selected", { topic: topic.value }); setError(""); }} sx={topicOptionSx(selectedTopic === topic.value)}>{topic.label}</Button>)}</Stack></Box><TextField fullWidth required size="small" label="Subject" placeholder="What do you need help with?" value={subject} onChange={(event) => { setSubject(event.target.value); setError(""); }} sx={fieldSx} /><TextField fullWidth required multiline minRows={3} maxRows={6} label="Describe the issue" placeholder="Tell us what happened, what you expected, and any safe error message." value={ticketDetails} onChange={(event) => { setTicketDetails(event.target.value); setError(""); }} sx={fieldSx} /><Button type="submit" disabled={busy} variant="contained" sx={actionButtonSx}>Create support ticket <ArrowForwardRounded sx={{ ml: .5, fontSize: 16 }} /></Button></Stack></Box>}
           {error && <Typography role="alert" sx={{ mt: 1, color: "#ffad9e", fontSize: 11 }}>{error}</Typography>}
           <Box ref={messageEndRef} sx={{ height: "1px", flexShrink: 0 }} />
         </Box>

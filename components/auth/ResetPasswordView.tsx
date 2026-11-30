@@ -18,6 +18,7 @@ import { applyApiError } from '@/lib/auth/form';
 import { AuthStatus, FormError } from './AuthFeedback';
 import PasswordField, { PasswordRule } from './PasswordField';
 import SubmitButton from './SubmitButton';
+import { analyticsErrorCategory, trackWebsiteEvent } from '@/lib/analytics/events';
 
 
 /**
@@ -46,12 +47,15 @@ function RequestResetLink() {
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(undefined);
+    trackWebsiteEvent('password_reset_submitted', { step_name: 'request' });
     try {
       await forgotPassword.mutateAsync(values);
+      trackWebsiteEvent('password_reset_completed', { step_name: 'request' });
       // The backend answers identically whether or not the account exists, and
       // so does this screen: it must not reveal which.
       setSent(true);
     } catch (error) {
+      trackWebsiteEvent('password_reset_failed', { step_name: 'request', error_category: analyticsErrorCategory(error) });
       setFormError(applyApiError(error as never, setError));
     }
   });
@@ -76,7 +80,7 @@ function RequestResetLink() {
         <Typography color="text.secondary" sx={{ mt: 0.5 }}>Enter your account email and we&apos;ll send a secure reset link.</Typography>
       </Box>
 
-      <Box component="form" onSubmit={onSubmit} noValidate sx={{ display: 'grid', gap: 2 }}>
+      <Box component="form" onSubmit={onSubmit} noValidate data-firebase-form="password_reset_request" sx={{ display: 'grid', gap: 2 }}>
         <FormError message={formError} />
         <TextField
           label="Work email"
@@ -121,11 +125,14 @@ function SetNewPassword({ token }: { token: string }) {
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(undefined);
+    trackWebsiteEvent('password_reset_submitted', { step_name: 'set_new_password' });
     try {
       await resetPassword.mutateAsync({ token: values.token, password: values.password });
+      trackWebsiteEvent('password_reset_completed', { step_name: 'set_new_password' });
       setDone(true);
       setTimeout(() => router.replace('/login'), 1500);
     } catch (error) {
+      trackWebsiteEvent('password_reset_failed', { step_name: 'set_new_password', error_category: analyticsErrorCategory(error) });
       setFormError(applyApiError(error as never, setError));
     }
   });
@@ -148,7 +155,7 @@ function SetNewPassword({ token }: { token: string }) {
         <Typography color="text.secondary" sx={{ mt: 0.5 }}>This reset link can be used once and expires 30 minutes after it was sent.</Typography>
       </Box>
 
-      <Box component="form" onSubmit={onSubmit} noValidate sx={{ display: 'grid', gap: 2 }}>
+      <Box component="form" onSubmit={onSubmit} noValidate data-firebase-form="password_reset_set_new" sx={{ display: 'grid', gap: 2 }}>
         <FormError message={formError} />
         <input type="hidden" {...register('token')} />
 

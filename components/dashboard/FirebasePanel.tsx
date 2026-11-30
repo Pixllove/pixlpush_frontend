@@ -15,6 +15,7 @@ import FileDropZone from './FileDropZone';
 import { aiApi } from '@/lib/projects/ai';
 import SettingsStatus from './SettingsStatus';
 import type { ApiError } from '@/types/auth';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 const CONFIG_ROLES = ['owner', 'admin', 'developer'];
 
@@ -43,6 +44,7 @@ export default function FirebasePanel() {
   const togglePlatform = (id: ProjectPlatform) => {
     setSaved(false);
     if (!active?.id) return;
+    trackNamedWebsiteEvent('push_platform_selection_changed', { platform: id, state: selection.includes(id) ? 'disabled' : 'enabled' });
     setDraft((current) => ({
       projectId: active.id,
       platforms: toggleProjectPlatform(current?.projectId === active.id ? current.platforms : platforms, id),
@@ -52,12 +54,14 @@ export default function FirebasePanel() {
     if (!currentDraft?.length) return;
     setError(undefined);
     try {
+      trackNamedWebsiteEvent('push_platform_settings_submitted', { platform_count: currentDraft.length });
       await savePlatforms.mutateAsync(currentDraft);
       // Onboarding progress and the setup banner depend on this choice too.
       await queryClient.invalidateQueries({ queryKey: ['projects', active?.id] });
       setDraft(null);
       setSaved(true);
-    } catch (cause) { setError((cause as ApiError).message); }
+      trackNamedWebsiteEvent('push_platform_settings_succeeded', { platform_count: currentDraft.length });
+    } catch (cause) { trackNamedWebsiteEvent('push_platform_settings_failed', { error_category: analyticsErrorCategory(cause) }); setError((cause as ApiError).message); }
   };
 
   const [open, setOpen] = useState(false);
@@ -77,27 +81,37 @@ export default function FirebasePanel() {
   const isSwitch = configured && Boolean(file?.projectId) && file?.projectId !== config?.firebaseProjectId;
   const appName = active?.name ?? 'this Project';
 
-  const close = () => { setOpen(false); setFile(undefined); setConfirm(''); setError(undefined); };
+  const close = () => { if (open) trackNamedWebsiteEvent('firebase_connection_cancelled', { source: 'firebase_settings_dialog' }); setOpen(false); setFile(undefined); setConfirm(''); setError(undefined); };
 
   const pick = async (picked?: File) => {
     setError(undefined);
-    if (!picked) return setFile(undefined);
+    if (!picked) {
+      trackNamedWebsiteEvent('firebase_service_account_selection_cancelled');
+      return setFile(undefined);
+    }
     const text = await picked.text();
     let projectId: string | undefined;
     // Preview only; the backend does the real validation.
     try {
       const parsed = JSON.parse(text);
       projectId = parsed.project_id;
-      if (!projectId) setError(parsed.project_info
-        ? 'This is google-services.json (app config). Upload the service account key JSON instead.'
-        : 'This is not a service account key. It has no project_id.');
-    } catch { setError('This file is not valid JSON.'); }
+      if (!projectId) {
+        trackNamedWebsiteEvent('firebase_service_account_validation_failed', { error_category: 'configuration' });
+        setError(parsed.project_info
+          ? 'This is google-services.json (app config). Upload the service account key JSON instead.'
+          : 'This is not a service account key. It has no project_id.');
+      } else trackNamedWebsiteEvent('firebase_service_account_selected', { file_type: 'json', validation: 'valid' });
+    } catch {
+      trackNamedWebsiteEvent('firebase_service_account_validation_failed', { error_category: 'validation' });
+      setError('This file is not valid JSON.');
+    }
     setFile({ name: picked.name, text, projectId });
   };
 
   const submit = async () => {
     if (!file) return;
     setError(undefined);
+    trackNamedWebsiteEvent('firebase_connection_started', { source: configured ? 'firebase_replace_dialog' : 'firebase_settings_dialog' });
     try {
       await upload.mutateAsync({ serviceAccount: file.text, confirmFirebaseProjectId: isSwitch ? confirm.trim() : undefined });
       const interactionId = searchParams.get('interactionId');
@@ -109,8 +123,12 @@ export default function FirebasePanel() {
         await queryClient.invalidateQueries({ queryKey: ['projects', active.id, 'onboarding'] });
         router.push('/dashboard');
       }
-      close();
+      trackNamedWebsiteEvent('firebase_connection_succeeded', { source: configured ? 'firebase_replace_dialog' : 'firebase_settings_dialog' });
+      setOpen(false);
+      setFile(undefined);
+      setConfirm('');
     } catch (cause) {
+      trackNamedWebsiteEvent('firebase_connection_failed', { source: configured ? 'firebase_replace_dialog' : 'firebase_settings_dialog', error_category: analyticsErrorCategory(cause) });
       setError((cause as ApiError).message ?? 'Could not connect Firebase. Please try again.');
     }
   };
@@ -137,7 +155,7 @@ export default function FirebasePanel() {
         <Typography color="text.secondary" fontSize="var(--fs-12)">Choose Website, Mobile, or both. Website push uses Web Push; mobile push uses Firebase Cloud Messaging, or Apple Push (APNs) for iOS apps without Firebase.</Typography>
       </Box>
 
-      {query.isError && <Alert severity="error" action={!settingsLoaded ? <Button color="inherit" size="small" onClick={() => query.refetch()}>Retry</Button> : undefined}>{query.error.message}</Alert>}
+      {query.isError && <Alert severity="error" action={!settingsLoaded ? <Button color="inherit" size="small" data-firebase-ignore="true" onClick={() => { trackNamedWebsiteEvent('firebase_settings_retry_clicked'); void query.refetch(); }}>Retry</Button> : undefined}>{query.error.message}</Alert>}
       {error && !open && <Alert severity="error">{error}</Alert>}
 
       {query.isPending && <Card className="saas-card" aria-label="Loading push settings" aria-busy="true">
@@ -172,7 +190,7 @@ export default function FirebasePanel() {
         {dirty && (
           <Stack direction="row" gap={1} justifyContent="flex-end" alignItems="center" sx={{ mt: 2 }}>
             <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mr: 'auto' }}>You have unsaved changes.</Typography>
-            <Button disabled={savePlatforms.isPending} onClick={() => setDraft(null)}>Cancel</Button>
+            <Button disabled={savePlatforms.isPending} data-firebase-ignore="true" onClick={() => { trackNamedWebsiteEvent('push_platform_settings_cancelled', { platform_count: currentDraft?.length ?? 0 }); setDraft(null); }}>Cancel</Button>
             <Button variant="contained" disabled={!currentDraft?.length || savePlatforms.isPending} onClick={savePlatformChoice}>{savePlatforms.isPending ? 'Saving…' : 'Save settings'}</Button>
           </Stack>
         )}
@@ -233,10 +251,10 @@ export default function FirebasePanel() {
             </Typography>
           </Box>
           <Stack direction="row" gap={1} flexWrap="wrap">
-            {configured && <Button variant="outlined" disabled={!canEdit || verify.isPending} onClick={() => run(verify)}>{verify.isPending ? 'Checking…' : 'Re-check'}</Button>}
-            {configured && <Button color="error" variant="outlined" disabled={!canEdit || disconnect.isPending} onClick={() => run(disconnect)}>{disconnect.isPending ? 'Disconnecting…' : 'Disconnect'}</Button>}
+            {configured && <Button variant="outlined" disabled={!canEdit || verify.isPending} onClick={async () => { trackNamedWebsiteEvent('firebase_verification_started', { source: 'firebase_settings' }); try { await verify.mutateAsync(); trackNamedWebsiteEvent('firebase_verification_succeeded', { source: 'firebase_settings' }); } catch (cause) { trackNamedWebsiteEvent('firebase_verification_failed', { source: 'firebase_settings', error_category: analyticsErrorCategory(cause) }); setError((cause as ApiError).message); } }}>{verify.isPending ? 'Checking…' : 'Re-check'}</Button>}
+            {configured && <Button color="error" variant="outlined" disabled={!canEdit || disconnect.isPending} onClick={async () => { trackNamedWebsiteEvent('firebase_disconnection_started', { source: 'firebase_settings' }); try { await disconnect.mutateAsync(); trackNamedWebsiteEvent('firebase_disconnection_succeeded', { source: 'firebase_settings' }); } catch (cause) { trackNamedWebsiteEvent('firebase_disconnection_failed', { source: 'firebase_settings', error_category: analyticsErrorCategory(cause) }); setError((cause as ApiError).message); } }}>{disconnect.isPending ? 'Disconnecting…' : 'Disconnect'}</Button>}
             <Tooltip title={configured ? `Moving ${appName} to a different Firebase project? Existing FCM tokens may no longer be valid.` : ''}>
-              <span><Button variant="contained" disabled={!canEdit} onClick={() => setOpen(true)}>{configured ? 'Replace credentials' : 'Connect Firebase'}</Button></span>
+              <span><Button variant="contained" data-firebase-ignore="true" disabled={!canEdit} onClick={() => { trackNamedWebsiteEvent('firebase_connection_dialog_opened', { source: configured ? 'firebase_replace_button' : 'firebase_settings_button' }); setOpen(true); }}>{configured ? 'Replace credentials' : 'Connect Firebase'}</Button></span>
             </Tooltip>
           </Stack>
         </Stack>
@@ -258,9 +276,9 @@ export default function FirebasePanel() {
             </Typography>
           </Box>
           <Stack direction="row" gap={1} flexWrap="wrap">
-            {apnsConfigured && <Button variant="outlined" disabled={!canEdit || apnsActions.verify.isPending} onClick={() => run(apnsActions.verify)}>{apnsActions.verify.isPending ? 'Checking…' : 'Re-check'}</Button>}
-            {apnsConfigured && <Button color="error" variant="outlined" disabled={!canEdit || apnsActions.disconnect.isPending} onClick={() => run(apnsActions.disconnect)}>Disconnect</Button>}
-            <Button variant={configured ? 'outlined' : 'contained'} disabled={!canEdit} onClick={() => setApnsOpen(true)}>{apnsConfigured ? 'Replace key' : 'Connect APNs'}</Button>
+            {apnsConfigured && <Button variant="outlined" disabled={!canEdit || apnsActions.verify.isPending} onClick={async () => { trackNamedWebsiteEvent('apns_verification_started', { source: 'apns_settings' }); try { await apnsActions.verify.mutateAsync(); trackNamedWebsiteEvent('apns_verification_succeeded', { source: 'apns_settings' }); } catch (cause) { trackNamedWebsiteEvent('apns_verification_failed', { source: 'apns_settings', error_category: analyticsErrorCategory(cause) }); setError((cause as ApiError).message); } }}>{apnsActions.verify.isPending ? 'Checking…' : 'Re-check'}</Button>}
+            {apnsConfigured && <Button color="error" variant="outlined" disabled={!canEdit || apnsActions.disconnect.isPending} onClick={async () => { trackNamedWebsiteEvent('apns_disconnection_started', { source: 'apns_settings' }); try { await apnsActions.disconnect.mutateAsync(); trackNamedWebsiteEvent('apns_disconnection_succeeded', { source: 'apns_settings' }); } catch (cause) { trackNamedWebsiteEvent('apns_disconnection_failed', { source: 'apns_settings', error_category: analyticsErrorCategory(cause) }); setError((cause as ApiError).message); } }}>Disconnect</Button>}
+            <Button variant={configured ? 'outlined' : 'contained'} data-firebase-ignore="true" disabled={!canEdit} onClick={() => { trackNamedWebsiteEvent('apns_connection_dialog_opened', { source: apnsConfigured ? 'apns_replace_button' : 'apns_settings_button' }); setApnsOpen(true); }}>{apnsConfigured ? 'Replace key' : 'Connect APNs'}</Button>
           </Stack>
         </Stack>
         {apnsConfigured && <StatusAccordion warn={apns?.status === 'error'} rows={[

@@ -9,6 +9,7 @@ import {
 } from "@mui/icons-material";
 import { Box, Button, Container, Stack, Typography } from "@mui/material";
 import { aiPrompt, code, installCommands } from "@/components/docs/react-native/content";
+import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
 
 const integrationPrompt = aiPrompt;
 const codeExample = `${installCommands.npm}\n\n${code.initialize}\n\n${code.identify}\n\n${code.track}`;
@@ -24,9 +25,11 @@ export default function IntegrationPromptSection() {
     try {
       await navigator.clipboard.writeText(content);
       setCopied(true);
+      trackNamedWebsiteEvent('landing_integration_example_copied', { view, result: 'succeeded' });
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       setCopied(false);
+      trackNamedWebsiteEvent('landing_integration_example_copied', { view, result: 'failed' });
     }
   };
 
@@ -53,7 +56,7 @@ export default function IntegrationPromptSection() {
               Give your AI coding assistant the PixlPush context. It can wire up the React Native SDK, user identification, push, and the events your marketing team needs for better journeys.
             </Typography>
             <Stack direction={{ xs: "column", sm: "row" }} gap={1.5} alignItems={{ xs: "stretch", sm: "center" }} sx={{ mt: 3 }}>
-              <Button href="/docs/react-native/ai-setup" variant="contained" endIcon={<ArrowOutwardRounded />} className="hero-gradient-button" sx={{ alignSelf: "flex-start", px: 2.2, py: 1.1, borderRadius: 2, fontWeight: 700, textTransform: "none" }}>
+              <Button href="/docs/react-native/ai-setup" data-firebase-button="view_ai_setup_guide" data-firebase-event="landing_cta_clicked" data-firebase-section="integration_prompt" variant="contained" endIcon={<ArrowOutwardRounded />} className="hero-gradient-button" sx={{ alignSelf: "flex-start", px: 2.2, py: 1.1, borderRadius: 2, fontWeight: 700, textTransform: "none" }}>
                 View AI setup guide
               </Button>
             </Stack>
@@ -67,9 +70,9 @@ export default function IntegrationPromptSection() {
               </Stack>
               <Stack direction="row" gap={0.5} alignItems="center">
                 <Stack direction="row" gap={0.5} role="tablist" aria-label="Integration example">
-                  {([{ id: "prompt", label: "AI prompt" }, { id: "code", label: "Code snippet" }] as const).map((tab) => <Button key={tab.id} role="tab" aria-selected={view === tab.id} onClick={() => { setView(tab.id); setCopied(false); }} sx={{ minWidth: 0, px: 1.4, py: .85, borderRadius: 1.5, color: view === tab.id ? "#21152d" : "rgba(255,255,255,.76)", background: view === tab.id ? "linear-gradient(100deg, #ffe27a, #ff9a52)" : "transparent", fontSize: "var(--fs-12)", fontWeight: 800, textTransform: "none", boxShadow: view === tab.id ? "0 4px 16px rgba(255,164,71,.2)" : "none", "&:hover": { background: view === tab.id ? "linear-gradient(100deg, #ffe995, #ffa86b)" : "rgba(255,255,255,.08)" } }}>{tab.label}</Button>)}
+                  {([{ id: "prompt", label: "AI prompt" }, { id: "code", label: "Code snippet" }] as const).map((tab) => <Button key={tab.id} role="tab" aria-selected={view === tab.id} data-firebase-button={`integration_${tab.id}`} data-firebase-event="landing_demo_tab_clicked" data-firebase-section="integration_prompt" onClick={() => { trackNamedWebsiteEvent('landing_integration_view_changed', { view: tab.id }); setView(tab.id); setCopied(false); }} sx={{ minWidth: 0, px: 1.4, py: .85, borderRadius: 1.5, color: view === tab.id ? "#21152d" : "rgba(255,255,255,.76)", background: view === tab.id ? "linear-gradient(100deg, #ffe27a, #ff9a52)" : "transparent", fontSize: "var(--fs-12)", fontWeight: 800, textTransform: "none", boxShadow: view === tab.id ? "0 4px 16px rgba(255,164,71,.2)" : "none", "&:hover": { background: view === tab.id ? "linear-gradient(100deg, #ffe995, #ffa86b)" : "rgba(255,255,255,.08)" } }}>{tab.label}</Button>)}
                 </Stack>
-                <Button onClick={copyContent} startIcon={copied ? <CheckRounded /> : <ContentCopyRounded />} sx={{ minWidth: 0, px: 1.1, py: .75, borderRadius: 1.5, color: copied ? "#82e5b3" : "#ffd07a", fontSize: "var(--fs-12)", fontWeight: 700, textTransform: "none", whiteSpace: "nowrap", "&:hover": { bgcolor: "rgba(255,179,71,.12)" } }}>
+                <Button onClick={copyContent} data-firebase-button="copy_integration_example" data-firebase-event="landing_demo_copy_clicked" data-firebase-section="integration_prompt" startIcon={copied ? <CheckRounded /> : <ContentCopyRounded />} sx={{ minWidth: 0, px: 1.1, py: .75, borderRadius: 1.5, color: copied ? "#82e5b3" : "#ffd07a", fontSize: "var(--fs-12)", fontWeight: 700, textTransform: "none", whiteSpace: "nowrap", "&:hover": { bgcolor: "rgba(255,179,71,.12)" } }}>
                   {copied ? "Copied" : "Copy"}
                 </Button>
               </Stack>

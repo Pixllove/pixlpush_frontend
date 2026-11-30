@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { createSendingDomain } from '@/lib/sending-domains/api';
 import { domainErrorMessage } from '@/lib/sending-domains/errors';
 import type { SendingDomain } from '@/types/sending-domain';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 const DOMAIN_RE = /^(?=.{1,253}$)(?!-)([a-z0-9-]{1,63}(?<!-)\.)+[a-z]{2,63}$/;
 const email = z.string().trim().email();
@@ -34,6 +35,7 @@ export default function AddDomainDialog({ open, projectId, onClose, onCreated }:
   const domain = domainFromEmail(form.senderEmail);
   const emailError = touched && !domain ? 'Enter a valid email address, for example sender@example.com.' : null;
   const close = () => {
+    trackNamedWebsiteEvent('sending_domain_add_cancelled');
     setForm({ senderEmail: '' });
     setTouched(false);
     setError(null);
@@ -44,6 +46,7 @@ export default function AddDomainDialog({ open, projectId, onClose, onCreated }:
     event.preventDefault();
     setTouched(true);
     if (!domain) return;
+    trackNamedWebsiteEvent('sending_domain_add_started');
     setBusy(true);
     setError(null);
     try {
@@ -53,7 +56,9 @@ export default function AddDomainDialog({ open, projectId, onClose, onCreated }:
       setForm({ senderEmail: '' });
       setTouched(false);
       onCreated(created);
+      trackNamedWebsiteEvent('sending_domain_add_succeeded');
     } catch (e) {
+      trackNamedWebsiteEvent('sending_domain_add_failed', { error_category: analyticsErrorCategory(e) });
       setError(domainErrorMessage(e));
     } finally {
       setBusy(false);

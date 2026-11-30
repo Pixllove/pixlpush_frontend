@@ -10,6 +10,7 @@ import NotificationsActiveRounded from '@mui/icons-material/NotificationsActiveR
 import SendRounded from '@mui/icons-material/SendRounded';
 import SmartphoneRounded from '@mui/icons-material/SmartphoneRounded';
 import WidgetsRounded from '@mui/icons-material/WidgetsRounded';
+import { trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 type Channel = 'push' | 'email' | 'inapp';
 type Device = 'mobile' | 'web';
@@ -52,6 +53,7 @@ export default function DigitalProductPlayground() {
   }
 
   function chooseChannel(nextChannel: Channel) {
+    trackNamedWebsiteEvent('landing_demo_channel_changed', { channel: nextChannel });
     setChannel(nextChannel);
     setSending(false);
     setDelivered(false);
@@ -59,11 +61,13 @@ export default function DigitalProductPlayground() {
 
   function sendTest() {
     if (sending) return;
+    trackNamedWebsiteEvent('landing_demo_send_started', { channel, device });
     setDelivered(false);
     setSending(true);
     window.setTimeout(() => {
       setSending(false);
       setDelivered(true);
+      trackNamedWebsiteEvent('landing_demo_send_succeeded', { channel, device });
     }, 650);
   }
 
@@ -78,14 +82,14 @@ export default function DigitalProductPlayground() {
         <Box className="dp-demo-controls">
           <Typography className="dp-control-label">CHOOSE YOUR MESSAGE</Typography>
           <Stack className="dp-channel-options" role="group" aria-label="Message type">
-            {channels.map(({ id, label, icon: Icon }) => <Button key={id} onClick={() => chooseChannel(id)} className={`dp-channel-option ${channel === id ? 'is-selected' : ''}`} startIcon={<Icon />} aria-pressed={channel === id}>{label}<ArrowOutwardRounded className="dp-option-arrow" /></Button>)}
+            {channels.map(({ id, label, icon: Icon }) => <Button key={id} onClick={() => chooseChannel(id)} data-firebase-button={`demo_channel_${id}`} data-firebase-event="landing_demo_channel_clicked" data-firebase-section="digital_product_demo" className={`dp-channel-option ${channel === id ? 'is-selected' : ''}`} startIcon={<Icon />} aria-pressed={channel === id}>{label}<ArrowOutwardRounded className="dp-option-arrow" /></Button>)}
           </Stack>
 
           <Box className="dp-control-divider" />
           <Typography className="dp-control-label">DELIVER THE PREVIEW TO</Typography>
           <Stack direction="row" className="dp-device-toggle" role="group" aria-label="Choose where to preview the message">
-            <Button onClick={() => setDevice('mobile')} aria-pressed={device === 'mobile'} className={device === 'mobile' ? 'is-selected' : ''} startIcon={<SmartphoneRounded />}>Mobile app</Button>
-            <Button onClick={() => setDevice('web')} aria-pressed={device === 'web'} className={device === 'web' ? 'is-selected' : ''} startIcon={<DesktopWindowsRounded />}>Website</Button>
+            <Button onClick={() => { trackNamedWebsiteEvent('landing_demo_device_changed', { device: 'mobile' }); setDevice('mobile'); }} data-firebase-button="demo_mobile_preview" data-firebase-event="landing_demo_device_clicked" data-firebase-section="digital_product_demo" aria-pressed={device === 'mobile'} className={device === 'mobile' ? 'is-selected' : ''} startIcon={<SmartphoneRounded />}>Mobile app</Button>
+            <Button onClick={() => { trackNamedWebsiteEvent('landing_demo_device_changed', { device: 'web' }); setDevice('web'); }} data-firebase-button="demo_web_preview" data-firebase-event="landing_demo_device_clicked" data-firebase-section="digital_product_demo" aria-pressed={device === 'web'} className={device === 'web' ? 'is-selected' : ''} startIcon={<DesktopWindowsRounded />}>Website</Button>
           </Stack>
 
           <Box className="dp-control-divider" />
@@ -98,9 +102,9 @@ export default function DigitalProductPlayground() {
           </Box>
           <Typography className="dp-token-hint">Use <b>{'{name}'}</b> to personalize the preview.</Typography>
 
-          <Box className="dp-personalize-card"><Box className="dp-personalize-copy"><Typography>Preview as Maya</Typography><span>{personalize ? 'Personalization is on' : 'Showing the fallback greeting'}</span></Box><button className={`dp-switch ${personalize ? 'is-on' : ''}`} type="button" role="switch" aria-checked={personalize} aria-label="Personalize with first name" onClick={() => { setPersonalize((value) => !value); setDelivered(false); }}><span /></button></Box>
+          <Box className="dp-personalize-card"><Box className="dp-personalize-copy"><Typography>Preview as Maya</Typography><span>{personalize ? 'Personalization is on' : 'Showing the fallback greeting'}</span></Box><button className={`dp-switch ${personalize ? 'is-on' : ''}`} type="button" role="switch" aria-checked={personalize} aria-label="Personalize with first name" onClick={() => { const next = !personalize; trackNamedWebsiteEvent('landing_demo_personalization_changed', { state: next ? 'enabled' : 'disabled' }); setPersonalize(next); setDelivered(false); }}><span /></button></Box>
 
-          <Button onClick={sendTest} disabled={sending || !draft.title.trim() || !draft.message.trim()} className="dp-simulate-button" variant="contained" endIcon={sending ? undefined : <SendRounded />}>{sending ? 'Sending to preview…' : delivered ? 'Send again' : activeChannel.sendLabel}</Button>
+          <Button onClick={sendTest} data-firebase-button="send_preview_message" data-firebase-event="landing_demo_send_clicked" data-firebase-section="digital_product_demo" disabled={sending || !draft.title.trim() || !draft.message.trim()} className="dp-simulate-button" variant="contained" endIcon={sending ? undefined : <SendRounded />}>{sending ? 'Sending to preview…' : delivered ? 'Send again' : activeChannel.sendLabel}</Button>
           <Typography className="dp-demo-disclaimer">This sends only to the on-page preview. No real notification or email is sent.</Typography>
         </Box>
 

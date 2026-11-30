@@ -6,6 +6,7 @@ import { NotificationsNoneRounded, SettingsOutlined } from '@mui/icons-material'
 import NotificationPreferences from '@/components/auth/NotificationPreferences';
 import NotificationInbox from '@/components/dashboard/NotificationInbox';
 import SegmentedTabs from '@/components/dashboard/SegmentedTabs';
+import { trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 type NotificationView = 'inbox' | 'settings';
 
@@ -21,7 +22,7 @@ export default function NotificationWorkspace() {
             { value: 'inbox', label: 'Inbox', icon: <NotificationsNoneRounded fontSize="small" /> },
             { value: 'settings', label: 'Notification settings', icon: <SettingsOutlined fontSize="small" /> },
           ]}
-          onChange={setView}
+          onChange={(nextView) => { trackNamedWebsiteEvent('notification_view_changed', { view_name: nextView }); setView(nextView); }}
           ariaLabel="Notification view"
           className="notification-workspace-tabs"
         />

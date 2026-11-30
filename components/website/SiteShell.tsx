@@ -42,6 +42,7 @@ import AccountBalanceRounded from "@mui/icons-material/AccountBalanceRounded";
 import { SiteAccount, SiteAccountDrawer } from "./SiteAccount";
 import SupportChatWidget from "./SupportChatWidget";
 import { useCurrentUser } from "@/hooks/auth/use-current-user";
+import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
 
 const links = [
   ["Product", "/product"],
@@ -125,6 +126,9 @@ export function Logo() {
       href="/"
       prefetch
       aria-label="PixlPush home"
+      data-firebase-button="site_logo_home"
+      data-firebase-event="home_page_clicked"
+      data-firebase-section="site_header"
       style={{ display: "inline-flex", alignItems: "center" }}
     >
       <Box
@@ -336,6 +340,18 @@ function MegaMenu({ kind, onNavigate }: { kind: "product" | "resources" | "useca
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [mega, setMega] = useState<"product" | "resources" | "usecases" | null>(null);
+  const openMegaMenu = (kind: "product" | "resources" | "usecases") => {
+    if (mega !== kind) trackNamedWebsiteEvent("header_mega_menu_opened", { menu: kind });
+    setMega(kind);
+  };
+  const openMobileMenu = () => {
+    trackNamedWebsiteEvent("header_mobile_menu_opened");
+    setOpen(true);
+  };
+  const closeMobileMenu = (source: "backdrop" | "navigation" | "account" = "backdrop") => {
+    if (open) trackNamedWebsiteEvent("header_mobile_menu_closed", { source });
+    setOpen(false);
+  };
   return (
     <>
     <AppBar
@@ -390,18 +406,23 @@ export function SiteHeader() {
             value === "product" || value === "resources" || value === "usecases" ? (
               <Box
                 key={label}
-                onMouseEnter={() => setMega(value as "product" | "resources" | "usecases")}
+                onMouseEnter={() => openMegaMenu(value as "product" | "resources" | "usecases")}
                 sx={{ py: 2, cursor: "pointer" }}
               >
                 <Link
                   href={value === "product" ? "/product" : value === "resources" ? "/resources" : "/use-cases"}
                   underline="none"
+                  data-firebase-button={value === "product" ? "product_navigation" : value === "resources" ? "resources_navigation" : "solutions_navigation"}
+                  data-firebase-event={value === "product" ? "product_page_clicked" : value === "resources" ? "resources_page_clicked" : "solutions_page_clicked"}
+                  data-firebase-section="site_header"
+                  data-firebase-ignore="true"
                   aria-haspopup="menu"
                   aria-expanded={mega === value}
+                  onClick={() => trackNamedWebsiteEvent(value === "product" ? "product_page_clicked" : value === "resources" ? "resources_page_clicked" : "solutions_page_clicked", { source: "site_header", destination: value === "product" ? "/product" : value === "resources" ? "/resources" : "/use-cases" })}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      setMega(value as "product" | "resources" | "usecases");
+                      openMegaMenu(value as "product" | "resources" | "usecases");
                     }
                   }}
                   sx={{
@@ -429,6 +450,11 @@ export function SiteHeader() {
                 key={label}
                 href={value}
                 underline="none"
+                data-firebase-button={`${label.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_navigation`}
+                data-firebase-event={`${label.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_page_clicked`}
+                data-firebase-section="site_header"
+                data-firebase-ignore="true"
+                onClick={() => trackNamedWebsiteEvent(`${label.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_page_clicked`, { source: "site_header", destination: value })}
                 onMouseEnter={() => setMega(null)}
                 sx={{
                   fontSize: "var(--fs-16)",
@@ -452,7 +478,7 @@ export function SiteHeader() {
           <SiteAccount />
         </Stack>
         <IconButton
-          onClick={() => setOpen(true)}
+          onClick={openMobileMenu}
           aria-label="Open menu"
           sx={{ display: { xs: "flex", lg: "none" }, color: "#fff" }}
         >
@@ -470,7 +496,7 @@ export function SiteHeader() {
       <Drawer
         anchor="right"
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => closeMobileMenu("backdrop")}
         PaperProps={{ sx: { bgcolor: "#211331", color: "#fff" } }}
       >
         <Stack sx={{ p: 3, width: 290, color: "#fff" }} gap={2.2}>
@@ -479,7 +505,11 @@ export function SiteHeader() {
             <Link
               key={href}
               href={href}
-              onClick={() => setOpen(false)}
+              data-firebase-button={`${label.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_navigation`}
+              data-firebase-event={`${label.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_page_clicked`}
+              data-firebase-section="mobile_site_header"
+              data-firebase-ignore="true"
+              onClick={() => { trackNamedWebsiteEvent(`${label.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_page_clicked`, { source: "mobile_site_header", destination: href }); closeMobileMenu("navigation"); }}
               underline="none"
               fontWeight={500}
               sx={{ color: "rgba(255,255,255,.84)" }}
@@ -487,19 +517,23 @@ export function SiteHeader() {
               {label}
             </Link>
           ))}
-          <Link href="/for-digital-products" onClick={() => setOpen(false)} underline="none" fontWeight={500} sx={{ pl: 2, color: "rgba(255,255,255,.68)" }}>
+          <Link href="/for-digital-products" data-firebase-button="for_digital_products_navigation" data-firebase-event="digital_products_page_clicked" data-firebase-section="mobile_site_header" data-firebase-ignore="true" onClick={() => { trackNamedWebsiteEvent("digital_products_page_clicked", { source: "mobile_site_header", destination: "/for-digital-products" }); closeMobileMenu("navigation"); }} underline="none" fontWeight={500} sx={{ pl: 2, color: "rgba(255,255,255,.68)" }}>
             For Digital Products
           </Link>
           <Link
             href="/resources"
-            onClick={() => setOpen(false)}
+            data-firebase-button="resources_navigation"
+            data-firebase-event="resources_page_clicked"
+            data-firebase-section="mobile_site_header"
+            data-firebase-ignore="true"
+            onClick={() => { trackNamedWebsiteEvent("resources_page_clicked", { source: "mobile_site_header", destination: "/resources" }); closeMobileMenu("navigation"); }}
             underline="none"
             fontWeight={500}
             sx={{ color: "rgba(255,255,255,.84)" }}
           >
             Resources
           </Link>
-          <SiteAccountDrawer onNavigate={() => setOpen(false)} />
+          <SiteAccountDrawer onNavigate={() => closeMobileMenu("account")} />
         </Stack>
       </Drawer>
     </AppBar>

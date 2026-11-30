@@ -115,7 +115,7 @@ export default function RetentionScrollStory() {
               <Typography className="retention-step-eyebrow">{step.eyebrow}</Typography>
               <Typography component="h2" className="retention-step-title">{step.title}</Typography>
               <Typography className="retention-step-body">{step.body}</Typography>
-              <Button href={index === 0 ? '/product' : index === 1 ? '/how-it-works' : '/product'} className="retention-step-link" endIcon={<ArrowForwardRounded />}>{step.action}</Button>
+              <Button href={index === 0 ? '/product' : index === 1 ? '/how-it-works' : '/product'} data-firebase-button={`retention_step_${index + 1}`} data-firebase-event="landing_cta_clicked" data-firebase-section="retention_story" className="retention-step-link" endIcon={<ArrowForwardRounded />}>{step.action}</Button>
             </Box>
           ))}
         </Box>

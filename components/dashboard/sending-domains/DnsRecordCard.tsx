@@ -5,6 +5,7 @@ import { CancelRounded, ContentCopyRounded, ErrorOutlineRounded } from '@mui/ico
 import { Box, Card, Chip, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import type { DnsRecord } from '@/types/sending-domain';
 import { RECORD_STATUS } from './labels';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 function CopyField({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
@@ -12,9 +13,10 @@ function CopyField({ label, value }: { label: string; value: string }) {
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
+      trackNamedWebsiteEvent('sending_domain_dns_record_copied', { field: label.toLowerCase() });
       setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* Clipboard blocked: the value stays selectable. */
+    } catch (cause) {
+      trackNamedWebsiteEvent('sending_domain_dns_record_copy_failed', { field: label.toLowerCase(), error_category: analyticsErrorCategory(cause) });
     }
   };
   return (

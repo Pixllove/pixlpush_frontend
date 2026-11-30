@@ -28,6 +28,7 @@ import DnsSetupDialog from '@/components/dashboard/sending-domains/DnsSetupDialo
 import { channelOptions, onboardingHeadingByKind, onboardingPromptByKind } from './onboardingStepConfig';
 import OnboardingCommonStep, { type WebsiteCheckState } from './OnboardingCommonStep';
 import OnboardingStepExperience, { SdkRequestDialog } from './OnboardingStepExperience';
+import { analyticsErrorCategory, trackNamedWebsiteEvent, trackWebsiteEvent } from '@/lib/analytics/events';
 
 /** Progress saved before push was split into web and mobile stores 'push': expand it to the selected product types. */
 function splitLegacyPush(channels: string[], platforms: ProjectPlatform[]) {
@@ -220,6 +221,11 @@ export default function OnboardingWizard() {
     return () => window.cancelAnimationFrame(frame);
   }, [currentStep]);
 
+  useEffect(() => {
+    if (!activeStep) return;
+    trackWebsiteEvent('onboarding_step_viewed', { step_name: activeStep.kind, step_number: currentStep, total_steps: stepCount });
+  }, [activeStep, currentStep, stepCount]);
+
   const firebaseConnected = firebaseQuery.data?.status === 'connected';
   const hasMobile = state.platforms.includes('mobile');
   const isSdkStep = activeStep.kind === 'app-sdk' || activeStep.kind === 'web-sdk';
@@ -284,6 +290,7 @@ export default function OnboardingWizard() {
   const next = async () => {
     localUserChange.current = true;
     setStepDirection('forward');
+    trackWebsiteEvent('onboarding_step_submitted', { step_name: activeStep.kind, step_number: currentStep, action: currentStep === stepCount ? 'finish' : 'continue', result: 'attempted' });
     let currentState = normalizeOnboardingUrls(state);
     if (currentStep === 2) {
       const nextUrlErrors: Partial<Record<OnboardingUrlField, string>> = {};
@@ -296,7 +303,10 @@ export default function OnboardingWizard() {
       setUrlErrors(nextUrlErrors);
       setProductsError(missingWebsite ? 'Add a website URL for the selected Website product.' : missingMobileLink ? 'Add an Android or iOS app link for the selected Mobile App product.' : '');
       setState(currentState);
-      if (Object.keys(nextUrlErrors).length || missingWebsite || missingMobileLink) return;
+      if (Object.keys(nextUrlErrors).length || missingWebsite || missingMobileLink) {
+        trackWebsiteEvent('onboarding_step_submitted', { step_name: activeStep.kind, step_number: currentStep, action: 'continue', result: 'validation_error' });
+        return;
+      }
       if (currentState.platforms.includes('web') && currentState.websiteUrl.trim() && verifiedWebsiteUrl !== currentState.websiteUrl) {
         const check = await verifyWebsiteDomain(currentState.websiteUrl);
         if (check === 'not_found') return;
@@ -336,6 +346,7 @@ export default function OnboardingWizard() {
           setState({ ...authoritative, currentStep: nextStep });
         }
       } catch (cause) {
+        trackWebsiteEvent('onboarding_step_submitted', { step_name: activeStep.kind, step_number: currentStep, action: 'continue', result: 'save_failed' });
         reportSaveError(cause, 'Could not save your product links.');
       } finally {
         setProductsSaving(false);
@@ -345,6 +356,7 @@ export default function OnboardingWizard() {
     if (currentStep === stepCount) {
       const finished = { ...currentState, currentStep, skipped: false };
       setState(finished);
+      trackWebsiteEvent('onboarding_completed', { platform_count: state.platforms.length, channel_count: state.channels.length });
       router.push('/dashboard');
       return;
     }
@@ -358,12 +370,16 @@ export default function OnboardingWizard() {
   };
   const checkForAppLinks = async () => {
     const raw = normalizeOnboardingUrl(state.websiteUrl);
-    if (!raw) return;
+    if (!raw) {
+      trackNamedWebsiteEvent('onboarding_links_check_failed', { error_category: 'validation' });
+      return;
+    }
     const websiteError = onboardingUrlError(state.websiteUrl, 'Website URL');
     if (websiteError) {
       setUrlErrors((previous) => ({ ...previous, websiteUrl: websiteError }));
       setAppLinkScanState('error');
       setAppLinkScanError(websiteError);
+      trackNamedWebsiteEvent('onboarding_links_check_failed', { error_category: 'validation' });
       return;
     }
     const scanProjectId = projectId ?? await ensureProject();
@@ -382,16 +398,21 @@ export default function OnboardingWizard() {
       if (!state.iosAppUrl.trim() && links.iosAppUrl) filledFields.iosAppUrl = links.iosAppUrl;
       if (Object.keys(filledFields).length) patch(filledFields);
       setAppLinkScanState(links.androidAppUrl || links.iosAppUrl ? 'found' : 'not-found');
+      trackWebsiteEvent('onboarding_links_checked', { result: links.androidAppUrl || links.iosAppUrl ? 'found' : 'not_found', platform_count: Number(Boolean(links.androidAppUrl)) + Number(Boolean(links.iosAppUrl)) });
     } catch (cause) {
       setDetectedAppLinks({ androidAppUrl: null, iosAppUrl: null });
       setAppLinkScanError((cause as ApiError).message || 'We couldn’t open that website.');
       setAppLinkScanState('error');
+      trackWebsiteEvent('onboarding_links_checked', { result: 'error', platform_count: 0 });
     }
   };
   const verifyWebsiteDomain = async (value: string): Promise<WebsiteCheckState> => {
     const raw = normalizeOnboardingUrl(value);
     const validationError = onboardingUrlError(raw, 'Website URL');
-    if (!raw || validationError) return 'unknown';
+    if (!raw || validationError) {
+      trackNamedWebsiteEvent('onboarding_website_check_failed', { error_category: 'validation' });
+      return 'unknown';
+    }
     setWebsiteCheckState('checking');
     setWebsiteCheckMessage('');
     try {
@@ -405,11 +426,13 @@ export default function OnboardingWizard() {
       setWebsiteCheckState(status);
       setWebsiteCheckMessage(result.message ?? 'We could not verify the domain right now.');
       setVerifiedWebsiteUrl(status === 'valid' ? raw : '');
+      trackNamedWebsiteEvent('onboarding_website_check_result', { result: status });
       return status;
     } catch {
       setWebsiteCheckState('unknown');
       setWebsiteCheckMessage('We could not verify the domain right now.');
       setVerifiedWebsiteUrl('');
+      trackNamedWebsiteEvent('onboarding_website_check_result', { result: 'error', error_category: 'network' });
       return 'unknown';
     }
   };
@@ -422,8 +445,10 @@ export default function OnboardingWizard() {
     const domain = domainFromEmail(senderEmail);
     if (!domain) {
       setDomainVerificationError('Enter a valid sender email, for example info@yourproduct.com.');
+      trackWebsiteEvent('onboarding_domain_verification_result', { result: 'failed', error_category: 'validation' });
       return;
     }
+    trackWebsiteEvent('onboarding_domain_verification_started', { step_name: 'domain' });
     setDomainVerificationBusy(true);
     setDomainVerificationError('');
     try {
@@ -433,7 +458,9 @@ export default function OnboardingWizard() {
       const existing = (await listSendingDomains(verificationId)).find((item) => item.domain.trim().toLowerCase() === domain);
       const sendingDomain = existing ?? await createSendingDomain(verificationId, { senderEmail });
       setDomainDialog({ kind: 'analyze', domain: sendingDomain });
+      trackWebsiteEvent('onboarding_domain_verification_result', { result: 'started' });
     } catch (cause) {
+      trackWebsiteEvent('onboarding_domain_verification_result', { result: 'failed', error_category: analyticsErrorCategory(cause) });
       setDomainVerificationError(domainErrorMessage(cause));
     } finally {
       setDomainVerificationBusy(false);
@@ -459,8 +486,10 @@ export default function OnboardingWizard() {
     const value = detectedAppLinks[field];
     if (!value) return;
     updateProductUrl(field, value);
+    trackNamedWebsiteEvent('onboarding_app_link_applied', { platform: field === 'androidAppUrl' ? 'android' : 'ios' });
   };
   const skip = async () => {
+    trackWebsiteEvent('onboarding_step_deferred', { step_name: activeStep.kind, step_number: currentStep });
     const paused = { ...state, skipped: true };
     setState(paused);
     if (projectId) {
@@ -479,6 +508,10 @@ export default function OnboardingWizard() {
   };
   const togglePlatform = (id: ProjectPlatform) => {
     localUserChange.current = true;
+    trackNamedWebsiteEvent('onboarding_product_platform_changed', {
+      platform: id,
+      state: state.platforms.includes(id) ? 'disabled' : 'enabled',
+    });
     if (id === 'mobile' && state.platforms.includes('mobile')) {
       setAppLinkScanState('idle');
       setAppLinkScanError('');
@@ -497,6 +530,10 @@ export default function OnboardingWizard() {
   };
   const toggleChannel = (id: string) => {
     localUserChange.current = true;
+    trackNamedWebsiteEvent('onboarding_channel_changed', {
+      channel: id,
+      state: state.channels.includes(id) ? 'disabled' : 'enabled',
+    });
     setState((previous) => {
       const adding = !previous.channels.includes(id);
       return {
@@ -521,6 +558,7 @@ export default function OnboardingWizard() {
         return selectedProject.id;
       }
       const created = await projectApi.create({ name });
+      trackWebsiteEvent('project_created', { source: 'onboarding' });
       await queryClient.invalidateQueries({ queryKey: projectKeys.all });
       await selectProject(created.id);
       hydratedProject.current = created.id;
@@ -631,7 +669,14 @@ export default function OnboardingWizard() {
                   onRequestSdk={() => setSdkRequestOpen(true)}
                   onSendDeveloperInstructions={async (input) => {
                     if (!projectId) throw new Error('Select a project before sending developer instructions.');
-                    return onboardingApi.sendSdkInstructions(projectId, input);
+                    try {
+                      const result = await onboardingApi.sendSdkInstructions(projectId, input);
+                      trackWebsiteEvent('sdk_instructions_requested', { platform: activeStep.kind, result: 'success' });
+                      return result;
+                    } catch (cause) {
+                      trackWebsiteEvent('sdk_instructions_requested', { platform: activeStep.kind, result: 'failed', error_category: analyticsErrorCategory(cause) });
+                      throw cause;
+                    }
                   }}
                 />}
               </div>

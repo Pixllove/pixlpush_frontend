@@ -10,6 +10,7 @@ import { postLoginPath } from '@/lib/auth/redirect';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FormError } from './AuthFeedback';
 import SubmitButton from './SubmitButton';
+import { analyticsErrorCategory, trackWebsiteEvent } from '@/lib/analytics/events';
 
 export default function MfaLoginForm() {
   const router = useRouter();
@@ -24,6 +25,7 @@ export default function MfaLoginForm() {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setFormError(undefined);
+    trackWebsiteEvent('mfa_submitted', { method });
     try {
       const result = await verify.mutateAsync({ method, code: code.trim() });
       queryClient.removeQueries({ queryKey: projectKeys.all });
@@ -35,6 +37,7 @@ export default function MfaLoginForm() {
       router.replace(destination);
       router.refresh();
     } catch (error) {
+      trackWebsiteEvent('mfa_failed', { method, error_category: analyticsErrorCategory(error) });
       setFormError((error as ApiError)?.message ?? 'The verification code could not be accepted.');
     }
   };
@@ -60,7 +63,7 @@ export default function MfaLoginForm() {
         <ToggleButton value="recovery">Recovery code</ToggleButton>
       </ToggleButtonGroup>
 
-      <Box component="form" onSubmit={submit} noValidate sx={{ display: 'grid', gap: 2 }}>
+      <Box component="form" onSubmit={submit} noValidate data-firebase-form="mfa_login" sx={{ display: 'grid', gap: 2 }}>
         <FormError message={formError} />
         <TextField
           label={method === 'totp' ? '6-digit verification code' : 'Recovery code'}

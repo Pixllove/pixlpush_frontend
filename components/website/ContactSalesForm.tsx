@@ -15,6 +15,7 @@ import {
 } from '@mui/material';
 import { PHONE_COUNTRIES } from '@/lib/phone-country-codes';
 import { SiteShell } from './SiteShell';
+import { analyticsErrorCategory, trackWebsiteEvent } from '@/lib/analytics/events';
 
 type FormValues = {
   name: string;
@@ -52,6 +53,7 @@ export default function ContactSalesForm() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    trackWebsiteEvent('contact_sales_submitted', { source: 'contact_sales_page' });
     setError('');
     setSubmitting(true);
 
@@ -68,8 +70,10 @@ export default function ContactSalesForm() {
       });
       const body = await response.json().catch(() => null) as { error?: { message?: string } } | null;
       if (!response.ok) throw new Error(body?.error?.message || 'We could not send your request. Please try again.');
+      trackWebsiteEvent('contact_sales_succeeded', { source: 'contact_sales_page' });
       setSubmitted(true);
     } catch (requestError) {
+      trackWebsiteEvent('contact_sales_failed', { source: 'contact_sales_page', error_category: analyticsErrorCategory(requestError) });
       setError(requestError instanceof Error ? requestError.message : 'We could not send your request. Please try again.');
     } finally {
       setSubmitting(false);
@@ -97,7 +101,7 @@ export default function ContactSalesForm() {
                 <Button variant="outlined" onClick={() => { setValues(initialValues); setSubmitted(false); }} sx={{ mt: 1, textTransform: 'none', borderRadius: 1.25 }}>Send another inquiry</Button>
               </Stack>
             ) : (
-              <Box component="form" onSubmit={submit} noValidate>
+              <Box component="form" onSubmit={submit} noValidate data-firebase-form="contact_sales">
                 <Typography variant="h2" sx={{ color: '#241536', fontSize: { xs: 'var(--fs-26)', md: 'var(--fs-32)' } }}>Talk to our sales team</Typography>
                 <Typography color="text.secondary" sx={{ mt: .8, mb: 3, lineHeight: 1.6 }}>Share a few details and we’ll follow up with a plan tailored to your needs.</Typography>
                 {error && <Alert severity="error" sx={{ mb: 2.5 }}>{error}</Alert>}

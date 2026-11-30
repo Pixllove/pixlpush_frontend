@@ -16,6 +16,7 @@ import { deleteForm, duplicateForm, formsKeys, listForms, setFormStatus, type Fo
 import { publishProblems, type FormDraft, type FormKind, type FormStatus } from './model';
 import { FormPreview } from './FormEditor';
 import { FormThumbnail, StatusChip, useNotice, useSaveForm } from './shared';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 const PAGE_SIZE = 10;
 
@@ -47,6 +48,7 @@ export default function FormsList() {
     mutationFn: async () => (await Promise.allSettled([...selected].map((id) => deleteForm(id, projectId!)))).filter((result) => result.status === 'rejected').length,
     onSuccess: (failed) => {
       const deleted = selected.size - failed;
+      trackNamedWebsiteEvent('forms_bulk_delete_succeeded', { deleted_count: deleted, failed_count: failed });
       setBulkDeleting(false);
       setSelected(new Set());
       void client.invalidateQueries({ queryKey: formsKeys.all });
@@ -64,12 +66,12 @@ export default function FormsList() {
         <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.5} justifyContent="flex-end" alignItems={{ sm: 'center' }} className="pp-forms-toolbar">
           <Stack direction="row" alignItems="center" gap={1} className={`pp-forms-bulk${selected.size ? ' is-active' : ''}`} sx={{ mr: { sm: 'auto' } }}>
             <Checkbox size="small" checked={allSelected} indeterminate={selected.size > 0 && !allSelected} disabled={shown.length === 0}
-              onChange={() => setSelected(allSelected ? new Set() : new Set(shown.map((form) => form.id)))} inputProps={{ 'aria-label': 'Select all forms on this page' }} />
+              onChange={() => { trackNamedWebsiteEvent('forms_select_all_changed', { state: allSelected ? 'cleared' : 'selected', form_count: shown.length }); setSelected(allSelected ? new Set() : new Set(shown.map((form) => form.id))); }} inputProps={{ 'aria-label': 'Select all forms on this page' }} />
             {selected.size === 0 ? <Typography fontSize="var(--fs-14)" color="text.secondary">Select all</Typography> : (
               <>
                 <Typography fontSize="var(--fs-14)" fontWeight={600} role="status">{selected.size} selected</Typography>
-                <Button size="small" variant="outlined" color="error" startIcon={<DeleteOutlineRounded />} onClick={() => setBulkDeleting(true)}>Delete</Button>
-                <Button size="small" onClick={() => setSelected(new Set())}>Clear</Button>
+                <Button size="small" variant="outlined" color="error" startIcon={<DeleteOutlineRounded />} onClick={() => { trackNamedWebsiteEvent('forms_bulk_delete_started', { form_count: selected.size }); setBulkDeleting(true); }}>Delete</Button>
+                <Button size="small" onClick={() => { trackNamedWebsiteEvent('forms_selection_cleared', { form_count: selected.size }); setSelected(new Set()); }}>Clear</Button>
               </>
             )}
           </Stack>
@@ -126,9 +128,9 @@ function FormRow({ form, projectId, notify, onChanged, selected, onSelect }: { f
   const [deleting, setDeleting] = useState(false);
   const [name, setName] = useState(form.name);
   const save = useSaveForm(projectId);
-  const changeStatus = useMutation({ mutationFn: (status: FormStatus) => setFormStatus(form.id, status, projectId), onSuccess: () => onChanged(), onError: (error) => notify(error instanceof Error ? error.message : 'Could not update form status.') });
-  const duplicate = useMutation({ mutationFn: () => duplicateForm(form.id, projectId), onSuccess: () => { onChanged(); notify('Form duplicated'); } });
-  const remove = useMutation({ mutationFn: () => deleteForm(form.id, projectId), onSuccess: () => { setDeleting(false); onChanged(); notify('Form deleted'); } });
+  const changeStatus = useMutation({ mutationFn: (status: FormStatus) => setFormStatus(form.id, status, projectId), onSuccess: (_data, status) => { trackNamedWebsiteEvent('form_status_change_succeeded', { form_id: form.id, status }); onChanged(); }, onError: (error) => { trackNamedWebsiteEvent('form_status_change_failed', { form_id: form.id, error_category: analyticsErrorCategory(error) }); notify(error instanceof Error ? error.message : 'Could not update form status.'); } });
+  const duplicate = useMutation({ mutationFn: () => duplicateForm(form.id, projectId), onSuccess: () => { trackNamedWebsiteEvent('form_duplicate_succeeded', { form_id: form.id }); onChanged(); notify('Form duplicated'); }, onError: (error) => trackNamedWebsiteEvent('form_duplicate_failed', { form_id: form.id, error_category: analyticsErrorCategory(error) }) });
+  const remove = useMutation({ mutationFn: () => deleteForm(form.id, projectId), onSuccess: () => { trackNamedWebsiteEvent('form_delete_succeeded', { form_id: form.id }); setDeleting(false); onChanged(); notify('Form deleted'); }, onError: (error) => trackNamedWebsiteEvent('form_delete_failed', { form_id: form.id, error_category: analyticsErrorCategory(error) }) });
   const problems = publishProblems(form);
   const live = form.status === 'active';
   const editHref = `/dashboard/forms/${form.id}/edit?step=${form.groups.length === 0 ? 'audience' : 'editor'}`;
@@ -137,7 +139,7 @@ function FormRow({ form, projectId, notify, onChanged, selected, onSelect }: { f
     <Box component="li" className={`pp-forms-row${selected ? ' is-selected' : ''}`}>
       <Box className="pp-forms-row-thumb">
         <FormThumbnail draft={form} width="100%" height={136} scale={0.34} />
-        <button type="button" className="pp-forms-row-preview" onClick={() => setPreviewing(true)} aria-label={`Preview ${form.name}`}><VisibilityOutlined /><span>Preview</span></button>
+        <button type="button" className="pp-forms-row-preview" onClick={() => { trackNamedWebsiteEvent('form_preview_opened', { form_id: form.id }); setPreviewing(true); }} aria-label={`Preview ${form.name}`}><VisibilityOutlined /><span>Preview</span></button>
         <Checkbox size="small" className="pp-forms-row-check" checked={selected} onChange={onSelect} inputProps={{ 'aria-label': `Select ${form.name}` }} />
       </Box>
       <Box className="pp-forms-row-main">
@@ -166,21 +168,21 @@ function FormRow({ form, projectId, notify, onChanged, selected, onSelect }: { f
 
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
         <MenuItem component={Link} href={editHref}><ListItemIcon><EditOutlined fontSize="small" /></ListItemIcon><ListItemText>Edit</ListItemText></MenuItem>
-        <MenuItem onClick={() => { setName(form.name); setRenaming(true); setAnchor(null); }}><ListItemIcon><EditOutlined fontSize="small" /></ListItemIcon><ListItemText>Rename</ListItemText></MenuItem>
+        <MenuItem onClick={() => { trackNamedWebsiteEvent('form_rename_started', { form_id: form.id }); setName(form.name); setRenaming(true); setAnchor(null); }}><ListItemIcon><EditOutlined fontSize="small" /></ListItemIcon><ListItemText>Rename</ListItemText></MenuItem>
         <MenuItem disabled={form.heldByPixlPush} onClick={() => { duplicate.mutate(); setAnchor(null); }}><ListItemIcon><ContentCopyRounded fontSize="small" /></ListItemIcon><ListItemText>Duplicate</ListItemText></MenuItem>
         <Divider />
-        <MenuItem onClick={() => { setDeleting(true); setAnchor(null); }} className="pp-menu-danger"><ListItemIcon><DeleteOutlineRounded fontSize="small" /></ListItemIcon><ListItemText>Delete</ListItemText></MenuItem>
+        <MenuItem onClick={() => { trackNamedWebsiteEvent('form_delete_started', { form_id: form.id }); setDeleting(true); setAnchor(null); }} className="pp-menu-danger"><ListItemIcon><DeleteOutlineRounded fontSize="small" /></ListItemIcon><ListItemText>Delete</ListItemText></MenuItem>
       </Menu>
 
       <Dialog open={renaming} onClose={() => setRenaming(false)} fullWidth maxWidth="xs">
-        <Box component="form" onSubmit={(event) => { event.preventDefault(); if (name.trim()) save.mutate({ ...form, name }, { onSuccess: () => { setRenaming(false); notify('Form renamed'); } }); }}>
+        <Box component="form" onSubmit={(event) => { event.preventDefault(); if (name.trim()) { trackNamedWebsiteEvent('form_rename_submitted', { form_id: form.id }); save.mutate({ ...form, name }, { onSuccess: () => { trackNamedWebsiteEvent('form_rename_succeeded', { form_id: form.id }); setRenaming(false); notify('Form renamed'); }, onError: (error) => trackNamedWebsiteEvent('form_rename_failed', { form_id: form.id, error_category: analyticsErrorCategory(error) }) }); } }}>
           <DialogTitle>Rename form</DialogTitle>
           <DialogContent><TextField autoFocus fullWidth label="Form name" value={name} onChange={(event) => setName(event.target.value)} error={!name.trim()} helperText={name.trim() ? undefined : 'Enter a name.'} sx={{ mt: 1 }} /></DialogContent>
           <DialogActions><Button onClick={() => setRenaming(false)}>Cancel</Button><Button type="submit" variant="contained" disabled={!name.trim() || save.isPending}>Save</Button></DialogActions>
         </Box>
       </Dialog>
-      <FormPreview draft={form} open={previewing} onClose={() => setPreviewing(false)} />
-      <DeleteConfirmDialog open={deleting} loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate()} title={`Delete “${form.name}”?`} description={live ? 'The form is live: it stops showing on your site immediately. This cannot be undone.' : 'This cannot be undone.'} />
+      <FormPreview draft={form} open={previewing} onClose={() => { trackNamedWebsiteEvent('form_preview_closed', { form_id: form.id }); setPreviewing(false); }} />
+      <DeleteConfirmDialog open={deleting} loading={remove.isPending} onClose={() => { trackNamedWebsiteEvent('form_delete_cancelled', { form_id: form.id }); setDeleting(false); }} onConfirm={() => remove.mutate()} title={`Delete “${form.name}”?`} description={live ? 'The form is live: it stops showing on your site immediately. This cannot be undone.' : 'This cannot be undone.'} />
     </Box>
   );
 }

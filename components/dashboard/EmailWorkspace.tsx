@@ -15,6 +15,7 @@ import KeyboardArrowDownRounded from "@mui/icons-material/KeyboardArrowDownRound
 import ZoomInRounded from "@mui/icons-material/ZoomInRounded";
 import ZoomOutRounded from "@mui/icons-material/ZoomOutRounded";
 import PremiumWorkspaceTabs from "./PremiumWorkspaceTabs";
+import { analyticsErrorCategory, trackEditorAction } from '@/lib/analytics/events';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -1988,7 +1989,7 @@ function SimpleEditor({
       />
     );
   return (
-    <Box className="email-fullscreen">
+    <Box className="email-fullscreen" data-firebase-editor="email">
       <EditorToolbar
         name={name}
         setName={setName}
@@ -2131,6 +2132,7 @@ function SimpleEditor({
               </Typography>
               <Box
                 contentEditable
+                data-firebase-field="email_content"
                 suppressContentEditableWarning
                 onInput={(e) => updateContent(e.currentTarget.innerHTML)}
                 dangerouslySetInnerHTML={{ __html: content }}
@@ -2145,58 +2147,62 @@ function SimpleEditor({
               className="format-toolbar"
             >
               <Tooltip title="Undo">
-                <IconButton onClick={undo}>
+                <IconButton onClick={undo} aria-label="Undo email content">
                   <UndoRounded />
                 </IconButton>
               </Tooltip>
               <Tooltip title="Redo">
-                <IconButton onClick={redo}>
+                <IconButton onClick={redo} aria-label="Redo email content">
                   <RedoRounded />
                 </IconButton>
               </Tooltip>
               <Divider orientation="vertical" flexItem />
               <Tooltip title="Bold">
-                <IconButton onClick={() => document.execCommand("bold")}>
+                <IconButton onClick={() => document.execCommand("bold")} aria-label="Bold email content">
                   <FormatBoldRounded />
                 </IconButton>
               </Tooltip>
               <Tooltip title="Italic">
-                <IconButton onClick={() => document.execCommand("italic")}>
+                <IconButton onClick={() => document.execCommand("italic")} aria-label="Italic email content">
                   <FormatItalicRounded />
                 </IconButton>
               </Tooltip>
               <Tooltip title="Underline">
-                <IconButton onClick={() => document.execCommand("underline")}>
+                <IconButton onClick={() => document.execCommand("underline")} aria-label="Underline email content">
                   <FormatUnderlinedRounded />
                 </IconButton>
               </Tooltip>
               <Tooltip title="Strikethrough">
                 <IconButton
+                  aria-label="Strikethrough email content"
                   onClick={() => document.execCommand("strikeThrough")}
                 >
                   <StrikethroughSRounded />
                 </IconButton>
               </Tooltip>
               <IconButton
+                aria-label="Numbered email list"
                 onClick={() => document.execCommand("insertOrderedList")}
               >
                 <TextFieldsRounded />
               </IconButton>
               <IconButton
+                aria-label="Bulleted email list"
                 onClick={() => document.execCommand("insertUnorderedList")}
               >
                 <TextFieldsRounded />
               </IconButton>
-              <IconButton onClick={() => document.execCommand("justifyLeft")}>
+              <IconButton onClick={() => document.execCommand("justifyLeft")} aria-label="Align email content left">
                 <FormatAlignLeftRounded />
               </IconButton>
-              <IconButton onClick={() => document.execCommand("justifyCenter")}>
+              <IconButton onClick={() => document.execCommand("justifyCenter")} aria-label="Center email content">
                 <FormatAlignCenterRounded />
               </IconButton>
-              <IconButton onClick={() => document.execCommand("justifyRight")}>
+              <IconButton onClick={() => document.execCommand("justifyRight")} aria-label="Align email content right">
                 <FormatAlignRightRounded />
               </IconButton>
               <IconButton
+                aria-label="Insert first name personalization"
                 onClick={() => updateContent(`${content}<p>{{first_name}}</p>`)}
               >
                 <InsertEmoticonRounded />
@@ -2307,8 +2313,12 @@ function DragEditor({
   const deletedAssets = useRef(new Set<string>());
   const discardAsset = (url: string | undefined, usedElsewhere: boolean) => {
     if (!url) return;
+    trackEditorAction("email", "delete_asset", "started", { used_elsewhere: usedElsewhere });
     discardedAssets.current.add(url);
-    if (usedElsewhere) return; // a duplicated block still shows it
+    if (usedElsewhere) {
+      trackEditorAction("email", "delete_asset", "cancelled", { reason: "still_used" });
+      return; // a duplicated block still shows it
+    }
     // the cropped copy the email was sent with belongs to this image and goes with it
     const cropped = croppedCopyOf(url);
     if (cropped) {
@@ -2323,9 +2333,12 @@ function DragEditor({
         if (result.deleted) {
           deletedAssets.current.add(url);
           discardedAssets.current.delete(url);
+          trackEditorAction("email", "delete_asset", "succeeded");
         }
       })
-      .catch(() => undefined); // only leaves an unused file behind
+      .catch((error) => {
+        trackEditorAction("email", "delete_asset", "failed", { error_category: analyticsErrorCategory(error) });
+      }); // only leaves an unused file behind
   };
   const usedByOtherBlock = (url: string | undefined, blockId: number) =>
     blocks.some((block) => block.id !== blockId && block.imageSrc === url);
@@ -2389,6 +2402,7 @@ function DragEditor({
     const h = history.current;
     const snapshot = h[from].pop();
     if (!snapshot) return;
+    trackEditorAction("email", from === "past" ? "undo" : "redo", "succeeded", { editor_mode: "drag_drop" });
     h[from === "past" ? "future" : "past"].push(h.last);
     h.restoring = true;
     h.changedAt = 0;
@@ -2462,6 +2476,7 @@ function DragEditor({
       window.clearTimeout(libraryCloseTimer.current);
     setActiveCategory(category);
     setLibraryOpen(true);
+    trackEditorAction("email", "block_library_opened", "succeeded", { category });
   };
   const scheduleLibraryClose = () => {
     if (dragActive.current) return;
@@ -2788,8 +2803,17 @@ function DragEditor({
       ),
     );
   const runImageAction = (index: number, action: string) => {
-    if (action === "replace") return openImagePicker(index);
-    if (action === "remove") return removeSelectedImage(index);
+    trackEditorAction("email", "image_action", "started", { action });
+    if (action === "replace") {
+      openImagePicker(index);
+      trackEditorAction("email", "image_action", "succeeded", { action });
+      return;
+    }
+    if (action === "remove") {
+      removeSelectedImage(index);
+      trackEditorAction("email", "image_action", "succeeded", { action });
+      return;
+    }
     setSelected(index);
     setBlocks((current) =>
       current.map((block, blockIndex) => {
@@ -2814,6 +2838,7 @@ function DragEditor({
         return { ...block, image: { ...block.image, ...patch } };
       }),
     );
+    trackEditorAction("email", "image_action", "succeeded", { action });
   };
   // Drag the picture to choose which part shows; drag the grip at its bottom edge to change the frame height.
   const startImageEdit = (event: React.PointerEvent, index: number) => {
@@ -2904,6 +2929,7 @@ function DragEditor({
     setDraggingLibrary(null);
     setDropIndex(null);
     setLibraryOpen(false);
+    trackEditorAction("email", "block_added", "succeeded", { block_type: entry.type });
   };
   const finishDrop = (at: number) => {
     dragActive.current = false;
@@ -2912,6 +2938,7 @@ function DragEditor({
       const target = at > dragging ? at - 1 : at;
       setBlocks((current) => reorderByInsertionIndex(current, dragging, at));
       setSelected(target);
+      trackEditorAction("email", "block_reordered", "succeeded");
     }
     setDragging(null);
     setDropIndex(null);
@@ -2921,6 +2948,7 @@ function DragEditor({
     if (selected === null) return;
     const next = selected + delta;
     if (next < 0 || next >= blocks.length) return;
+    trackEditorAction("email", "block_reordered", "succeeded", { direction: delta > 0 ? "down" : "up" });
     setBlocks((current) => {
       const clone = [...current];
       [clone[selected], clone[next]] = [clone[next], clone[selected]];
@@ -2938,12 +2966,14 @@ function DragEditor({
     imageKind: "image" | "logo",
   ) => {
     if (!picked || selected === null) return;
+    trackEditorAction("email", "image_upload", "started", { image_kind: imageKind });
     const blockId = blocks[selected].id;
     setUploading(true);
     try {
       const file = await shrinkForUpload(picked);
       // 4 MB, not the backend's 5: on Vercel a request body over 4.5 MB never reaches the API route.
       if (file.size > 4 * 1024 * 1024) {
+        trackEditorAction("email", "image_upload", "failed", { image_kind: imageKind, error_category: "file_too_large" });
         onNotice("The image is too large. Use one under 4 MB.");
         return;
       }
@@ -2964,7 +2994,9 @@ function DragEditor({
           block.id === blockId ? { ...block, imageSrc: asset.url } : block,
         ),
       );
+      trackEditorAction("email", "image_upload", "succeeded", { image_kind: imageKind, file_type: file.type || "unknown" });
     } catch (error) {
+      trackEditorAction("email", "image_upload", "failed", { image_kind: imageKind, error_category: analyticsErrorCategory(error) });
       onNotice(errorMessage(error, "The image could not be uploaded."));
     } finally {
       setUploading(false);
@@ -3000,11 +3032,14 @@ function DragEditor({
     );
   const [previewHtml, setPreviewHtml] = useState("");
   const openPreview = async () => {
+    trackEditorAction("email", "preview", "started", { editor_mode: "drag_drop" });
     setPreviewHtml(emailHtml); // show at once, then swap in exactly what a test would send
     setPreview(true);
     try {
       setPreviewHtml(await compileEmail());
-    } catch {
+      trackEditorAction("email", "preview", "succeeded", { editor_mode: "drag_drop" });
+    } catch (error) {
+      trackEditorAction("email", "preview", "failed", { editor_mode: "drag_drop", error_category: analyticsErrorCategory(error) });
       /* the on-screen version stays */
     }
   };
@@ -3014,6 +3049,7 @@ function DragEditor({
     templateMode: "update" | "new" = "update",
   ): Promise<boolean> => {
     if (saving) return false;
+    trackEditorAction("email", destination === "templates" ? "save_reusable_email" : "save_draft", "started", { editor_mode: "drag_drop", save_mode: templateMode });
     setSaving(true);
     try {
       // `design` is everything needed to reopen the builder exactly as it was; `html` is what gets sent.
@@ -3073,8 +3109,10 @@ function DragEditor({
             : "Reusable email saved"
           : "Draft saved",
       );
+      trackEditorAction("email", destination === "templates" ? "save_reusable_email" : "save_draft", "succeeded", { editor_mode: "drag_drop", save_mode: templateMode });
       return true;
     } catch (error) {
+      trackEditorAction("email", destination === "templates" ? "save_reusable_email" : "save_draft", "failed", { editor_mode: "drag_drop", save_mode: templateMode, error_category: analyticsErrorCategory(error) });
       onNotice(errorMessage(error, "Could not save this email."));
       return false;
     } finally {
@@ -3106,6 +3144,7 @@ function DragEditor({
   return (
     <Box
       className={`email-fullscreen drag-editor ${libraryOpen ? "drag-library-visible" : "drag-library-hidden"}`}
+      data-firebase-editor="email"
     >
       <EditorToolbar
         name={name}
@@ -3499,6 +3538,7 @@ function DragEditor({
                     className={`section-design-content ${blockHtml(block).includes("-scale") ? "scaled" : ""}`}
                     style={sectionVars(block)}
                     contentEditable
+                    data-firebase-field="email_block_content"
                     suppressContentEditableWarning
                     onPointerDown={(event) => {
                       startLogoResize(event, index);

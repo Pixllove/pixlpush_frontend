@@ -20,6 +20,7 @@ import { FormError } from './AuthFeedback';
 import GoogleButton from './GoogleButton';
 import PasswordField from './PasswordField';
 import SubmitButton from './SubmitButton';
+import { analyticsErrorCategory, trackWebsiteEvent } from '@/lib/analytics/events';
 
 export default function LoginForm({ active = true, onSwitch }: { active?: boolean; onSwitch?: (mode: 'login' | 'signup') => void }) {
   const router = useRouter();
@@ -42,6 +43,7 @@ export default function LoginForm({ active = true, onSwitch }: { active?: boolea
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(undefined);
+    trackWebsiteEvent('login_submitted', { method: 'email', source: 'login' });
     try {
       const { account, mfaRequired } = await login.mutateAsync(values);
       if (mfaRequired) {
@@ -53,6 +55,7 @@ export default function LoginForm({ active = true, onSwitch }: { active?: boolea
       router.replace(destination);
       router.refresh();
     } catch (error) {
+      trackWebsiteEvent('login_failed', { method: 'email', error_category: analyticsErrorCategory(error) });
       setFormError(applyApiError(error as never, setError));
     }
   });
@@ -71,7 +74,7 @@ export default function LoginForm({ active = true, onSwitch }: { active?: boolea
       <GoogleButton onError={setFormError} />
       <Divider>or</Divider>
 
-      <Box component="form" onSubmit={onSubmit} noValidate sx={{ display: 'grid', gap: 2 }}>
+      <Box component="form" onSubmit={onSubmit} noValidate data-firebase-form="login" sx={{ display: 'grid', gap: 2 }}>
         <FormError message={formError} />
 
         <TextField

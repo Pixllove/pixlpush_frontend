@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField } from '@mui/material';
 import { useDispatch } from 'react-redux';
 import { setSelectedProject } from '@/lib/uiSlice';
@@ -9,6 +9,7 @@ import { authApi } from '@/lib/auth/api';
 import SubmitButton from '@/components/auth/SubmitButton';
 import type { ApiError } from '@/types/auth';
 import type { Project } from '@/types/project';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 /**
  * Creates a Project and selects it. The caller becomes its owner, so the
@@ -19,6 +20,10 @@ export default function CreateProjectDialog({ open, onClose, onCreated }: { open
   const createProject = useCreateProject();
   const [name, setName] = useState('');
   const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    if (open) trackNamedWebsiteEvent('project_creation_dialog_opened');
+  }, [open]);
 
   const close = () => {
     setName('');
@@ -31,20 +36,24 @@ export default function CreateProjectDialog({ open, onClose, onCreated }: { open
     setError(undefined);
 
     try {
+      trackNamedWebsiteEvent('project_creation_submitted', { result: 'attempted' });
       const project = await createProject.mutateAsync({ name: name.trim() });
       // Switch to it straight away: creating a Project is how someone with none
       // gets started, so leaving the old selection would strand them.
       await authApi.setActiveProject(project.id);
       dispatch(setSelectedProject(project.id));
+      trackNamedWebsiteEvent('project_creation_succeeded', { project_id: project.id, result: 'succeeded' });
+      trackNamedWebsiteEvent('project_selection_succeeded', { project_id: project.id, source: 'project_creation', was_current: 'no' });
       close();
       onCreated?.(project);
     } catch (cause) {
+      trackNamedWebsiteEvent('project_creation_failed', { result: 'failed', error_category: analyticsErrorCategory(cause) });
       setError((cause as ApiError).message ?? 'Could not create the project. Please try again.');
     }
   };
 
   return (
-    <Dialog open={open} onClose={close} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={() => { if (!createProject.isPending) { trackNamedWebsiteEvent('project_creation_cancelled', { source: 'dialog_dismiss' }); close(); } }} maxWidth="sm" fullWidth>
       <form onSubmit={submit}>
         <DialogTitle>Create project</DialogTitle>
         <DialogContent>
@@ -63,7 +72,7 @@ export default function CreateProjectDialog({ open, onClose, onCreated }: { open
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={close} disabled={createProject.isPending}>Cancel</Button>
+          <Button onClick={() => { trackNamedWebsiteEvent('project_creation_cancelled', { source: 'cancel_button' }); close(); }} disabled={createProject.isPending}>Cancel</Button>
           <SubmitButton
             type="submit"
             variant="contained"

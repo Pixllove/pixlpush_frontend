@@ -11,6 +11,7 @@ import { Box, ButtonBase, Stack, Typography } from "@mui/material";
 import { tokens } from "@/lib/theme";
 import { srOnly } from "./DocsPrimitives";
 import { personalize, useDocsProject } from "./DocsProject";
+import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
 
 // The code surface palette, tuned for tokens.plum. Every foreground is ≥ 4.5:1 on the background.
 export const syntax = {
@@ -82,7 +83,7 @@ function HeaderTabs({ tabs, label }: { tabs: CodeTab[]; label: string }) {
   };
   return <Stack role="tablist" aria-label={label} direction="row" sx={{ alignSelf: "stretch", minWidth: 0, overflowX: "auto", scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}>
     {tabs.map((tab, index) => <ButtonBase key={tab.label} ref={(el) => { refs.current[index] = el; }} role="tab" id={tab.id} aria-selected={tab.selected} aria-controls={tab.panelId} tabIndex={tab.selected ? 0 : -1}
-      onClick={tab.onSelect} onKeyDown={(event) => onKey(event, index)}
+      onClick={() => { trackNamedWebsiteEvent("docs_code_tab_clicked", { tab_name: tab.label.slice(0, 40), tabs_label: label.slice(0, 40) }); tab.onSelect(); }} onKeyDown={(event) => onKey(event, index)}
       sx={{ position: "relative", flexShrink: 0, px: 1.5, minHeight: 44, color: tab.selected ? syntax.text : syntax.muted, fontFamily: "inherit", fontSize: "var(--fs-13)", fontWeight: tab.selected ? 600 : 500, whiteSpace: "nowrap", transition: "color var(--pp-ease)", "&:hover": { color: syntax.text },
         "&::after": { content: '""', position: "absolute", left: 12, right: 12, bottom: 0, height: 2, borderRadius: 2, bgcolor: tab.selected ? syntax.accent : "transparent", transition: "background-color var(--pp-ease)" },
         "&:focus-visible": { outline: `2px solid ${syntax.accent}`, outlineOffset: -4, borderRadius: 1 } }}>{tab.label}</ButtonBase>)}
@@ -102,13 +103,14 @@ export default function CodeBlock({ code, language = "TypeScript", filename, hig
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const copy = async () => {
-    try { await navigator.clipboard.writeText(text); setState("copied"); }
-    catch { setState("error"); }
+    try { await navigator.clipboard.writeText(text); setState("copied"); trackNamedWebsiteEvent("docs_code_copied", { code_name: (filename ?? language).slice(0, 40), result: "succeeded" }); }
+    catch { setState("error"); trackNamedWebsiteEvent("docs_code_copied", { code_name: (filename ?? language).slice(0, 40), result: "failed" }); }
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setState("idle"), 2000);
   };
 
   const save = () => {
+    trackNamedWebsiteEvent("docs_code_downloaded", { code_name: (download ?? filename ?? language).slice(0, 40), result: "started" });
     const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
     const link = Object.assign(document.createElement("a"), { href: url, download });
     link.click();

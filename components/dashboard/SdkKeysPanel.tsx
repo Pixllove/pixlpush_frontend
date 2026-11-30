@@ -47,6 +47,7 @@ import IdentityVerificationCard from './IdentityVerificationCard';
 import SidePanel from './SidePanel';
 import type { ApiError } from '@/types/auth';
 import type { CreatedSdkKey, SdkKey } from '@/types/project';
+import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
 const KEY_ROLES = ['owner', 'admin', 'developer'];
 const date = (value: string) => new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -101,6 +102,7 @@ export default function SdkKeysPanel() {
 
   const copy = async (id: string, value: string) => {
     await navigator.clipboard.writeText(value);
+    trackNamedWebsiteEvent('sdk_key_copy_succeeded', { key_id: id });
     setCopiedId(id);
     setToast('Key copied to clipboard');
     window.setTimeout(() => setCopiedId((current) => (current === id ? undefined : current)), 2000);
@@ -108,6 +110,7 @@ export default function SdkKeysPanel() {
 
   /** Reveal asks the backend for this key of this project (audited); Hide forgets it again. */
   const toggleReveal = async (key: SdkKey) => {
+    trackNamedWebsiteEvent('sdk_key_reveal_clicked', { key_id: key.id, source: 'sdk_keys' });
     setError(undefined);
     if (revealed[key.id]) {
       setRevealed((current) => ({ ...current, [key.id]: false }));
@@ -117,22 +120,27 @@ export default function SdkKeysPanel() {
     try {
       await fetchKey(key);
       setRevealed((current) => ({ ...current, [key.id]: true }));
-    } catch (cause) { setError(message(cause)); }
+      trackNamedWebsiteEvent('sdk_key_reveal_succeeded', { key_id: key.id });
+    } catch (cause) { trackNamedWebsiteEvent('sdk_key_reveal_failed', { key_id: key.id, error_category: analyticsErrorCategory(cause) }); setError(message(cause)); }
   };
 
   const copyKey = async (key: SdkKey) => {
+    trackNamedWebsiteEvent('sdk_key_copy_clicked', { key_id: key.id, source: 'sdk_keys' });
     setError(undefined);
-    try { await copy(key.id, await fetchKey(key)); } catch (cause) { setError(message(cause)); }
+    try { await copy(key.id, await fetchKey(key)); } catch (cause) { trackNamedWebsiteEvent('sdk_key_copy_failed', { key_id: key.id, error_category: analyticsErrorCategory(cause) }); setError(message(cause)); }
   };
 
   /** Creating a replacement makes the backend revoke the previous active key. */
   const replaceKey = async (key: SdkKey) => {
+    trackNamedWebsiteEvent('sdk_key_replace_clicked', { key_id: key.id, source: 'sdk_keys' });
     setError(undefined);
+    trackNamedWebsiteEvent('sdk_key_replacement_started', { key_id: key.id });
     try {
       const created = await create.mutateAsync(`${key.name} (replacement)`.slice(0, 80));
       remember(created.id, created.key);
       setFresh(created);
-    } catch (cause) { setError(message(cause)); }
+      trackNamedWebsiteEvent('sdk_key_replacement_succeeded', { key_id: key.id });
+    } catch (cause) { trackNamedWebsiteEvent('sdk_key_replacement_failed', { key_id: key.id, error_category: analyticsErrorCategory(cause) }); setError(message(cause)); }
   };
 
   const fromMenu = (run: (key: SdkKey) => void) => () => {
@@ -151,7 +159,7 @@ export default function SdkKeysPanel() {
           </Typography>
         </Box>
         {canManage && (
-          <Button variant="outlined" startIcon={<AddRounded />} onClick={() => setCreating(true)} sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+          <Button variant="outlined" startIcon={<AddRounded />} onClick={() => { trackNamedWebsiteEvent('sdk_key_creation_dialog_opened'); setCreating(true); }} sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
             New SDK key
           </Button>
         )}
@@ -236,7 +244,7 @@ export default function SdkKeysPanel() {
                   {key.lastUsedAt ? date(key.lastUsedAt) : 'Never'}
                 </Typography>
 
-                <IconButton size="small" aria-label={`Actions for ${key.name}`} onClick={(event) => setMenu({ anchor: event.currentTarget, key })} sx={{ justifySelf: 'end', gridColumn: { xs: 2, md: 'auto' }, gridRow: { xs: 1, md: 'auto' } }}>
+                <IconButton size="small" aria-label={`Actions for ${key.name}`} data-firebase-ignore="true" onClick={(event) => { trackNamedWebsiteEvent('sdk_key_actions_menu_opened', { key_id: key.id }); setMenu({ anchor: event.currentTarget, key }); }} sx={{ justifySelf: 'end', gridColumn: { xs: 2, md: 'auto' }, gridRow: { xs: 1, md: 'auto' } }}>
                   <MoreVertRounded fontSize="small" />
                 </IconButton>
               </Box>
@@ -266,7 +274,7 @@ export default function SdkKeysPanel() {
                 </Box>
                 <SettingsStatus tone="neutral">Revoked</SettingsStatus>
                 <Tooltip title="Delete permanently">
-                  <IconButton size="small" onClick={() => setDeleting(key)} aria-label={`Delete ${key.name}`}><DeleteOutlineRounded fontSize="small" /></IconButton>
+                  <IconButton size="small" data-firebase-ignore="true" onClick={() => { trackNamedWebsiteEvent('sdk_key_delete_dialog_opened', { key_id: key.id }); setDeleting(key); }} aria-label={`Delete ${key.name}`}><DeleteOutlineRounded fontSize="small" /></IconButton>
                 </Tooltip>
               </Stack>
             ))}
@@ -297,12 +305,19 @@ export default function SdkKeysPanel() {
         slug={active?.slug}
         copied={Boolean(fresh && copiedId === fresh.id)}
         onCopy={() => fresh && copy(fresh.id, fresh.key)}
-        onClose={() => { setCreating(false); setFresh(undefined); }}
+        onClose={() => { if (creating && !fresh) trackNamedWebsiteEvent('sdk_key_creation_cancelled'); setCreating(false); setFresh(undefined); }}
         onCreate={async (name) => {
-          const created = await create.mutateAsync(name);
-          remember(created.id, created.key);
-          setCreating(false);
-          setFresh(created);
+          trackNamedWebsiteEvent('sdk_key_creation_submitted');
+          try {
+            const created = await create.mutateAsync(name);
+            remember(created.id, created.key);
+            setCreating(false);
+            setFresh(created);
+            trackNamedWebsiteEvent('sdk_key_creation_succeeded', { key_id: created.id });
+          } catch (cause) {
+            trackNamedWebsiteEvent('sdk_key_creation_failed', { error_category: analyticsErrorCategory(cause) });
+            throw cause;
+          }
         }}
       />
 
@@ -310,28 +325,37 @@ export default function SdkKeysPanel() {
         sdkKey={revoking}
         isLast={activeKeys.length === 1}
         pending={revoke.isPending}
-        onClose={() => setRevoking(undefined)}
+        onClose={() => { if (revoking) trackNamedWebsiteEvent('sdk_key_revoke_cancelled', { key_id: revoking.id }); setRevoking(undefined); }}
         onConfirm={async (key) => {
-          await revoke.mutateAsync(key.id);
-          setValues(({ [key.id]: _gone, ...rest }) => rest);
-          setRevoking(undefined);
-          setToast(`"${key.name}" revoked`);
+          trackNamedWebsiteEvent('sdk_key_revoke_started', { key_id: key.id });
+          try {
+            await revoke.mutateAsync(key.id);
+            trackNamedWebsiteEvent('sdk_key_revoke_succeeded', { key_id: key.id });
+            setValues(({ [key.id]: _gone, ...rest }) => rest);
+            setRevoking(undefined);
+            setToast(`"${key.name}" revoked`);
+          } catch (cause) {
+            trackNamedWebsiteEvent('sdk_key_revoke_failed', { key_id: key.id, error_category: analyticsErrorCategory(cause) });
+            throw cause;
+          }
         }}
       />
 
-      <Dialog open={Boolean(deleting)} onClose={() => !remove.isPending && setDeleting(undefined)} maxWidth="xs" fullWidth>
+      <Dialog open={Boolean(deleting)} onClose={() => { if (!remove.isPending && deleting) trackNamedWebsiteEvent('sdk_key_delete_cancelled', { key_id: deleting.id }); if (!remove.isPending) setDeleting(undefined); }} maxWidth="xs" fullWidth>
         <DialogTitle>Delete revoked key?</DialogTitle>
         <DialogContent>
           <Typography fontSize="var(--fs-13)">“{deleting?.name}” is removed from this list. It already does not work; audit log entries stay.</Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDeleting(undefined)} disabled={remove.isPending}>Cancel</Button>
+          <Button data-firebase-ignore="true" onClick={() => { if (deleting) trackNamedWebsiteEvent('sdk_key_delete_cancelled', { key_id: deleting.id }); setDeleting(undefined); }} disabled={remove.isPending}>Cancel</Button>
           <Button
             color="error"
             variant="contained"
             disabled={remove.isPending}
             onClick={async () => {
-              try { await remove.mutateAsync(deleting!.id); } catch (cause) { setError(message(cause)); }
+              const keyId = deleting!.id;
+              trackNamedWebsiteEvent('sdk_key_delete_started', { key_id: keyId });
+              try { await remove.mutateAsync(keyId); trackNamedWebsiteEvent('sdk_key_delete_succeeded', { key_id: keyId }); } catch (cause) { trackNamedWebsiteEvent('sdk_key_delete_failed', { key_id: keyId, error_category: analyticsErrorCategory(cause) }); setError(message(cause)); }
               setDeleting(undefined);
             }}
           >

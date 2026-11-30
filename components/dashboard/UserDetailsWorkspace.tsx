@@ -44,6 +44,7 @@ import { useActiveProject } from "@/hooks/projects/use-active-project";
 import { eventsApi, usersApi } from "@/lib/projects/api";
 import type { UserActivity, UserProfile } from "@/types/project";
 import { formatUserDateTime } from "@/lib/timezone";
+import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
 import UserStatusChip from "./UserStatusChip";
 import ImportedHistory from "./ImportedHistory";
 
@@ -125,7 +126,10 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
     <Stack gap={2.2} className="user-details-workspace">
       <Button
         startIcon={<ArrowBackRounded />}
-        onClick={() => router.push(`/dashboard/users?tab=${searchParams.get("tab") || "users"}`)}
+        onClick={() => {
+          trackNamedWebsiteEvent("user_detail_back_clicked", { source_tab: searchParams.get("tab") || "users" });
+          router.push(`/dashboard/users?tab=${searchParams.get("tab") || "users"}`);
+        }}
         className="group-back-button"
       >
         Back to Users
@@ -175,7 +179,10 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
               <Button
                 variant="outlined"
                 size="small"
-                onClick={() => setJson(user)}
+                onClick={() => {
+                  trackNamedWebsiteEvent("user_detail_json_opened", { source: "profile" });
+                  setJson(user);
+                }}
               >
                 &#123; &#125;&nbsp; View JSON
               </Button>
@@ -417,23 +424,35 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
             order={activityOrder}
             category={activityCategory}
             categories={activityQuery.data?.categories ?? []}
-            onPrevious={() => setActivityPage((p) => Math.max(1, p - 1))}
-            onNext={() => setActivityPage((p) => Math.min(totalPages, p + 1))}
+            onPrevious={() => {
+              trackNamedWebsiteEvent("user_activity_page_changed", { direction: "previous" });
+              setActivityPage((p) => Math.max(1, p - 1));
+            }}
+            onNext={() => {
+              trackNamedWebsiteEvent("user_activity_page_changed", { direction: "next" });
+              setActivityPage((p) => Math.min(totalPages, p + 1));
+            }}
             onToggleOrder={() => {
+              trackNamedWebsiteEvent("user_activity_sort_changed", { order: activityOrder === "desc" ? "asc" : "desc" });
               setActivityOrder((o) => (o === "desc" ? "asc" : "desc"));
               setActivityPage(1);
             }}
             onCategoryChange={(value) => {
+              trackNamedWebsiteEvent("user_activity_filter_changed", { filter_name: "category", has_value: Boolean(value) });
               setActivityCategory(value);
               setActivityPage(1);
             }}
-            onViewJson={setJson}
+            onViewJson={(value) => {
+              trackNamedWebsiteEvent("user_activity_json_opened");
+              setJson(value);
+            }}
           />
         </>
       )}
       <Dialog
         open={json !== null}
         onClose={() => {
+          trackNamedWebsiteEvent("user_detail_json_closed");
           setJson(null);
           setCopied(false);
         }}
@@ -451,11 +470,14 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
           <IconButton
             aria-label="Copy JSON"
             onClick={async () => {
-              await navigator.clipboard.writeText(
-                JSON.stringify(json, null, 2),
-              );
-              setCopied(true);
-              window.setTimeout(() => setCopied(false), 1800);
+              try {
+                await navigator.clipboard.writeText(JSON.stringify(json, null, 2));
+                trackNamedWebsiteEvent("user_detail_json_copied", { result: "succeeded" });
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 1800);
+              } catch {
+                trackNamedWebsiteEvent("user_detail_json_copied", { result: "failed" });
+              }
             }}
           >
             <ContentCopyRounded fontSize="small" />

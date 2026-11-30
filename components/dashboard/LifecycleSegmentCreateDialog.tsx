@@ -59,6 +59,7 @@ import {
   SOURCE_COPY,
   type SegmentSource,
 } from "@/lib/lifecycle-purposes";
+import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
 
 type EventOption = ProjectEventCatalogEntry;
 const STEPS = ["Define", "Connect data", "Review"];
@@ -369,6 +370,7 @@ export default function LifecycleSegmentCreateDialog({
 
   const choosePurpose = (key: string) => {
     const next = SEGMENT_PURPOSES.find((item) => item.key === key);
+    trackNamedWebsiteEvent("lifecycle_segment_purpose_selected", { purpose: key });
     setPurposeKey(key);
     setChosenSource(undefined);
     setName(next?.suggestedName ?? "");
@@ -380,12 +382,14 @@ export default function LifecycleSegmentCreateDialog({
   const eventListLoading = open && eventsLoading && !error;
   const toggleIn =
     (setter: (update: (current: string[]) => string[]) => void) =>
-    (name: string) =>
-      setter((current) =>
-        current.includes(name)
+    (name: string, source: "server" | "sdk") =>
+      setter((current) => {
+        const next = current.includes(name)
           ? current.filter((item) => item !== name)
-          : [...current, name],
-      );
+          : [...current, name];
+        trackNamedWebsiteEvent("lifecycle_segment_event_changed", { source, state: next.includes(name) ? "enabled" : "disabled", selection_count: next.length });
+        return next;
+      });
 
   const received = useMemo(
     () => new Set((serverEvents.data?.events ?? []).map((item) => item.name)),
@@ -410,7 +414,10 @@ export default function LifecycleSegmentCreateDialog({
       : "";
 
   const close = () => {
-    if (!loading) onClose();
+    if (!loading) {
+      trackNamedWebsiteEvent("lifecycle_segment_creation_cancelled", { step_number: step + 1 });
+      onClose();
+    }
   };
   const canAdvance =
     step === 0
@@ -561,7 +568,7 @@ export default function LifecycleSegmentCreateDialog({
                       <ListItemButton
                         key={key}
                         selected={selected}
-                        onClick={() => setChosenSource(key)}
+                        onClick={() => { trackNamedWebsiteEvent("lifecycle_segment_source_selected", { source: key }); setChosenSource(key); }}
                         disabled={locked}
                         aria-disabled={locked}
                         sx={{
@@ -746,7 +753,7 @@ export default function LifecycleSegmentCreateDialog({
                 <EventPicker
                   options={serverEvents.data?.events ?? []}
                   selected={enter}
-                  onToggle={toggleIn(setEnter)}
+                  onToggle={(name) => toggleIn(setEnter)(name, "server")}
                   loading={serverEvents.isLoading}
                   disabled={loading}
                   emptyDescription="Events sent by your server will appear here."
@@ -838,6 +845,7 @@ export default function LifecycleSegmentCreateDialog({
                     key={sdk}
                     selected={selected}
                     onClick={() => {
+                      trackNamedWebsiteEvent("lifecycle_segment_sdk_selected", { sdk });
                       onSdkSelect(sdk);
                       setSelectedEvents([]);
                     }}
@@ -879,7 +887,7 @@ export default function LifecycleSegmentCreateDialog({
                   key={selectedSdk}
                   options={eventOptions}
                   selected={selectedEvents}
-                  onToggle={toggleIn(setSelectedEvents)}
+                  onToggle={(name) => toggleIn(setSelectedEvents)(name, "sdk")}
                   loading={eventListLoading}
                   disabled={loading}
                   emptyDescription="Events sent by this SDK will appear here."
@@ -991,7 +999,13 @@ export default function LifecycleSegmentCreateDialog({
         <Button
           startIcon={step === 0 ? undefined : <ArrowBackRounded />}
           variant={step === 0 ? "text" : "outlined"}
-          onClick={() => (step === 0 ? close() : setStep(step - 1))}
+          onClick={() => {
+            if (step === 0) close();
+            else {
+              trackNamedWebsiteEvent("lifecycle_segment_step_back_clicked", { step_number: step + 1 });
+              setStep(step - 1);
+            }
+          }}
           disabled={loading}
         >
           {step === 0 ? "Cancel" : "Back"}
@@ -1000,13 +1014,13 @@ export default function LifecycleSegmentCreateDialog({
           <Button
             variant="contained"
             endIcon={<ArrowForwardRounded />}
-            onClick={() => setStep(step + 1)}
+            onClick={() => { trackNamedWebsiteEvent("lifecycle_segment_step_submitted", { step_number: step + 1 }); setStep(step + 1); }}
             disabled={!canAdvance || loading}
           >
             Continue
           </Button>
         ) : (
-          <Button variant="contained" onClick={create} disabled={!canCreate}>
+          <Button variant="contained" onClick={() => { trackNamedWebsiteEvent("lifecycle_segment_creation_submitted", { source: isWebhook ? "webhook" : "sdk", event_count: isWebhook ? enter.length : selectedEvents.length }); create(); }} disabled={!canCreate}>
             {loading ? (
               <CircularProgress size={18} color="inherit" />
             ) : (

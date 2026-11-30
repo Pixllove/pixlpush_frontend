@@ -61,6 +61,7 @@ import {
 import Link from "next/link";
 import { useActiveProject } from "@/hooks/projects/use-active-project";
 import { formatUserDateTime } from "@/lib/timezone";
+import { analyticsErrorCategory, trackEditorAction } from "@/lib/analytics/events";
 import ImportedHistory from "./ImportedHistory";
 import {
   ENTRANCE,
@@ -386,15 +387,20 @@ export default function JourneyBuilder() {
   }, [loaded.error]);
 
   /** One backend action at a time; a failure is shown in the toast and leaves the canvas as it is. */
-  const run = async (work: () => Promise<void>) => {
+  const run = async (action: string, work: () => Promise<void>) => {
     if (busy || !projectId) return;
+    trackEditorAction("journey", action, "started");
     setBusy(true);
     try {
       await work();
       await queryClient.invalidateQueries({
         queryKey: ["projects", projectId, "journeys"],
       });
+      trackEditorAction("journey", action, "succeeded");
     } catch (error) {
+      trackEditorAction("journey", action, "failed", {
+        error_category: analyticsErrorCategory(error),
+      });
       notify(journeyError(error));
     } finally {
       setBusy(false);
@@ -426,32 +432,32 @@ export default function JourneyBuilder() {
     return saved.id;
   };
   const saveDraft = () =>
-    run(async () => {
+    run("save_draft", async () => {
       await save();
       notify("Journey draft saved");
     });
   const setLive = () =>
-    run(async () => {
+    run("activate", async () => {
       const id = await save();
       await journeysApi.action(projectId!, id, "activate");
       setStatus("Running");
       notify("Journey is now live");
     });
   const pause = () =>
-    run(async () => {
+    run("pause", async () => {
       await journeysApi.action(projectId!, journeyId!, "pause");
       setStatus("Paused");
       notify("Journey paused");
     });
   const resume = () =>
-    run(async () => {
+    run("resume", async () => {
       await journeysApi.action(projectId!, journeyId!, "resume");
       setStatus("Running");
       notify("Journey resumed");
     });
   /** Stop a live journey; delete hides drafts or already stopped journeys. */
   const stopOrDelete = () =>
-    run(async () => {
+    run(status === "Running" || status === "Paused" ? "stop_journey" : "delete_journey", async () => {
       setStopOpen(false);
       if (journeyId) {
         if (status === "Running" || status === "Paused")
@@ -509,6 +515,7 @@ export default function JourneyBuilder() {
     setAddTarget(null);
     setAddAnchor(null);
     setSelected(block);
+    trackEditorAction("journey", "add_step", "succeeded", { block_type: type });
   };
   const removeBlock = (id: string) => {
     setBlocks((items) => items.filter((item) => item.id !== id));
@@ -518,12 +525,13 @@ export default function JourneyBuilder() {
       return next;
     });
     setSelected(null);
+    trackEditorAction("journey", "delete_step", "succeeded", { had_id: Boolean(id) });
   };
   const removeBranchBlock = (
     conditionId: string,
     branch: BranchSide,
     id: string,
-  ) =>
+  ) => {
     setBranches((items) => ({
       ...items,
       [conditionId]: {
@@ -533,6 +541,8 @@ export default function JourneyBuilder() {
         ),
       },
     }));
+    trackEditorAction("journey", "delete_branch_step", "succeeded", { branch });
+  };
   const openAdd = (target: AddTarget, anchor: HTMLElement) => {
     if (addTarget && JSON.stringify(addTarget) === JSON.stringify(target)) {
       setAddTarget(null);
@@ -541,6 +551,7 @@ export default function JourneyBuilder() {
     }
     setAddTarget(target);
     setAddAnchor(anchor);
+    trackEditorAction("journey", "add_step_menu_opened", "succeeded", { scope: target.scope });
   };
   const closeAdd = () => {
     setAddTarget(null);
@@ -556,7 +567,7 @@ export default function JourneyBuilder() {
     : undefined;
   /** Keeps one variant on the saved journey (the test and the other variants go) and redraws it. */
   const applyWinner = (testId: string, variantId: string) =>
-    run(async () => {
+    run("apply_ab_winner", async () => {
       await journeysApi.applyAbWinner(projectId!, journeyId!, testId, variantId);
       setSelected(null);
       await loaded.refetch();
@@ -622,7 +633,7 @@ export default function JourneyBuilder() {
   };
   return (
     <MetricPanelContext.Provider value={openMetric}>
-    <Box className="journey-builder-page">
+    <Box className="journey-builder-page" data-firebase-editor="journey">
       {toast && (
         <Box className="journey-toast">
           <SaveRounded fontSize="small" />
@@ -856,7 +867,10 @@ export default function JourneyBuilder() {
       )}
       <Dialog
         open={stopOpen}
-        onClose={() => setStopOpen(false)}
+        onClose={() => {
+          setStopOpen(false);
+          trackEditorAction("journey", "stop_or_delete", "cancelled");
+        }}
         maxWidth="xs"
         fullWidth
       >
@@ -871,7 +885,14 @@ export default function JourneyBuilder() {
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setStopOpen(false)}>Cancel</Button>
+          <Button
+            onClick={() => {
+              setStopOpen(false);
+              trackEditorAction("journey", "stop_or_delete", "cancelled");
+            }}
+          >
+            Cancel
+          </Button>
           <Button
             color="error"
             variant="contained"
@@ -1211,6 +1232,8 @@ function JourneyBlock({
   return (
     <Card
       className={`journey-flow-block ${entrance ? "entrance" : ""} ${selected ? "selected" : ""}`}
+      data-firebase-control="journey-block"
+      data-firebase-button={`select_${block.type}_step`}
       onClick={() => onSelect({ ...block, sourceType })}
     >
       <Stack direction="row" alignItems="flex-start" gap={1.3}>
@@ -1231,7 +1254,7 @@ function JourneyBlock({
         </Box>
         <Stack direction="row">
           {!compact && (
-            <IconButton size="small">
+            <IconButton size="small" aria-label="Journey step actions">
               <MoreVertRounded />
             </IconButton>
           )}
@@ -1239,6 +1262,7 @@ function JourneyBlock({
             <IconButton
               size="small"
               color="error"
+              aria-label="Delete journey step"
               onClick={(event) => {
                 event.stopPropagation();
                 onRemove(block.id);
@@ -1695,7 +1719,7 @@ function AddStepPopover({
       <Box className="journey-add-popover" role="dialog" aria-label="Add a step">
         <Stack direction="row" justifyContent="space-between" alignItems="center">
           <Typography fontWeight={600}>Add a step</Typography>
-          <IconButton size="small" onClick={onClose}>
+          <IconButton size="small" onClick={onClose} aria-label="Close add step menu">
             <CloseRounded fontSize="small" />
           </IconButton>
         </Stack>
@@ -1773,7 +1797,7 @@ function SettingsPanel({
           </Typography>
           <Typography variant="h3">{block.title}</Typography>
         </Box>
-        <IconButton onClick={onClose}>
+          <IconButton onClick={onClose} aria-label="Close journey settings">
           <CloseRounded />
         </IconButton>
       </Stack>
