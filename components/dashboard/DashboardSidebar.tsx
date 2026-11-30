@@ -10,11 +10,12 @@ import {
 } from '@mui/material';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useActiveProject, planLabel } from '@/hooks/projects/use-active-project';
 import { firebaseApi, onboardingApi } from '@/lib/projects/api';
-import { onboardingPercentage, pushReadyOf } from '@/lib/onboarding';
+import { hasReadySendingDomain, onboardingPercentage, pushReadyOf } from '@/lib/onboarding';
+import { listSendingDomains } from '@/lib/sending-domains/api';
 import { useNotificationUnreadCount } from '@/hooks/notifications/use-notifications';
 import { trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
@@ -65,6 +66,15 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
   const unreadNotifications = useNotificationUnreadCount();
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [clicked, setClicked] = useState<string | null>(null);
+  const orderedProjects = useMemo(
+    () => [...projects].sort((left, right) => {
+      const leftIsDeactivated = left.status === 'deactivated';
+      const rightIsDeactivated = right.status === 'deactivated';
+      if (leftIsDeactivated === rightIsDeactivated) return 0;
+      return leftIsDeactivated ? 1 : -1;
+    }),
+    [projects],
+  );
   useEffect(() => setClicked(null), [active]);
   const onboarding = useQuery({
     queryKey: ['projects', activeProject?.id, 'onboarding'],
@@ -75,6 +85,12 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
   const firebase = useQuery({
     queryKey: ['projects', activeProject?.id, 'firebase'],
     queryFn: () => firebaseApi.get(activeProject!.id),
+    enabled: Boolean(activeProject?.id),
+    staleTime: 30_000,
+  });
+  const sendingDomains = useQuery({
+    queryKey: ['projects', 'sending-domains', activeProject?.id],
+    queryFn: () => listSendingDomains(activeProject!.id),
     enabled: Boolean(activeProject?.id),
     staleTime: 30_000,
   });
@@ -89,14 +105,30 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
   const onboardingPercent = !activeProject
     ? '0%'
     : onboarding.data && !onboarding.isPending && !firebase.isPending
-      ? `${onboardingPercentage(onboarding.data, pushReadyOf(firebase.data))}%`
+      ? `${onboardingPercentage(onboarding.data, pushReadyOf(firebase.data), hasReadySendingDomain(sendingDomains.data))}%`
       : '…';
-  const switchProject = (value: string) => {
+  const switchProject = (value: string, project?: (typeof projects)[number]) => {
     setMenu(null);
     if (value === 'create') {
+      trackNamedWebsiteEvent('project_dropdown_create_clicked', {
+        project_count: projects.length,
+        source: 'sidebar_project_dropdown',
+      });
       trackNamedWebsiteEvent('project_creation_requested', { source: 'sidebar_project_switcher' });
     } else {
-      trackNamedWebsiteEvent('project_selection_requested', { project_id: value, project_count: projects.length, source: 'sidebar_project_switcher' });
+      trackNamedWebsiteEvent('project_dropdown_item_clicked', {
+        project_id: value,
+        project_name: project?.name ?? 'unknown',
+        project_status: project?.status ?? 'unknown',
+        is_current: value === activeProject?.id ? 'yes' : 'no',
+        source: 'sidebar_project_dropdown',
+      });
+      trackNamedWebsiteEvent('project_selection_requested', {
+        project_id: value,
+        project_count: projects.length,
+        project_status: project?.status ?? 'unknown',
+        source: 'sidebar_project_switcher',
+      });
     }
     onChangeProject(value);
   };
@@ -144,17 +176,41 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
             <UnfoldMoreRounded className="sidebar-project-chevron" />
           </ButtonBase>
         </Tooltip>
-        <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => { trackNamedWebsiteEvent('project_switcher_closed', { source: 'sidebar' }); setMenu(null); }} slotProps={{ paper: { sx: { minWidth: 220 } } }}>
-          {projects.map((project) => (
-            <MenuItem key={project.id} selected={project.id === activeProject?.id} onClick={() => switchProject(project.id)}>
-               <Typography component="span" variant="inherit" noWrap>{project.name}</Typography>
+        <Menu anchorEl={menu} open={Boolean(menu)} onClose={(_event, reason) => { trackNamedWebsiteEvent('project_switcher_closed', { close_reason: reason, source: 'sidebar' }); setMenu(null); }} slotProps={{ paper: { sx: { minWidth: 220 } } }}>
+          {orderedProjects.map((project) => (
+            <MenuItem
+              key={project.id}
+              selected={project.id === activeProject?.id}
+              data-firebase-button="project_switcher_item"
+              data-firebase-event="project_dropdown_item_clicked"
+              data-firebase-section="sidebar_project_dropdown"
+              data-firebase-ignore="true"
+              onClick={() => switchProject(project.id, project)}
+            >
+               <Avatar
+                 src={project.logoUrl ?? undefined}
+                 alt=""
+                 aria-hidden="true"
+                 sx={{ width: 28, height: 28, flex: '0 0 28px', fontSize: 12, borderRadius: 1 }}
+               >
+                 {project.name.charAt(0).toUpperCase()}
+               </Avatar>
+               <Typography component="span" variant="inherit" noWrap sx={{ minWidth: 0 }}>{project.name}</Typography>
                <Typography component="span" variant="caption" color={project.status === 'active' ? 'text.secondary' : 'error.main'} sx={{ ml: 'auto', pl: 2 }}>
                  {project.status === 'deactivated' ? 'Deactivated' : project.status === 'suspended' ? 'Suspended' : planLabel(project)}
                </Typography>
             </MenuItem>
           ))}
           {projects.length > 0 && <Divider />}
-          <MenuItem onClick={() => switchProject('create')}><AddRounded fontSize="small" />Create project</MenuItem>
+          <MenuItem
+            data-firebase-button="create_project"
+            data-firebase-event="project_dropdown_create_clicked"
+            data-firebase-section="sidebar_project_dropdown"
+            data-firebase-ignore="true"
+            onClick={() => switchProject('create')}
+          >
+            <AddRounded fontSize="small" />Create project
+          </MenuItem>
         </Menu>
       </div>
 

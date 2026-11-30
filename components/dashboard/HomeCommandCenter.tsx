@@ -12,7 +12,7 @@ import { useActiveProject } from "@/hooks/projects/use-active-project";
 import { accountGreetingName } from "@/lib/auth/display-name";
 import { aiApi, type AiAgentId, type AiAgentResult, type AiAssistantId, type AiBusinessContext, type AiBusinessContextUpdate, type AiChatRequest, type AiChatResponse, type AiCollaboration, type AiCollaborationHistory, type AiConversationMessage, type AiConversationPreview, type AiCreatedResource, type AiFlowId, type AiFlowDraftResponse, type AiHandoff, type AiInteractionMode, type AiSuggestedPrompt, type AiProjectContext, type AiResourceType, type AiOnboardingStatus, type AiInteraction, type AiInteractionAction, type AiInteractionResponse, type AiInteractionRequest } from "@/lib/projects/ai";
 import { audienceGroupsApi, emailApi, firebaseApi, journeysApi, lifecycleSegmentsApi, onboardingApi, pushApi, sdkKeyApi } from "@/lib/projects/api";
-import { normalizeOnboardingUrl, onboardingStepsOf, pushReadyOf } from "@/lib/onboarding";
+import { hasReadySendingDomain, normalizeOnboardingUrl, onboardingCompletedSteps, onboardingStepsOf, pushReadyOf } from "@/lib/onboarding";
 import type { AudienceGroup, LifecycleSegment } from "@/types/project";
 import { createSendingDomain, listSendingDomains } from "@/lib/sending-domains/api";
 import type { SendingDomain } from "@/types/sending-domain";
@@ -1369,6 +1369,12 @@ export default function HomeCommandCenter() {
     enabled: Boolean(projectId),
     staleTime: 30_000,
   });
+  const sendingDomainsQuery = useQuery({
+    queryKey: ["projects", projectId, "sending-domains"],
+    queryFn: () => listSendingDomains(projectId!),
+    enabled: Boolean(projectId),
+    staleTime: 30_000,
+  });
 
   const audienceGroupsQuery = useQuery({
     queryKey: ["projects", projectId, "audience-groups"],
@@ -1884,7 +1890,8 @@ export default function HomeCommandCenter() {
     ? aiContext.onboarding.status === "not_started" || aiContext.onboarding.status === "in_progress"
     : false;
   const persistedOnboardingIncomplete = onboardingQuery.data
-    ? onboardingQuery.data.completed.length < onboardingStepsOf(onboardingQuery.data.platforms, onboardingQuery.data.channels).length
+    ? onboardingCompletedSteps(onboardingQuery.data, false, hasReadySendingDomain(sendingDomainsQuery.data)).length
+      < onboardingStepsOf(onboardingQuery.data.platforms, onboardingQuery.data.channels).length
     : contextOnboardingIncomplete;
   const shouldShowStageOnePrompts = persistedOnboardingIncomplete;
   // The API can return generic growth prompts while onboarding is still in

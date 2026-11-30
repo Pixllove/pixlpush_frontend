@@ -31,7 +31,8 @@ import CreateProjectDialog from './CreateProjectDialog';
 import { BillingAlarm, BillingLockGate } from './BillingAccessNotice';
 import { useCurrentUser } from '@/hooks/auth/use-current-user';
 import { firebaseApi, onboardingApi } from '@/lib/projects/api';
-import { onboardingPercentage, pushReadyOf } from '@/lib/onboarding';
+import { hasReadySendingDomain, onboardingPercentage, pushReadyOf } from '@/lib/onboarding';
+import { listSendingDomains } from '@/lib/sending-domains/api';
 import { supportApi } from '@/lib/support/api';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
@@ -89,6 +90,12 @@ export default function DashboardFrame({
   const firebase = useQuery({
     queryKey: ['projects', activeProject?.id, 'firebase'],
     queryFn: () => firebaseApi.get(activeProject!.id),
+    enabled: Boolean(activeProject?.id) && activeProject?.status === 'active',
+    staleTime: 30_000,
+  });
+  const sendingDomains = useQuery({
+    queryKey: ['projects', 'sending-domains', activeProject?.id],
+    queryFn: () => listSendingDomains(activeProject!.id),
     enabled: Boolean(activeProject?.id) && activeProject?.status === 'active',
     staleTime: 30_000,
   });
@@ -153,7 +160,7 @@ export default function DashboardFrame({
     );
   }
   const onboardingPercent = activeProject && onboarding.data && !onboarding.isPending && !firebase.isPending
-    ? onboardingPercentage(onboarding.data, pushReadyOf(firebase.data))
+    ? onboardingPercentage(onboarding.data, pushReadyOf(firebase.data), hasReadySendingDomain(sendingDomains.data))
     : null;
   const showOnboardingWarning = activeProject?.status !== 'suspended' && activeProject?.billing?.state !== 'locked' && active !== 'Onboarding Guide' && onboardingPercent !== null && onboardingPercent < 100;
   // Nothing invented: the heading names the real Project, or says there is none.

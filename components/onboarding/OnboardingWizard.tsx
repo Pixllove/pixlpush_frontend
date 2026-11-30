@@ -10,7 +10,7 @@ import {
 import {
   Alert, Box, Button, Chip, Container, LinearProgress, Paper, Stack, Typography,
 } from '@mui/material';
-import { initialOnboardingState, isPushReady, normalizeOnboardingUrl, normalizeOnboardingUrls, onboardingStepsOf, onboardingUrlError, type OnboardingState, type OnboardingUrlField } from '@/lib/onboarding';
+import { hasReadySendingDomain, initialOnboardingState, isPushReady, normalizeOnboardingUrl, normalizeOnboardingUrls, onboardingStepsOf, onboardingUrlError, type OnboardingState, type OnboardingUrlField } from '@/lib/onboarding';
 import { toggleProjectPlatform } from '@/lib/project-platforms';
 import type { CreatedSdkKey, ProjectPlatform, SdkKey } from '@/types/project';
 import { authApi, authKeys } from '@/lib/auth/api';
@@ -232,6 +232,7 @@ export default function OnboardingWizard() {
   // Push step: mobile needs Firebase or an APNs key (iOS without Firebase); a website-only Project needs nothing.
   const apnsConnected = firebaseQuery.data?.apns?.status === 'connected';
   const pushReady = isPushReady(state.platforms, firebaseQuery.data?.status, firebaseQuery.data?.apns?.status);
+  const sendingDomainReady = hasReadySendingDomain(sendingDomainsQuery.data);
   const stepIsCompleteFor = (candidate: OnboardingState, step: number) => {
     const candidateSteps = onboardingStepsOf(candidate.platforms, candidate.channels);
     const kind = candidateSteps[step - 1]?.kind;
@@ -248,7 +249,10 @@ export default function OnboardingWizard() {
       && (!candidateHasWeb || Boolean(candidate.websiteUrl.trim()))
       && (!candidateHasMobile || Boolean(candidate.androidAppUrl.trim() || candidate.iosAppUrl.trim()));
     if (kind === 'channels') return candidate.channels.length > 0;
-    if (kind === 'domain') return Boolean(candidate.senderEmail.trim() && candidateDomain && candidateDomainVerified);
+    // A domain can be configured and activated from Project Settings, Email,
+    // or the AI flow without ever being entered in this wizard. The live
+    // sending-domain API is authoritative in that case.
+    if (kind === 'domain') return sendingDomainReady || Boolean(candidate.senderEmail.trim() && candidateDomain && candidateDomainVerified);
     if (kind === 'mobile-push') return pushReady;
     // SDK completion is confirmed by backend SDK activity, never by Continue.
     return candidate.completed.includes(step);

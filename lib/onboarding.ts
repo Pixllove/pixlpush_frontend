@@ -128,29 +128,59 @@ export const isPushReady = (platforms: ProjectPlatform[] | undefined, firebaseSt
 export const pushReadyOf = (firebase: FirebaseSettings | undefined) =>
   firebase?.pushReady ?? (firebase?.status === 'connected' || firebase?.apns?.status === 'connected');
 
-/** Counts resolved setup steps using the current channel-derived step list. */
-export function onboardingCompletedCount(
+/**
+ * Sending domains expose `verified` as the canonical state behind the UI's
+ * "Ready to send" badge. Keep this check in one place so onboarding and the
+ * settings page cannot disagree about whether email delivery is ready.
+ */
+export const isSendingDomainReady = (domain: { status?: string | null } | null | undefined) =>
+  domain?.status === 'verified';
+
+export const hasReadySendingDomain = (domains: ReadonlyArray<{ status?: string | null }> | null | undefined) =>
+  Boolean(domains?.some(isSendingDomainReady));
+
+/** Returns the resolved setup step numbers using the current live setup state. */
+export function onboardingCompletedSteps(
   state: Pick<OnboardingState, 'channels' | 'completed' | 'platforms'>,
   firebaseConnected = false,
-): number {
+  sendingDomainReady = false,
+): number[] {
   const completed = new Set(state.completed);
   const steps = onboardingStepsOf(state.platforms, state.channels);
+
   // Compatibility for older API responses that did not include the derived
   // mobile push step. New responses already contain the authoritative list.
   if (firebaseConnected) {
     const mobilePushStep = steps.findIndex((step) => step.kind === 'mobile-push');
     if (mobilePushStep >= 0) completed.add(mobilePushStep + 1);
   }
+
+  // A verified sending domain may have been configured from Project Settings,
+  // Email, or the AI flow. It is still the same onboarding requirement.
+  if (sendingDomainReady) {
+    const domainStep = steps.findIndex((step) => step.kind === 'domain');
+    if (domainStep >= 0) completed.add(domainStep + 1);
+  }
+
   return steps
     .map((_, index) => index + 1)
-    .filter((step) => completed.has(step))
-    .length;
+    .filter((step) => completed.has(step));
+}
+
+/** Counts resolved setup steps using the current channel-derived step list. */
+export function onboardingCompletedCount(
+  state: Pick<OnboardingState, 'channels' | 'completed' | 'platforms'>,
+  firebaseConnected = false,
+  sendingDomainReady = false,
+): number {
+  return onboardingCompletedSteps(state, firebaseConnected, sendingDomainReady).length;
 }
 
 export function onboardingPercentage(
   state: Pick<OnboardingState, 'channels' | 'completed' | 'platforms'>,
   firebaseConnected = false,
+  sendingDomainReady = false,
 ): number {
   const stepCount = onboardingStepCount(state.platforms, state.channels);
-  return Math.round((onboardingCompletedCount(state, firebaseConnected) / stepCount) * 100);
+  return Math.round((onboardingCompletedCount(state, firebaseConnected, sendingDomainReady) / stepCount) * 100);
 }

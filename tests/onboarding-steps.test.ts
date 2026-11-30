@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { onboardingStepsOf } from '@/lib/onboarding';
+import { hasReadySendingDomain, onboardingCompletedSteps, onboardingPercentage, onboardingStepsOf } from '@/lib/onboarding';
 
 describe('channel-derived onboarding steps', () => {
   const kinds = (platforms: Array<'web' | 'mobile'>, channels: string[]) =>
@@ -23,5 +23,29 @@ describe('channel-derived onboarding steps', () => {
       'Your products',
       'Channels',
     ]);
+  });
+
+  it('marks the domain step complete when a sending domain is already verified', () => {
+    const state = {
+      platforms: ['web'] as Array<'web' | 'mobile'>,
+      channels: ['email'],
+      completed: [1, 2, 3],
+    };
+
+    expect(hasReadySendingDomain([{ status: 'verified' }])).toBe(true);
+    expect(onboardingCompletedSteps(state, false, true)).toEqual([1, 2, 3, 4]);
+    expect(onboardingPercentage(state, false, true)).toBe(100);
+  });
+
+  it('does not treat a pending or failed domain as ready', () => {
+    const state = {
+      platforms: ['web'] as Array<'web' | 'mobile'>,
+      channels: ['email'],
+      completed: [1, 2, 3],
+    };
+
+    expect(hasReadySendingDomain([{ status: 'dns_pending' }, { status: 'verification_failed' }])).toBe(false);
+    expect(onboardingCompletedSteps(state, false, false)).toEqual([1, 2, 3]);
+    expect(onboardingPercentage(state, false, false)).toBe(75);
   });
 });
