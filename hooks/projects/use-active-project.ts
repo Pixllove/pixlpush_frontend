@@ -10,6 +10,26 @@ import { authApi } from '@/lib/auth/api';
 import { useCurrentUser } from '@/hooks/auth/use-current-user';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
+const SELECTED_PROJECT_STORAGE_KEY = 'pixlpush:active-project-id';
+
+function readRememberedProjectId(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(SELECTED_PROJECT_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function rememberProjectId(projectId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SELECTED_PROJECT_STORAGE_KEY, projectId);
+  } catch {
+    // Storage can be unavailable in private browsing; the server preference still works.
+  }
+}
+
 /** The secondary label beside a Project name: its plan, e.g. "Pro". */
 export function planLabel(project: Pick<Project, 'subscription'>): string {
   const plan = project.subscription?.plan;
@@ -27,7 +47,7 @@ export function useActiveProject() {
   const dispatch = useDispatch();
   const selectedId = useSelector((state: RootState) => state.ui.selectedProject);
   const { data: projects, isPending, isError } = useProjects();
-  const { data: currentUser } = useCurrentUser();
+  const { data: currentUser, isPending: isCurrentUserPending } = useCurrentUser();
   const handledProjectLink = useRef<string | null>(null);
 
   // Restore the last selection before the list arrives, so switching pages
@@ -39,27 +59,38 @@ export function useActiveProject() {
    */
   useEffect(() => {
     if (!projects?.length) return;
+    const rememberedProjectId = readRememberedProjectId();
     const requestedProject = new URLSearchParams(window.location.search).get('project');
     if (requestedProject && projects.some((project) => project.id === requestedProject)) {
       if (handledProjectLink.current !== requestedProject) {
         handledProjectLink.current = requestedProject;
         if (requestedProject === selectedId) return;
         void authApi.setActiveProject(requestedProject).then(() => {
+          rememberProjectId(requestedProject);
           dispatch(setSelectedProject(requestedProject));
         }).catch(() => undefined);
       }
       return;
     }
     if (selectedId && projects.some((project) => project.id === selectedId)) return;
+    if (rememberedProjectId && projects.some((project) => project.id === rememberedProjectId)) {
+      dispatch(setSelectedProject(rememberedProjectId));
+      return;
+    }
+    // The projects request can finish before /me. Do not choose the first
+    // project until the server has had a chance to return the saved selection.
+    if (isCurrentUserPending) return;
     const preferred = currentUser?.activeProjectId && projects.some((project) => project.id === currentUser.activeProjectId)
       ? currentUser.activeProjectId
       : null;
     if (preferred && preferred !== selectedId) {
+      rememberProjectId(preferred);
       dispatch(setSelectedProject(preferred));
     } else if (!projects.some((p) => p.id === selectedId)) {
+      rememberProjectId(projects[0].id);
       dispatch(setSelectedProject(projects[0].id));
     }
-  }, [projects, selectedId, currentUser?.activeProjectId, dispatch]);
+  }, [projects, selectedId, currentUser?.activeProjectId, dispatch, isCurrentUserPending]);
 
   const selectProject = async (projectId: string, source = 'project_context'): Promise<void> => {
     const project = projects?.find((item) => item.id === projectId);
@@ -71,6 +102,7 @@ export function useActiveProject() {
     trackNamedWebsiteEvent('project_selection_started', { project_id: projectId, source, was_current: wasCurrent ? 'yes' : 'no' });
     try {
       await authApi.setActiveProject(projectId);
+      rememberProjectId(projectId);
       dispatch(setSelectedProject(projectId));
       trackNamedWebsiteEvent('project_selection_succeeded', { project_id: projectId, source, was_current: wasCurrent ? 'yes' : 'no' });
     } catch (error) {
