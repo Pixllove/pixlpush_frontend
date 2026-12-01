@@ -122,6 +122,8 @@ const resourceGroups: MenuGroup[] = [
     ],
   },
 ];
+const megaMenuKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+const megaMenuText = (t: (key: string) => string, value: string) => t(`site.home.mega.${megaMenuKey(value)}`);
 export function Logo() {
   return (
     <NextLink
@@ -143,6 +145,7 @@ export function Logo() {
   );
 }
 function MegaMenu({ kind, onNavigate }: { kind: "product" | "resources" | "usecases"; onNavigate: () => void }) {
+  const { t } = useTranslation();
   const groups = kind === "product" ? productGroups : resourceGroups;
   if (kind === "product") {
     const capabilities = [
@@ -169,41 +172,41 @@ function MegaMenu({ kind, onNavigate }: { kind: "product" | "resources" | "useca
       <Paper elevation={0} sx={{ position: "absolute", top: "calc(100% + 1px)", left: 0, right: 0, borderRadius: "0 0 24px 24px", border: "1px solid rgba(255,255,255,.12)", borderTop: 0, bgcolor: "#160d20", color: "#f8f3fc", px: { md: 4, lg: 7 }, py: 4, boxShadow: "0 30px 70px rgba(12,5,22,.55)" }}>
         <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1.4fr) minmax(0, 1fr) minmax(185px, .75fr)" }, gap: { xs: 3, md: 3.5 }, maxWidth: 1320, mx: "auto" }}>
           <Box>
-            <Typography sx={{ color: "#c4b6d0", fontWeight: 700, fontSize: "var(--fs-12)", letterSpacing: ".12em", textTransform: "uppercase", mb: 1.5 }}>AI marketing capabilities</Typography>
+            <Typography sx={{ color: "#c4b6d0", fontWeight: 700, fontSize: "var(--fs-12)", letterSpacing: ".12em", textTransform: "uppercase", mb: 1.5 }}>{megaMenuText(t, "AI marketing capabilities")}</Typography>
             <Link component={NextLink} prefetch href="/product#platform-capabilities" onClick={onNavigate} underline="none" sx={{ display: "flex", gap: 2, alignItems: "center", p: 1.5, mb: 1.3, borderRadius: 3, color: "#f8f3fc", background: "linear-gradient(100deg,rgba(255,198,109,.13),rgba(255,145,79,.06))", border: "1px solid rgba(255,190,94,.2)", transition: "background .18s,border-color .18s", "&:hover": { background: "linear-gradient(100deg,rgba(255,198,109,.2),rgba(255,145,79,.1))", borderColor: "rgba(255,190,94,.42)" } }}>
-              <Box><Typography fontWeight={750} fontSize="var(--fs-16)">Your AI marketing team</Typography><Typography sx={{ color: "#c4b6d0", mt: .35 }} fontSize="var(--fs-13)">Meet Max, Ben, Nova and Anna — AI marketers for smarter campaigns, journeys and growth.</Typography></Box>
+              <Box><Typography fontWeight={750} fontSize="var(--fs-16)">{megaMenuText(t, "Your AI marketing team")}</Typography><Typography sx={{ color: "#c4b6d0", mt: .35 }} fontSize="var(--fs-13)">{megaMenuText(t, "Meet Max, Ben, Nova and Anna — AI marketers for smarter campaigns, journeys and growth.")}</Typography></Box>
             </Link>
             <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: .7 }}>
               {capabilities.map(({ title, description, image, icon: Icon }) => (
                 <Link component={NextLink} prefetch key={title} href="/product#platform-capabilities" onClick={onNavigate} underline="none" sx={{ display: "flex", alignItems: "flex-start", gap: 1.3, p: 1.15, borderRadius: 2, color: "#f8f3fc", transition: "background .15s", "&:hover": { bgcolor: "rgba(255,255,255,.07)" } }}>
                   <Box sx={{ display: "grid", placeItems: "center", flex: "0 0 38px", width: 38, height: 38, borderRadius: "50%", overflow: "hidden", color: "#21152d", background: image ? "#38264b" : "linear-gradient(145deg,#ffd36e,#ff914f)", border: image ? "2px solid rgba(255,198,109,.72)" : "none", "& svg": { fontSize: 19 } }}>{image ? <Box component="img" src={image} alt="" sx={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} /> : <Icon />}</Box>
-                  <Box><Typography fontWeight={700} fontSize="var(--fs-13)">{title}</Typography><Typography sx={{ mt: .25, color: "#b9abc5", lineHeight: 1.4 }} fontSize="var(--fs-12)">{description}</Typography></Box>
+                  <Box><Typography fontWeight={700} fontSize="var(--fs-13)">{megaMenuText(t, title)}</Typography><Typography sx={{ mt: .25, color: "#b9abc5", lineHeight: 1.4 }} fontSize="var(--fs-12)">{megaMenuText(t, description)}</Typography></Box>
                 </Link>
               ))}
             </Box>
           </Box>
           <Box sx={{ pl: { md: 3 }, borderLeft: { md: "1px solid rgba(226,207,247,.14)" } }}>
-            <Typography sx={{ color: "#c4b6d0", fontWeight: 700, fontSize: "var(--fs-12)", letterSpacing: ".12em", textTransform: "uppercase", mb: 1.5 }}>Platform capabilities</Typography>
+            <Typography sx={{ color: "#c4b6d0", fontWeight: 700, fontSize: "var(--fs-12)", letterSpacing: ".12em", textTransform: "uppercase", mb: 1.5 }}>{megaMenuText(t, "Platform capabilities")}</Typography>
             <Stack gap={.45}>
               {platformFeatures.map(({ title, icon: Icon }) => (
                 <Link component={NextLink} prefetch key={title} href={title === "Multi-channel journey automation" ? "/product#journeys" : title === "User segmentation & audiences" ? "/product#audiences" : title === "Analytics & reporting" ? "/product#insights" : "/product#platform-capabilities"} onClick={onNavigate} underline="none" sx={{ display: "flex", alignItems: "center", gap: 1.2, p: 1, borderRadius: 2, color: "#f8f3fc", transition: "background .15s", "&:hover": { bgcolor: "rgba(255,255,255,.07)" } }}>
                   <Box sx={{ display: "grid", placeItems: "center", flex: "0 0 32px", width: 32, height: 32, borderRadius: 1.7, color: "#21152d", background: "linear-gradient(145deg,#ffd36e,#ff914f)", "& svg": { fontSize: 18 } }}><Icon /></Box>
-                  <Typography fontWeight={700} fontSize="var(--fs-13)">{title}</Typography>
+                  <Typography fontWeight={700} fontSize="var(--fs-13)">{megaMenuText(t, title)}</Typography>
                 </Link>
               ))}
             </Stack>
           </Box>
           <Box sx={{ pl: { md: 3 }, borderLeft: { md: "1px solid rgba(226,207,247,.14)" } }}>
-            <Typography sx={{ color: "#c4b6d0", fontWeight: 700, fontSize: "var(--fs-12)", letterSpacing: ".12em", textTransform: "uppercase", mb: 1.5 }}>Channels</Typography>
+            <Typography sx={{ color: "#c4b6d0", fontWeight: 700, fontSize: "var(--fs-12)", letterSpacing: ".12em", textTransform: "uppercase", mb: 1.5 }}>{megaMenuText(t, "Channels")}</Typography>
             <Stack gap={.7}>
               {channels.map(({ title, icon: Icon }) => (
                 <Link component={NextLink} prefetch key={title} href={"/product#campaigns"} onClick={onNavigate} underline="none" sx={{ display: "flex", alignItems: "center", gap: 1.5, p: 1.25, borderRadius: 2.2, color: "#f8f3fc", transition: "background .15s,transform .15s", "&:hover": { bgcolor: "rgba(255,255,255,.07)", transform: "translateX(3px)" } }}>
                   <Box sx={{ display: "grid", placeItems: "center", width: 38, height: 38, borderRadius: 2, color: "#21152d", background: "linear-gradient(145deg,#ffd36e,#ff914f)", "& svg": { fontSize: 20 } }}><Icon /></Box>
-                  <Typography fontWeight={700} fontSize="var(--fs-14)">{title}</Typography>
+                  <Typography fontWeight={700} fontSize="var(--fs-14)">{megaMenuText(t, title)}</Typography>
                 </Link>
               ))}
             </Stack>
-            <Link component={NextLink} prefetch href="/product#platform-capabilities" onClick={onNavigate} underline="none" sx={{ display: "inline-flex", alignItems: "center", mt: 1.8, px: 1.25, py: .8, borderRadius: 2, color: "#ffc66d", fontWeight: 700, fontSize: "var(--fs-13)", "&:hover": { bgcolor: "rgba(255,198,109,.09)" } }}>Explore the platform →</Link>
+            <Link component={NextLink} prefetch href="/product#platform-capabilities" onClick={onNavigate} underline="none" sx={{ display: "inline-flex", alignItems: "center", mt: 1.8, px: 1.25, py: .8, borderRadius: 2, color: "#ffc66d", fontWeight: 700, fontSize: "var(--fs-13)", "&:hover": { bgcolor: "rgba(255,198,109,.09)" } }}>{megaMenuText(t, "Explore the platform")} →</Link>
           </Box>
         </Box>
       </Paper>
@@ -221,18 +224,18 @@ function MegaMenu({ kind, onNavigate }: { kind: "product" | "resources" | "useca
       <Paper elevation={0} sx={{ position: "absolute", top: "calc(100% + 1px)", left: 0, right: 0, borderRadius: "0 0 24px 24px", border: "1px solid rgba(255,255,255,.12)", borderTop: 0, bgcolor: "#160d20", color: "#f8f3fc", px: { md: 4, lg: 7 }, py: 3.5, boxShadow: "0 30px 70px rgba(12,5,22,.55)" }}>
         <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1.5fr) minmax(190px, .62fr) minmax(250px, .8fr)" }, gap: { xs: 3, md: 4 }, maxWidth: 1220, mx: "auto" }}>
           <Box>
-            <Typography sx={{ color: "#c4b6d0", fontWeight: 700, fontSize: "var(--fs-12)", letterSpacing: ".12em", textTransform: "uppercase", mb: 1.2 }}>What you can achieve with journey automations</Typography>
+            <Typography sx={{ color: "#c4b6d0", fontWeight: 700, fontSize: "var(--fs-12)", letterSpacing: ".12em", textTransform: "uppercase", mb: 1.2 }}>{megaMenuText(t, "What you can achieve with journey automations")}</Typography>
             <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: .6 }}>
               {useCases.map(({ title, description, icon: Icon }) => (
                 <Link component={NextLink} prefetch key={title} href="/use-cases" onClick={onNavigate} underline="none" sx={{ display: "flex", alignItems: "flex-start", gap: 1.3, p: 1.2, borderRadius: 2.2, color: "#f8f3fc", transition: "background .15s", "&:hover": { bgcolor: "rgba(255,255,255,.07)" } }}>
                   <Box sx={{ display: "grid", placeItems: "center", flex: "0 0 36px", width: 36, height: 36, borderRadius: 1.8, color: "#21152d", background: "linear-gradient(145deg,#ffd36e,#ff914f)", "& svg": { fontSize: 19 } }}><Icon /></Box>
-                  <Box><Typography fontWeight={700} fontSize="var(--fs-14)">{title}</Typography><Typography sx={{ mt: .2, color: "#b9abc5", fontSize: "var(--fs-12)", lineHeight: 1.4 }}>{description}</Typography></Box>
+                  <Box><Typography fontWeight={700} fontSize="var(--fs-14)">{megaMenuText(t, title)}</Typography><Typography sx={{ mt: .2, color: "#b9abc5", fontSize: "var(--fs-12)", lineHeight: 1.4 }}>{megaMenuText(t, description)}</Typography></Box>
                 </Link>
               ))}
             </Box>
           </Box>
           <Box sx={{ pl: { md: 3 }, borderLeft: { md: "1px solid rgba(226,207,247,.14)" } }}>
-            <Typography sx={{ color: "#c4b6d0", fontWeight: 700, fontSize: "var(--fs-12)", letterSpacing: ".12em", textTransform: "uppercase", mb: 1.2 }}>Industries</Typography>
+            <Typography sx={{ color: "#c4b6d0", fontWeight: 700, fontSize: "var(--fs-12)", letterSpacing: ".12em", textTransform: "uppercase", mb: 1.2 }}>{megaMenuText(t, "Industries")}</Typography>
             <Stack gap={.45}>
               {[
                 ["Gaming", SportsEsportsRounded, "/industries/gaming"],
@@ -244,17 +247,17 @@ function MegaMenu({ kind, onNavigate }: { kind: "product" | "resources" | "useca
                 const Icon = IndustryIcon as typeof SportsEsportsRounded;
                 return <Link component={NextLink} prefetch key={industry as string} href={href as string} onClick={onNavigate} underline="none" sx={{ display: "flex", alignItems: "center", gap: 1.1, px: .8, py: .55, mx: -.8, borderRadius: 1.5, color: "#f8f3fc", fontSize: "var(--fs-13)", fontWeight: 600, transition: "color .15s, background .15s", "&:hover": { color: "#ffc66d", bgcolor: "rgba(255,255,255,.06)" } }}>
                   <Box sx={{ display: "grid", placeItems: "center", flex: "0 0 30px", width: 30, height: 30, borderRadius: 1.6, color: "#21152d", background: "linear-gradient(145deg,#ffd36e,#ff914f)", "& svg": { fontSize: 17 } }}><Icon /></Box>
-                  {industry as string}
+                  {megaMenuText(t, industry as string)}
                 </Link>;
               })}
             </Stack>
-            <Link component={NextLink} prefetch href="/for-digital-products" onClick={onNavigate} underline="none" sx={{ display: "inline-flex", alignItems: "center", mt: 1.5, color: "#ffc66d", fontWeight: 700, fontSize: "var(--fs-13)", "&:hover": { color: "#ffe27a" } }}>Explore digital products →</Link>
+            <Link component={NextLink} prefetch href="/for-digital-products" onClick={onNavigate} underline="none" sx={{ display: "inline-flex", alignItems: "center", mt: 1.5, color: "#ffc66d", fontWeight: 700, fontSize: "var(--fs-13)", "&:hover": { color: "#ffe27a" } }}>{megaMenuText(t, "Explore digital products")} →</Link>
           </Box>
           <Link component={NextLink} prefetch href="/for-digital-products" onClick={onNavigate} underline="none" sx={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "flex-start", p: 2.6, borderRadius: 3, color: "#f8f3fc", border: "1px solid rgba(255,190,94,.22)", background: "linear-gradient(120deg,rgba(255,198,109,.12),rgba(255,145,79,.045))", transition: "background .18s,border-color .18s", "&:hover": { background: "linear-gradient(120deg,rgba(255,198,109,.2),rgba(255,145,79,.08))", borderColor: "rgba(255,190,94,.42)" } }}>
-            <Typography sx={{ color: "#ffc66d", fontWeight: 700, fontSize: "var(--fs-12)", letterSpacing: ".12em", textTransform: "uppercase" }}>For digital products</Typography>
-            <Typography sx={{ mt: 1, color: "#f8f3fc", fontWeight: 750, fontSize: "var(--fs-20)" }}>Built for products with an active user base.</Typography>
-            <Typography sx={{ mt: .7, color: "#c4b6d0", fontSize: "var(--fs-13)", lineHeight: 1.55 }}>Explore how PixlPush supports apps, SaaS and other user-based digital businesses.</Typography>
-            <Typography sx={{ mt: 1.6, color: "#ffc66d", fontWeight: 700, fontSize: "var(--fs-13)" }}>Explore digital products →</Typography>
+            <Typography sx={{ color: "#ffc66d", fontWeight: 700, fontSize: "var(--fs-12)", letterSpacing: ".12em", textTransform: "uppercase" }}>{megaMenuText(t, "For digital products")}</Typography>
+            <Typography sx={{ mt: 1, color: "#f8f3fc", fontWeight: 750, fontSize: "var(--fs-20)" }}>{megaMenuText(t, "Built for products with an active user base.")}</Typography>
+            <Typography sx={{ mt: .7, color: "#c4b6d0", fontSize: "var(--fs-13)", lineHeight: 1.55 }}>{megaMenuText(t, "Explore how PixlPush supports apps, SaaS and other user-based digital businesses.")}</Typography>
+            <Typography sx={{ mt: 1.6, color: "#ffc66d", fontWeight: 700, fontSize: "var(--fs-13)" }}>{megaMenuText(t, "Explore digital products")} →</Typography>
           </Link>
         </Box>
       </Paper>
@@ -299,7 +302,7 @@ function MegaMenu({ kind, onNavigate }: { kind: "product" | "resources" | "useca
                 mb: 1.5,
               }}
             >
-              {group.title}
+              {megaMenuText(t, group.title)}
             </Typography>
             <Stack gap={0.7}>
               {group.items.map(([title, description, href, ItemIcon]) => {
@@ -326,8 +329,8 @@ function MegaMenu({ kind, onNavigate }: { kind: "product" | "resources" | "useca
                 >
                   <Box sx={{ display: "grid", placeItems: "center", flex: "0 0 36px", width: 36, height: 36, borderRadius: 1.8, color: "#21152d", background: "linear-gradient(145deg,#ffd36e,#ff914f)", "& svg": { fontSize: 19 } }}><Icon /></Box>
                   <Box>
-                    <Typography fontWeight={700} fontSize="var(--fs-14)">{title}</Typography>
-                    <Typography sx={{ mt: .25, color: "#b9abc5", lineHeight: 1.4 }} fontSize="var(--fs-12)" component="div">{description}</Typography>
+                    <Typography fontWeight={700} fontSize="var(--fs-14)">{megaMenuText(t, title)}</Typography>
+                    <Typography sx={{ mt: .25, color: "#b9abc5", lineHeight: 1.4 }} fontSize="var(--fs-12)" component="div">{megaMenuText(t, description)}</Typography>
                   </Box>
                 </Link>
                 );
