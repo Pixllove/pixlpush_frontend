@@ -501,6 +501,10 @@ export type IntegrationSettings = {
       applying?: number;
       /** Webhook: records rejected because the plan's reachable-user limit is full. */
       planLimited?: number;
+      /** Imported users waiting for a bigger plan. */
+      waiting?: number;
+      /** Plan full and no more users may wait: pulling stopped. */
+      syncPaused?: boolean;
       /** Plan's reachable-user limit is full: the webhook sync is stopped. */
       limitReached?: boolean;
       lastCheckedAt?: string | null;
