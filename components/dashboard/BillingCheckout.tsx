@@ -12,6 +12,7 @@ import { billingErrorMessage, canManageBilling, formatMoney, priceOf, yearlySavi
 import { useActiveProject } from "@/hooks/projects/use-active-project";
 import type { BillingInterval, CheckoutInput, CheckoutTotals, PaidPlan } from "@/types/project";
 import { analyticsErrorCategory, trackWebsiteEvent } from "@/lib/analytics/events";
+import { trackPixlPushEvent } from "@/lib/analytics/pixlpush";
 
 const plans: Record<PaidPlan, { label: string; description: string; features: string[] }> = {
   starter: { label: "Starter", description: "For growing teams sending their first campaigns.", features: ["5,000 reachable users", "20,000 emails / month", "Unlimited push notifications", "5 active journeys", "500 AI credits / month"] },
@@ -100,6 +101,7 @@ function CheckoutForm({ projectId, plan, interval, onInterval, unitAmount, curre
 
   useEffect(() => {
     trackWebsiteEvent("checkout_started", { plan, interval, source: "billing_checkout" });
+    trackPixlPushEvent("checkout_started", { plan, interval });
   }, [plan, interval]);
 
   // Tax depends on the address, so the total is recalculated by Stripe (through the backend) whenever it changes.

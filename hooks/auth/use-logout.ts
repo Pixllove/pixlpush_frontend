@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { authApi } from '@/lib/auth/api';
 import type { ApiError } from '@/types/auth';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { resetPixlPushIdentity } from '@/lib/analytics/pixlpush';
 
 export function useLogout({ redirectTo = '/login', source = 'account_menu' }: { redirectTo?: string; source?: string } = {}) {
   const queryClient = useQueryClient();
@@ -15,6 +16,7 @@ export function useLogout({ redirectTo = '/login', source = 'account_menu' }: { 
       trackNamedWebsiteEvent('sign_out_started', { source });
       try {
         const result = await authApi.logout();
+        await resetPixlPushIdentity();
         trackNamedWebsiteEvent('sign_out_succeeded', { source });
         return result;
       } catch (error) {

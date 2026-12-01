@@ -22,6 +22,7 @@ import GoogleButton from './GoogleButton';
 import PasswordField, { PasswordRule } from './PasswordField';
 import SubmitButton from './SubmitButton';
 import { analyticsErrorCategory, trackWebsiteEvent } from '@/lib/analytics/events';
+import { trackPixlPushEvent } from '@/lib/analytics/pixlpush';
 
 export default function SignupForm({ active = true, onSwitch }: { active?: boolean; onSwitch?: (mode: 'login' | 'signup') => void }) {
   const router = useRouter();
@@ -56,6 +57,7 @@ export default function SignupForm({ active = true, onSwitch }: { active?: boole
         });
 
         trackWebsiteEvent('signed_up', { method: 'email', source: 'get_started' });
+        trackPixlPushEvent('signed_up', { method: 'email' });
         // Keep the address out of the URL because Firebase page events include the current URL.
         try { sessionStorage.setItem('pixlpush:pending-verification-email', values.email); } catch { /* private mode */ }
         router.push('/verify-email');

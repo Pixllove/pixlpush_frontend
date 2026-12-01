@@ -69,6 +69,7 @@ import UpdatePaymentMethodDialog from "./UpdatePaymentMethodDialog";
 import SavedCards from "./SavedCards";
 import type { AiCreditPackageName, BillingContact, BillingCurrency, BillingInterval, PaidPlan, PlanName } from "@/types/project";
 import { analyticsErrorCategory, trackWebsiteEvent } from "@/lib/analytics/events";
+import { trackPixlPushEvent } from "@/lib/analytics/pixlpush";
 
 type BillingTab = "overview" | "history" | "methods" | "profile";
 
@@ -219,6 +220,7 @@ export function BillingSection() {
     } else if (checkout === "success" && subscribed && !isSettling(subscription)) {
       checkoutOutcomeReported.current = checkout;
       trackWebsiteEvent("subscription_started", { plan: subscription?.plan ?? "unknown", interval: subscription?.billingInterval ?? "unknown" });
+      trackPixlPushEvent("subscription_started", { plan: subscription?.plan ?? "unknown", interval: subscription?.billingInterval ?? "unknown" });
     }
   }, [checkout, wantedPlan, subscribed, subscription]);
 

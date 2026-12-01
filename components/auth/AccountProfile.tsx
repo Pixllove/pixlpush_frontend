@@ -12,6 +12,8 @@ import TwoFactorSettings from './TwoFactorSettings';
 import RegionSettings from './RegionSettings';
 import UserAvatar from './UserAvatar';
 import { analyticsErrorCategory, trackNamedWebsiteEvent, trackProfileAction } from '@/lib/analytics/events';
+import PixlPushNotificationSettings from '@/components/analytics/PixlPushNotificationSettings';
+import { deletePixlPushIdentity } from '@/lib/analytics/pixlpush';
 
 const display = (value: string | null | undefined) => value?.trim() || '-';
 // A fixed locale and time zone: the server and the browser must print the same text.
@@ -34,7 +36,7 @@ export default function AccountProfile({ section = 'all', showCompanyHeading = t
   const deleteAccount = useMutation({
     mutationFn: () => authApi.deleteMe(confirmEmail.trim()),
     onMutate: () => { trackProfileAction('delete_account', 'started'); trackNamedWebsiteEvent('profile_account_deletion_started'); },
-    onSuccess: () => { trackProfileAction('delete_account', 'succeeded'); trackNamedWebsiteEvent('profile_account_deletion_succeeded'); window.location.assign('/login?deleted=1'); },
+    onSuccess: async () => { trackProfileAction('delete_account', 'succeeded'); trackNamedWebsiteEvent('profile_account_deletion_succeeded'); await deletePixlPushIdentity(); window.location.assign('/login?deleted=1'); },
     onError: (cause) => {
       trackProfileAction('delete_account', 'failed', { error_category: analyticsErrorCategory(cause) });
       trackNamedWebsiteEvent('profile_account_deletion_failed', { error_category: analyticsErrorCategory(cause) });
@@ -85,6 +87,7 @@ export default function AccountProfile({ section = 'all', showCompanyHeading = t
   if (embedded) return <Stack gap={3} data-firebase-section="profile">{companyContent}</Stack>;
 
   return <Stack gap={3} sx={{ maxWidth: 960 }} data-firebase-section="profile">
+    {section !== 'company' && process.env.NEXT_PUBLIC_PIXLPUSH_SDK_KEY && <PixlPushNotificationSettings />}
     {section !== 'company' && <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems={{ md: 'center' }} gap={3}>
       <Stack direction="row" alignItems="center" gap={2} sx={{ minWidth: 0 }}>
         {isLoading ? <Skeleton variant="circular" width={56} height={56} /> : <UserAvatar account={account} size={56} />}

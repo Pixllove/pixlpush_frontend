@@ -29,6 +29,7 @@ import { channelOptions, onboardingHeadingByKind, onboardingPromptByKind } from 
 import OnboardingCommonStep, { type WebsiteCheckState } from './OnboardingCommonStep';
 import OnboardingStepExperience, { SdkRequestDialog } from './OnboardingStepExperience';
 import { analyticsErrorCategory, trackNamedWebsiteEvent, trackWebsiteEvent } from '@/lib/analytics/events';
+import { trackPixlPushEvent } from '@/lib/analytics/pixlpush';
 
 /** Progress saved before push was split into web and mobile stores 'push': expand it to the selected product types. */
 function splitLegacyPush(channels: string[], platforms: ProjectPlatform[]) {
@@ -135,6 +136,19 @@ export default function OnboardingWizard() {
     queryFn: () => onboardingApi.get(projectId!),
     enabled: Boolean(projectId),
     staleTime: 30_000,
+    // The SDK reports asynchronously after its first page event. Keep checking
+    // while an SDK step is the backend's next step so the completion badge
+    // updates without a manual reload.
+    refetchInterval: (query) => {
+      const progress = query.state.data;
+      if (!progress) return false;
+      const steps = onboardingStepsOf(progress.platforms, progress.channels);
+      const stepNumber = progress.currentStep;
+      const kind = steps[stepNumber - 1]?.kind;
+      const isSdkStep = kind === 'app-sdk' || kind === 'web-sdk';
+      return isSdkStep && !progress.completed.includes(stepNumber) ? 3_000 : false;
+    },
+    refetchIntervalInBackground: false,
     initialData: resumeRequested ? resumeProgress : undefined,
   });
   const firebaseQuery = useQuery({
@@ -169,6 +183,18 @@ export default function OnboardingWizard() {
       setState((previous) => ({ ...previous, projectName: selectedProject.name }));
     }
   }, [createdProjectEntry, projectId, progressQuery.data, progressQuery.isFetching, progressQuery.isSuccess, router, selectedProject?.name]);
+
+  // SDK completion is derived server-side from the key's last use (and the
+  // reported platform for multi-platform projects). Merge only that field into
+  // the draft state so an in-progress edit elsewhere in onboarding is intact.
+  useEffect(() => {
+    const completed = progressQuery.data?.completed;
+    if (!projectId || !progressQuery.isSuccess || progressQuery.isFetching || !completed) return;
+    setState((previous) => previous.completed.length === completed.length
+      && previous.completed.every((step, index) => step === completed[index])
+      ? previous
+      : { ...previous, completed });
+  }, [projectId, progressQuery.data?.completed, progressQuery.isFetching, progressQuery.isSuccess]);
 
   const progressPayload = (value: OnboardingState): Partial<Omit<OnboardingState, 'projectName'>> => {
     const normalized = normalizeOnboardingUrls(value);
@@ -361,6 +387,7 @@ export default function OnboardingWizard() {
       const finished = { ...currentState, currentStep, skipped: false };
       setState(finished);
       trackWebsiteEvent('onboarding_completed', { platform_count: state.platforms.length, channel_count: state.channels.length });
+      trackPixlPushEvent('onboarding_completed', { platform_count: state.platforms.length, channel_count: state.channels.length });
       router.push('/dashboard');
       return;
     }
