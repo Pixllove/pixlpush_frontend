@@ -107,6 +107,7 @@ export function useIntegration(projectId: string | undefined, provider: Connecti
     connect: useIntegrationMutation(projectId, (id, input: IntegrationCredentials) => integrationsApi.connect(id, provider, input)),
     setSyncEnabled: useIntegrationMutation(projectId, (id, on: boolean) => integrationsApi.setSyncEnabled(id, provider, on)),
     syncNow: useIntegrationMutation(projectId, (id, _: void) => integrationsApi.syncNow(id, provider)),
+    resyncAll: useIntegrationMutation(projectId, (id, _: void) => integrationsApi.resyncAll(id, provider)),
     disconnect: useIntegrationMutation(projectId, (id, _: void) => integrationsApi.disconnect(id, provider)),
     oauthCallback: useIntegrationMutation(projectId, (id, input: { code: string; state?: string }) => integrationsApi.oauthCallback(id, provider, input)),
   };
