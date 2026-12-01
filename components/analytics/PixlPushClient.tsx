@@ -43,9 +43,9 @@ function PixlPushSync() {
 
   useEffect(() => {
     // account.id is the account's own cuid. No emailConsent: signing in is not a consent signal.
-    if (account) void PixlPush.identify({ externalUserId: account.id, email: account.email, name: account.name ?? undefined });
+    if (account) void PixlPush.identify({ externalUserId: account.id, email: account.email, name: account.name ?? undefined, accountStatus: account.status });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [account?.id]);
+  }, [account?.id, account?.status]);
 
   // A session that ended without the sign-out button (expired, cookies cleared).
   useEffect(() => {
