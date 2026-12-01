@@ -6,8 +6,8 @@
  */
 /** Events PixlPush reads ahead of applying (one import cycle), in several requests. */
 export const FEED_PAGE_SIZE = 50000;
-/** Events per request (the limit query parameter). Keep equal to FEED_FETCH_SIZE in the backend (1,000 on Supabase Edge). */
-export const FEED_FETCH_SIZE = 1000;
+/** Events per request (the limit query parameter). Keep equal to FEED_FETCH_SIZE in the backend (200 on Supabase Edge). */
+export const FEED_FETCH_SIZE = 200;
 export const FEED_MAX_MB = 60;
 export const FEED_TIMEOUT_SECONDS = 60;
 

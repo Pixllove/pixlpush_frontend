@@ -114,7 +114,11 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
   // Imported/SDK custom fields (signupSource already has its own row).
   const customProperties = Object.entries(user?.properties ?? {}).filter(([key]) => key !== "signupSource");
   // The API returns devices and push subscriptions as lists; show the most relevant one.
-  const device = user?.installations?.[0];
+  // A device the SDK registered comes before one the customer's server only told us about.
+  const isServerDevice = (id?: string) => Boolean(id?.startsWith("server:"));
+  const device = user?.installations?.find((item) => !isServerDevice(item.installationId)) ?? user?.installations?.[0];
+  const fromServer = isServerDevice(device?.installationId) ? " (from your server)" : "";
+  const storedPush = user?.pushSubscriptions?.find((sub) => !sub.active && !sub.invalidatedAt && isServerDevice(sub.installation?.installationId));
   const activePush = user?.pushSubscriptions?.find((sub) => sub.active);
   const activities = activityQuery.data?.activity ?? [];
   const email = user?.engagement?.email;
@@ -262,9 +266,11 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
                 label="Push permission"
                 // The device's own reading (allowed / blocked / reset), kept current by the SDK.
                 value={display(
+                  (fromServer && device?.pushPermission ? `${permissionLabel(device.pushPermission)}${fromServer}` : null) ??
                   permissionLabel(device?.pushPermission ?? activePush?.permission ?? user?.pushSubscriptions?.[0]?.permission) ??
                     // No app device yet: show the choice the customer's server sent.
-                    (user?.pushMarketingConsent == null ? null : user.pushMarketingConsent ? "Allowed (from your server)" : "Turned off (from your server)"),
+                    (user?.pushMarketingConsent == null ? null : user.pushMarketingConsent ? "Allowed (from your server)" : "Turned off (from your server)") ??
+                    (fromServer ? "Not reported" : null),
                 )}
               />
               <DetailItem
@@ -272,7 +278,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
                 label="Platform"
                 value={display(
                   device
-                    ? [device.platform, device.deviceModel, device.osVersion].filter(Boolean).join(" · ")
+                    ? [device.platform, device.deviceModel, device.osVersion].filter(Boolean).join(" · ") + (device.platform || device.deviceModel ? fromServer : "") || (typeof user?.properties?.platform === "string" ? `${user.properties.platform} (from your server)` : "Not reported")
                     : typeof user?.properties?.platform === "string"
                       ? `${user.properties.platform === "ios" ? "iOS" : user.properties.platform === "android" ? "Android" : user.properties.platform} (from your server)`
                       : null,
@@ -281,7 +287,13 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
               <DetailItem
                 icon={NotificationsActiveRounded}
                 label="Push token"
-                value={activePush ? `Available (${activePush.provider.toUpperCase()})` : "Not available"}
+                value={
+                  activePush
+                    ? `Available (${activePush.provider.toUpperCase()}${isServerDevice(activePush.installation?.installationId) ? ", from your server" : ""})`
+                    : storedPush
+                      ? `Stored (${storedPush.provider.toUpperCase()}, from your server) · not sendable until the user agrees or the SDK registers`
+                      : "Not available"
+                }
               />
             </UserDetailSection>
             <UserDetailSection title="Location & Preferences">

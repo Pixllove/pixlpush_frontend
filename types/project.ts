@@ -257,7 +257,7 @@ export interface EndUser {
   /** List: the latest device only. Profile: every device. */
   installations?: Array<{ installationId?: string; platform: string | null; osVersion?: string | null; appVersion?: string | null; deviceModel?: string | null; pushPermission?: string | null; lastActiveAt?: string | null }>;
   /** List: the active one only. */
-  pushSubscriptions?: Array<{ id?: string; provider: string; active?: boolean; permission: string | null; lastSeenAt?: string | null }>;
+  pushSubscriptions?: Array<{ id?: string; provider: string; active?: boolean; permission: string | null; lastSeenAt?: string | null; invalidatedAt?: string | null; installation?: { installationId: string } }>;
 }
 
 export type EndUserStatus = "active" | "logged_out" | "deleted" | "anonymous";
@@ -303,7 +303,7 @@ export interface UserProfile extends EndUser {
   device?: Record<string, unknown> | null;
   push?: Record<string, unknown> | null;
   installations?: Array<{ installationId: string; platform: string | null; osVersion?: string | null; appVersion?: string | null; deviceModel?: string | null; pushPermission?: string | null; lastActiveAt?: string | null }>;
-  pushSubscriptions?: Array<{ id: string; provider: string; active: boolean; permission: string | null; lastSeenAt?: string | null }>;
+  pushSubscriptions?: Array<{ id: string; provider: string; active: boolean; permission: string | null; lastSeenAt?: string | null; invalidatedAt?: string | null; installation?: { installationId: string } }>;
   reachable?: boolean;
   audienceGroups?: Array<{ id: string; name: string }>;
   properties?: Record<string, unknown> | null;

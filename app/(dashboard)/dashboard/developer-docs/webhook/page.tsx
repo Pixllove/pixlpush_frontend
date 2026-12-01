@@ -30,7 +30,19 @@ const responseExample = `{
         "platform": "ios",
         "email_consent": true,
         "push_consent": true
-      }
+      },
+      "devices": [
+        {
+          "push_token": "<the stored FCM registration token>",
+          "push_provider": "fcm",
+          "platform": "android",
+          "device_model": "Pixel 9",
+          "os_version": "16",
+          "app_version": "2.1.0",
+          "push_permission": "granted",
+          "last_active_at": "2026-11-24T09:58:00Z"
+        }
+      ]
     },
     {
       "id": "msg_2001_opened",
@@ -86,6 +98,7 @@ const fields = [
   [<code key="custom_user_id">custom_user_id</code>, "Optional", "Your application's user id. When provided and non-empty, it takes precedence over user_id."],
   [<code key="time">time</code>, "Required in feed", "Event occurrence time as an ISO date, Unix seconds, or Unix milliseconds."],
   [<code key="user">user</code>, "Recommended", "The user’s current profile as flat scalar values. See Profile fields. Send it on every event; only keys you include are changed."],
+  [<code key="devices">devices</code>, "Recommended", "The user’s complete current device list. Each device needs push_token and push_provider (fcm or apns). Optional: platform (ios, android, web), device_model, os_version, app_version, push_permission (granted, denied, provisional, not_determined) and last_active_at. Maximum 20. Tokens no longer in the list are removed; leave the key out to change nothing."],
   [<code key="properties">properties</code>, "Optional", "Flat event properties with string, number, boolean, or null values."],
   [<code key="product_id">product_id</code>, "Conditional", "Required for subscription and trial lifecycle events."],
   [<code key="expires_at">expires_at</code>, "Optional", "Entitlement access end time. transaction.expires is also accepted."],
@@ -116,6 +129,7 @@ const lifecycleEvents = [
   ["Cancellation and access", "subscription_canceled, subscription_cancelled, subscription_renew_restored, will_renew, subscription_expired, subscription_refunded, in_app_refunded, subscription_revoked"],
   ["Billing retry", "subscription_billing_retry, subscription_billing_retry_entered"],
   ["Account and segments", "account_paused, account_resumed, account_deleted, segment_entered, segment_exited"],
+  ["Profile only", "user_updated (updates user and devices; no activity, event or journey)"],
   ["History (optional)", "message_sent, message_delivered, message_opened, message_clicked, message_bounced, message_failed, message_unsubscribed, message_complained, journey_step_entered"],
 ];
 
@@ -174,7 +188,7 @@ export default function WebhookDeveloperDocsPage() {
 
       <Section id="pagination" title="Request parameters and pagination">
         <DataTable headers={["Parameter", "Meaning"]} rows={[
-          [<code key="limit">limit</code>, `Events per request. PixlPush asks for ${FEED_FETCH_SIZE} at a time and follows next, reading up to ${FEED_PAGE} events per 2-minute cycle until it reaches your last page. Never return more than limit events, and keep each page under ${FEED_MAX_MB} MB. Use limit as-is in your database LIMIT; do not cap or hardcode a page size.`],
+          [<code key="limit">limit</code>, `Events per request. PixlPush asks for ${FEED_FETCH_SIZE} at a time and follows next until it reaches your last page. Never return more than limit events, and keep each page under ${FEED_MAX_MB} MB. Use limit as-is in your database LIMIT; do not cap or hardcode a page size. Reject only a value that is not a positive integer.`],
           [<code key="since">since</code>, "ISO timestamp checkpoint. Filter inclusively so events at the boundary are not lost."],
           [<code key="cursor">cursor</code>, "Opaque cursor returned in next. Use it to continue the same query on the next page."],
         ]} />
@@ -200,7 +214,8 @@ export default function WebhookDeveloperDocsPage() {
 
       <Section id="profile" title="Profile fields">
         <DataTable headers={["Key inside user", "What to send"]} rows={profileFields} code={false} minWidth={760} />
-        <Body><p>Send the user’s current profile on every event. A key you leave out never clears anything, so you can send only what you have. Push permission and push tokens come from the PixlPush SDK in your app; from the server, send <code>push_consent</code> and <code>platform</code>.</p></Body>
+        <Body><p>Send the user’s current profile on every event. A key you leave out never clears anything, so you can send only what you have. Put push tokens in <code>devices</code>, next to <code>user</code>, never inside it. PixlPush stores them but sends to them only after <code>push_consent: true</code>, or once the PixlPush SDK registers the device; what the SDK reports always wins. FCM tokens work only if PixlPush uses the same Firebase project as your app. OneSignal, Expo and browser push ids cannot be transferred. An invalid device is skipped; the rest of the event still syncs.</p></Body>
+        <Body><p>Use <code>user_updated</code> for users without other events and for changed profiles or tokens. Its <code>time</code> is the moment of the change and its id is <code>user_&lt;userId&gt;_&lt;change time&gt;</code>. Avoid a timestamp that moves on every request, which would send the same users again and again.</p></Body>
         <Callout title="Consent is never guessed">Only <code>email_consent</code> and <code>push_consent</code> change consent, and only when the key is present. Do not send <code>false</code> for users who were never asked.</Callout>
       </Section>
 
