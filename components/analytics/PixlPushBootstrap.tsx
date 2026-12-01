@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState } from 'react';
+import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
 import { PixlPushProvider, usePixlPush } from '@pixlpush/web/react';
 import { PixlPush } from '@pixlpush/web';
 import pixlpushPackage from '@pixlpush/web/package.json';
@@ -85,7 +86,10 @@ export default function PixlPushBootstrap({ children }: { children: React.ReactN
     }}>
       <PixlPushAvailableContext.Provider value>
         <PixlPushConsentContext.Provider value={activeConsent}>
-          <PixlPushRuntime consent={activeConsent}>{children}</PixlPushRuntime>
+          <PixlPushRuntime consent={activeConsent}>
+            {children}
+            <WebPushPermissionPrompt />
+          </PixlPushRuntime>
         </PixlPushConsentContext.Provider>
       </PixlPushAvailableContext.Provider>
     </PixlPushProvider>
@@ -162,6 +166,77 @@ function PixlPushRuntime({ children, consent }: { children: React.ReactNode; con
   }, [account?.email, account?.id, account?.name, consent.email, isSuccess, pixlpush]);
 
   return <>{children}</>;
+}
+
+/**
+ * Browsers require a user gesture before showing their native notification
+ * permission prompt. This pre-prompt can appear after reload, then the button
+ * below invokes the SDK from that gesture.
+ */
+function WebPushPermissionPrompt() {
+  const pixlpush = usePixlPush();
+  const consent = usePixlPushConsent();
+  const [open, setOpen] = useState(false);
+  const [requesting, setRequesting] = useState(false);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    const syncPermission = () => {
+      const permission = pixlpush.getPushPermission();
+      setOpen(permission === 'default' && pixlpush.isPushSupported());
+      if (permission !== 'default') setMessage('');
+    };
+
+    syncPermission();
+    return pixlpush.onPushPermissionChange((permission) => {
+      setOpen(permission === 'default' && pixlpush.isPushSupported());
+      if (permission !== 'default') setMessage('');
+    });
+  }, [pixlpush]);
+
+  const allowNotifications = async () => {
+    setRequesting(true);
+    setMessage('');
+    try {
+      await pixlpush.setConsent({ analytics: true, email: consent?.email ?? false, push: true });
+      const permission = await pixlpush.requestPushPermission();
+      if (permission === 'granted') {
+        setOpen(false);
+        console.info('[PixlPush SDK] Browser notification permission granted; push subscription requested.');
+      } else if (permission === 'denied') {
+        setOpen(false);
+        setMessage('Notifications are blocked for this site. Change the permission in Chrome site settings, then reload.');
+      } else if (permission === 'unsupported') {
+        setOpen(false);
+        setMessage('Web Push is not supported in this browser or page context.');
+      } else {
+        setMessage('Chrome did not grant permission. Try again from this button or check the site permission in Chrome.');
+      }
+    } catch (error) {
+      setMessage('The push permission request failed. Check the PixlPush SDK error in the browser console.');
+      console.error('[PixlPush SDK] Could not request browser push permission', error);
+    } finally {
+      setRequesting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onClose={() => setOpen(false)} aria-labelledby="web-push-permission-title">
+      <DialogTitle id="web-push-permission-title">Allow browser notifications?</DialogTitle>
+      <DialogContent>
+        <DialogContentText>
+          Turn on notifications to receive PixlPush web push messages in this browser. Chrome will ask you to allow them.
+        </DialogContentText>
+        {message && <DialogContentText color="error" sx={{ mt: 1.5 }}>{message}</DialogContentText>}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={() => setOpen(false)} disabled={requesting}>Not now</Button>
+        <Button onClick={() => void allowNotifications()} disabled={requesting} variant="contained">
+          {requesting ? 'Requesting…' : 'Allow notifications'}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
 }
 
 function readCookieYesConsent(): Consent | null {
