@@ -23,11 +23,14 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     // The email page may mark <html> before hydration (an editor being restored); that is not a mismatch.
     <html lang="en" className={manrope.variable} suppressHydrationWarning>
       <body>
-        <Script
-          id="cookieyes"
-          src="https://cdn-cookieyes.com/client_data/26d76afcda9769bedc96bd25244de17d/script.js"
-          strategy="afterInteractive"
-        />
+        {/* CookieYes throws on any domain but its registered one, so not on a dev machine. */}
+        {process.env.NODE_ENV === 'production' && (
+          <Script
+            id="cookieyes"
+            src="https://cdn-cookieyes.com/client_data/26d76afcda9769bedc96bd25244de17d/script.js"
+            strategy="afterInteractive"
+          />
+        )}
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Skeleton, Stack, TextField, Typography } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PixlPush } from '@pixlpush/web';
 import { useCurrentUser } from '@/hooks/auth/use-current-user';
 import { useActiveProject } from '@/hooks/projects/use-active-project';
 import { billingApi } from '@/lib/projects/api';
@@ -34,7 +35,10 @@ export default function AccountProfile({ section = 'all', showCompanyHeading = t
   const deleteAccount = useMutation({
     mutationFn: () => authApi.deleteMe(confirmEmail.trim()),
     onMutate: () => { trackProfileAction('delete_account', 'started'); trackNamedWebsiteEvent('profile_account_deletion_started'); },
-    onSuccess: () => { trackProfileAction('delete_account', 'succeeded'); trackNamedWebsiteEvent('profile_account_deletion_succeeded'); window.location.assign('/login?deleted=1'); },
+    onSuccess: () => { trackProfileAction('delete_account', 'succeeded'); trackNamedWebsiteEvent('profile_account_deletion_succeeded'); 
+      // Queued in storage and retried, so a slow network never holds the redirect.
+      void Promise.race([PixlPush.deleteUser(), new Promise((resolve) => setTimeout(resolve, 2000))]).then(() => window.location.assign('/login?deleted=1'));
+    },
     onError: (cause) => {
       trackProfileAction('delete_account', 'failed', { error_category: analyticsErrorCategory(cause) });
       trackNamedWebsiteEvent('profile_account_deletion_failed', { error_category: analyticsErrorCategory(cause) });

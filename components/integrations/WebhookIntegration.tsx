@@ -185,18 +185,26 @@ export default function WebhookIntegration() {
   }, []);
   const overdueMs = connected?.syncEnabled && connected.nextSyncAt ? now - new Date(connected.nextSyncAt).getTime() : -1;
   const applying = connected?.applying ?? 0;
-  // Plan limit: toast when rejections first appear and whenever the number grows (not on every poll).
+  // Plan limit: toast while the plan is full and more users start waiting (not on every poll). Profiles
+  // rejected under an earlier, smaller plan are re-queued on their own, so they never mean "full".
   const planLimited = connected?.planLimited ?? 0;
+  const limitReached = Boolean(connected?.limitReached);
+  const waiting = (connected?.waiting ?? 0) + planLimited;
   const [planToastAt, setPlanToastAt] = useState(0);
   const [planToastOpen, setPlanToastOpen] = useState(false);
   useEffect(() => {
-    if (planLimited > planToastAt) {
-      setPlanToastAt(planLimited);
+    if (!limitReached) {
+      setPlanToastAt(0);
+      setPlanToastOpen(false);
+    } else if (waiting > planToastAt) {
+      setPlanToastAt(waiting);
       setPlanToastOpen(true);
     }
-  }, [planLimited, planToastAt]);
-  const limitReached = Boolean(connected?.limitReached);
-  const busySync = !limitReached && (syncNow.isPending || Boolean(connected?.fetching) || applying > 0 || Boolean(connected?.importing && connected.syncEnabled) || (overdueMs >= 0 && overdueMs < 90_000));
+  }, [limitReached, waiting, planToastAt]);
+  const syncPaused = Boolean(connected?.syncPaused);
+  // The import stopped on an error (shown below the button) and nothing is running: not "Importing".
+  const importPaused = Boolean(connected?.importing && connected.syncEnabled && connected.lastError && !connected.fetching && applying === 0);
+  const busySync = !syncPaused && (importPaused ? syncNow.isPending : syncNow.isPending || Boolean(connected?.fetching) || applying > 0 || Boolean(connected?.importing && connected.syncEnabled) || (overdueMs >= 0 && overdueMs < 90_000));
   const status = integrationStatus(settings);
   const [url, setUrl] = useState("");
   const [token, setToken] = useState("");
@@ -304,7 +312,7 @@ export default function WebhookIntegration() {
           sx={{ width: "100%", alignItems: "center" }}
         >
           <AlertTitle sx={{ mb: 0.25 }}>Plan limit reached</AlertTitle>
-          Sync is paused because your plan&apos;s user limit is full. Upgrade to resume syncing.
+          Your plan&apos;s reachable-user limit is full. New users are imported and wait until you upgrade.
         </Alert>
       </Snackbar>
       {error && (
@@ -559,10 +567,11 @@ export default function WebhookIntegration() {
                         }
                         sx={{ alignItems: "center", borderRadius: 1.5 }}
                       >
-                        <AlertTitle sx={{ mb: 0.25 }}>Sync paused: plan limit reached</AlertTitle>
-                        Your plan&apos;s user limit is full
-                        {planLimited > 0 ? `, so ${planLimited.toLocaleString()} new users from your server were not added` : ""}.
-                        Upgrade to resume syncing. It picks up automatically where it left off.
+                        <AlertTitle sx={{ mb: 0.25 }}>{syncPaused ? "Sync paused: plan limit reached" : "Plan limit reached"}</AlertTitle>
+                        {waiting > 0 ? `${waiting.toLocaleString()} users are waiting for a bigger plan. ` : ""}
+                        {syncPaused
+                          ? "No more users can wait, so sync is paused. Upgrade to continue."
+                          : "Sync keeps running: new users are imported but can't be messaged. When you upgrade, the oldest become reachable automatically."}
                       </Alert>
                     )}
                     {connected && (
@@ -581,13 +590,15 @@ export default function WebhookIntegration() {
                               sx={{ minWidth: 0 }}
                             >
                               <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: { sm: "nowrap" } }}>
-                                {connected.importing ? "Importing · last batch" : "Last synced"}: {lastSyncAt
+                                {importPaused ? "Import paused · last batch" : connected.importing ? "Importing · last batch" : "Last synced"}: {lastSyncAt
                                   ? formatUserDateTime(lastSyncAt)
                                   : "Waiting for first sync"}
                               </Typography>
                               <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: { sm: "nowrap" } }}>
-                                {limitReached
+                                {syncPaused
                                   ? "Next sync: paused until you upgrade"
+                                  : importPaused
+                                  ? "Next sync: continues automatically"
                                   : connected.importing && connected.syncEnabled
                                   ? "Next sync: runs continuously until your history is imported, then every 2 minutes"
                                   : `Next sync: ${nextSyncAt ? formatUserTime(nextSyncAt) : "Paused"}`}
@@ -604,11 +615,13 @@ export default function WebhookIntegration() {
                               size="small"
                               variant="outlined"
                               disabled={!canEdit || !connected.syncEnabled || busySync}
-                              onClick={() => (limitReached ? setPlanToastOpen(true) : run(() => syncNow.mutateAsync()))}
+                              onClick={() => (syncPaused ? setPlanToastOpen(true) : run(() => syncNow.mutateAsync()))}
                               startIcon={busySync ? <CircularProgress size={16} color="inherit" /> : undefined}
                               sx={{ minWidth: 104, minHeight: 36, whiteSpace: "nowrap" }}
                             >
-                              {limitReached
+                              {importPaused
+                                ? busySync ? "Syncing…" : "Sync now"
+                                : syncPaused
                                 ? "Sync now"
                                 : connected.importing && connected.syncEnabled
                                 ? applying > 0 ? `Importing · ${applying.toLocaleString()} to apply` : "Importing…"

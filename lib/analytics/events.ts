@@ -1,4 +1,5 @@
 import { logFirebaseEvent, type FirebaseEventProperties } from './firebase';
+import { trackPixlPushEvent } from './pixlpush';
 
 export type WebsiteAnalyticsEvents = {
   pricing_interval_changed: { interval: 'month' | 'year'; source: string };
@@ -105,6 +106,7 @@ export function trackWebsiteEvent<Name extends keyof WebsiteAnalyticsEvents>(
   properties: WebsiteAnalyticsEvents[Name],
 ) {
   logFirebaseEvent(name, properties as FirebaseEventProperties);
+  trackPixlPushEvent(name, properties);
 }
 
 /**

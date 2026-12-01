@@ -370,8 +370,13 @@ export function Recipes({ base }: WebGuideProps) {
       <CodeBlock code={code.permissionButton} filename="src/components/NotificationsButton.tsx" />
       <Body>Show it where turning notifications on makes sense (after a purchase, on an order page, in settings) rather than on first load: browsers block sites that prompt too early.</Body>
     </Section>
+    <Section id="prompt-after-login" title="Ask right after login (optional)">
+      <Body>The SDK never prompts on its own. If you want the browser’s Allow popup for signed-in users, render this once inside the provider. It asks on load in Chrome and Edge, and on the first click in Safari and Firefox.</Body>
+      <CodeBlock code={code.promptAfterLogin} filename="src/components/PromptAfterLogin.tsx" />
+      <Callout tone="warning" title="Use it sparingly">Browsers may silence a site whose popup is dismissed repeatedly, and a visitor who blocks it can only undo that in the browser’s site settings. A button is safer.</Callout>
+    </Section>
     <Section id="in-app" title="Connect an existing inbox">
-      <Body>The service worker displays the browser notification and sends the received event to an open tab. If the site already has an inbox, update it quietly from that event; do not show another toast for the same notification.</Body>
+      <Body>The service worker displays the browser notification and sends the received event to an open tab. If the site already has an inbox, update it quietly from that event; do not show another toast for the same notification. The event reaches open tabs only, so a push that arrives while your site is closed is shown but not added.</Body>
       <CodeBlock code={code.inAppToast} filename="src/components/PixlPushInboxSync.tsx" />
       <Callout tone="warning" title="Attribute existing inbox clicks">Call <code>openNotification(n)</code> once when a user opens an inbox item. It records the campaign or journey open and closes the matching system notification.</Callout>
     </Section>
@@ -409,7 +414,8 @@ export function LocalDevelopment() {
       <List items={[<>New anonymous visitor: DevTools → Application → Storage → <b>Clear site data</b>.</>, "Permission prompt again: click the lock icon in the address bar → Notifications → Reset (or Ask).", "Fresh service worker: Application → Service workers → Unregister, then reload."]} />
     </Section>
     <Section id="macos" title="Nothing shows on macOS?">
-      <Body>Check <b>System Settings → Notifications → your browser</b> is allowed, and that Focus / Do Not Disturb is off. Chrome also groups notifications in Notification Centre.</Body>
+      <Body>Check <b>System Settings → Notifications → your browser</b> is allowed, and that Focus / Do Not Disturb is off. Chrome also groups notifications in Notification Centre. “Sent” in PixlPush means the push service accepted it; this lists what the browser actually received:</Body>
+      <CodeBlock code={"const reg = await navigator.serviceWorker.getRegistration('/pixlpush/');\nconsole.table((await reg.getNotifications()).map((n) => ({ title: n.title, body: n.body })));"} />
     </Section>
   </>;
 }
