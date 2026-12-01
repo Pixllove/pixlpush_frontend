@@ -63,6 +63,204 @@ const en = {
       button: 'Create your free account',
       note: 'No credit card required · Set up in minutes',
     },
+    product: {
+      hero: { eyebrow: 'THE PIXLPUSH PLATFORM', titlePrefix: 'Customer engagement,', titleAccent: 'connected.', description: 'One product workspace to turn customer signals into relevant campaigns, adaptive journeys and measurable learning.', explore: 'Explore PixlPush', seeInside: 'See what’s inside', assuranceEmail: 'EMAIL', assurancePush: 'PUSH', assuranceJourneys: 'JOURNEYS', assuranceAnalytics: 'ANALYTICS', underlayLeft: 'ONE OPERATING SPACE', underlayRight: 'CUSTOMER SIGNALS → MEANINGFUL EXPERIENCES', previewAria: 'PixlPush Analytics dashboard preview with illustrative sample values', previewAlt: 'PixlPush Analytics dashboard with illustrative sample metrics, campaign performance, and engagement charts' },
+      capabilities: {
+        eyebrow: 'THE PRODUCT, AT WORK', title: 'Everything your team needs to move from signal to relationship.', description: 'Bring the essential parts of customer engagement together, without losing sight of the person behind each event.',
+        items: [
+          { title: 'Campaigns that know the context', copy: 'Compose coordinated email and push campaigns around the person, their behavior and the moment—not just a send date.', details: ['Email and push in one workspace', 'Personalized content and delivery', 'Clear campaign-level reporting'] },
+          { title: 'Audiences built from real signals', copy: 'Bring profile attributes, product events and engagement into reusable audiences your team can understand and act on.', details: ['Behavior and lifecycle criteria', 'Reusable audience definitions', 'Audience context for each journey'] },
+          { title: 'Journeys that adapt as people move', copy: 'Connect triggers, conditions, wait steps and exits to create useful experiences from first session through retention.', details: ['Event-based entry points', 'Branching and wait conditions', 'Goals, exits and re-entry rules'] },
+          { title: 'Insights that close the loop', copy: 'See delivery and engagement signals alongside the journeys that created them, then use what you learn to improve.', details: ['Delivery and engagement metrics', 'Journey and channel comparison', 'A clearer view of what to refine'] },
+        ],
+      },
+      workflow: { eyebrow: 'A CONNECTED OPERATING MODEL', title: 'One continuous customer loop.', description: 'Less handoff between tools. More continuity between what customers do and what your team does next.', steps: [
+        { title: 'Capture the signal', text: 'Understand what a customer did and where they are in the lifecycle.' },
+        { title: 'Choose the audience', text: 'Use customer attributes and behavior to decide who needs what.' },
+        { title: 'Coordinate the journey', text: 'Deliver a timely message through email or push.' },
+        { title: 'Learn and improve', text: 'Review engagement and tune the experience over time.' },
+      ] },
+      intelligence: { eyebrow: 'INTELLIGENCE THAT SUPPORTS THE TEAM', title: 'Make better moves with clearer context.', copy: 'PixlPush helps teams understand engagement and act on it—from adapting journeys to localizing messages and reviewing what’s working.', cta: 'See how the platform works', panelLabel: 'PIXLPUSH ASSIST', ready: '● READY', panelIntro: 'Ideas grounded in your engagement context.', suggestions: [
+        { title: 'Find a journey opportunity', text: 'Review where users pause during onboarding.' },
+        { title: 'Adapt for every audience', text: 'Prepare relevant copy for each language and segment.' },
+        { title: 'Learn from campaign results', text: 'Compare delivery and engagement across channels.' },
+      ], disclaimer: 'Suggestions are designed to support—not replace—team decisions.' },
+      cta: { eyebrow: 'YOUR CUSTOMER ENGAGEMENT STACK, IN ONE PLACE', title: 'Build the next chapter of your customer lifecycle.', description: 'Bring your team’s signals, messaging and measurement into PixlPush.', button: 'Get started with PixlPush' },
+    },
+    useCases: {
+      hero: {
+        kicker: 'USE CASES · CUSTOMER LIFECYCLE',
+        titlePrefix: 'Every growth challenge starts with a',
+        titleAccent: 'moment.',
+        description: 'A user gets stuck. An active customer goes quiet. A renewal is coming up. Find the moments that matter to your business—and explore ways to respond with more relevance.',
+        getUsersStarted: 'Get users started',
+        recoverIntent: 'Recover intent',
+        retainCustomers: 'Retain customers',
+        explorePlaybooks: 'EXPLORE THE PLAYBOOKS',
+        marquee: ['ONBOARDING', 'FEATURE ADOPTION', 'RE-ENGAGEMENT', 'CONVERSION', 'WIN-BACK'],
+      },
+      library: {
+        eyebrow: 'THE PLAYBOOK LIBRARY',
+        title: 'Find your starting point.',
+        description: 'Use these common scenarios as a starting point. Your audience, timing and journey rules stay in your team’s hands.',
+        moment: 'THE MOMENT',
+        response: 'A THOUGHTFUL RESPONSE',
+        footnote: 'One audience. One timely message. One better-informed next step.',
+      },
+      groups: [
+        {
+          label: 'ACTIVATION & ADOPTION',
+          title: 'Help users find their “aha” moment.',
+          intro: 'The first sessions set the tone. Give new users a clearer path to value, and help existing customers discover what they can do next.',
+          cases: [
+            { title: 'Onboarding stalls', when: 'A new user signs up but hasn’t completed setup.', action: 'Send a helpful, well-timed nudge that guides them toward the next useful action.', tag: 'New users' },
+            { title: 'A feature goes undiscovered', when: 'A user has not tried a capability relevant to them.', action: 'Introduce the feature in context, based on the user’s activity and lifecycle stage.', tag: 'Feature adoption' },
+          ],
+        },
+        {
+          label: 'ENGAGEMENT & CONVERSION',
+          title: 'Reconnect when intent starts to fade.',
+          intro: 'Respond to meaningful behavior—not just a calendar reminder. Build targeted journeys around drop-off, inactivity and unfinished intent.',
+          cases: [
+            { title: 'Activity drops off', when: 'A previously active user becomes quiet.', action: 'Create a re-engagement audience and reach out with a relevant reason to return.', tag: 'Re-engagement' },
+            { title: 'An important action is abandoned', when: 'A user starts a key action but does not finish it.', action: 'Use a reminder to bring them back to where they left off.', tag: 'Abandoned action' },
+            { title: 'A plan is viewed, but not chosen', when: 'A user shows purchase intent without completing checkout.', action: 'Follow up with clear, contextual information across email or push.', tag: 'Conversion' },
+          ],
+        },
+        {
+          label: 'SUBSCRIPTION & RETENTION',
+          title: 'Make the next chapter feel relevant.',
+          intro: 'Subscription changes are important customer moments. Use status and timing to shape more considered renewal and win-back communication.',
+          cases: [
+            { title: 'A subscription is cancelled', when: 'A customer changes or ends their subscription.', action: 'Acknowledge the change and tailor follow-up to the customer’s situation.', tag: 'Cancellation' },
+            { title: 'A subscription has expired', when: 'A former subscriber may be ready to return.', action: 'Reconnect with a timely invitation that reflects their previous relationship with your product.', tag: 'Win-back' },
+          ],
+        },
+      ],
+      cta: {
+        ariaLabel: 'Getting started with customer journeys',
+        kicker: 'START WITH WHAT MATTERS NOW',
+        title: 'You don’t need to fix everything at once.',
+        description: 'Choose one customer moment, build a journey around it, and learn what to improve next.',
+        button: 'Start with PixlPush',
+      },
+      finalCta: {
+        title: 'Make the next customer moment count.',
+        description: 'Bring your product signals and customer journeys together in one workspace built for digital teams.',
+      },
+    },
+    resources: {
+      hero: {
+        eyebrow: 'RESOURCES',
+        title: 'Practical ideas for better retention.',
+        description: 'Playbooks, product thinking and lifecycle inspiration for teams building digital products.',
+      },
+      room: {
+        eyebrow: 'THE RESOURCE ROOM',
+        title: 'A smarter way to think about engagement.',
+      },
+      cards: [
+        { tag: 'GUIDE', title: 'The retention operating system', description: 'A practical framework for turning product behavior into repeatable growth.' },
+        { tag: 'PLAYBOOK', title: 'Seven journeys every subscription product needs', description: 'The moments that make activation, renewal and win-back measurable.' },
+        { tag: 'INSIGHT', title: 'Why generic campaigns stop working', description: 'How context creates relevance — and relevance earns attention.' },
+      ],
+      readResource: 'Read resource →',
+      cta: 'Want retention ideas specific to your product?',
+    },
+    industries: {
+      gaming: {
+        name: 'Gaming', tag: 'FOR GAME DEVELOPERS & PUBLISHERS', titlePrefix: 'Turn player signals into', titleAccent: 'the next great session.', intro: 'Welcome new players, build habits around the moments they enjoy and bring lapsed players back with timely, behavior-based messaging.', imageAlt: 'A connected player journey with lifecycle touchpoints', imageLabel: 'PLAYER JOURNEY', imageTitle: 'From first launch to next session', metric: '01', metricLabel: 'PLAYER ONBOARDING',
+        proof: ['Player lifecycle journeys', 'Event-based audience groups', 'Push and email in one flow'],
+        sections: [
+          { title: 'Help players reach their first win.', body: 'Guide new players through tutorials, account setup and the first moments that make a game click.', label: 'Onboarding' },
+          { title: 'Bring the right players back.', body: 'Use activity and lifecycle signals to reconnect with players after a quiet spell or an unfinished session.', label: 'Re-engagement' },
+          { title: 'Make live moments count.', body: 'Coordinate event announcements, new content and relevant offers for the players most likely to care.', label: 'Live operations' },
+        ],
+        visual: { liveEvent: 'LIVE EVENT', eventSubtitle: 'New challenge unlocked', level: 'LVL', squadTitle: 'Your squad is back online', squadSubtitle: '2 friends started a new run', caption: 'A game world that keeps moving' },
+        ribbon: { signal: 'UNDERSTAND THE SIGNAL', audience: 'REACH THE RIGHT AUDIENCE', learning: 'KEEP LEARNING' },
+        section: { eyebrow: 'BUILT FOR GAMING', title: 'The moments that move your industry.', body: 'Bring audience context and customer communication together in one connected lifecycle.' },
+        article: { audienceStep: 'Gaming audience · journey step {{step}}', audience: 'Audience', behaviorGroup: 'Behavior-based group', channels: 'Channels', pushEmail: 'Push + email', exploreJourney: 'Explore the journey' },
+        platform: { eyebrow: 'ONE CONNECTED WORKSPACE', title: 'From audience insight to messages that matter.', body: 'Use product signals and audience groups to coordinate email, push notifications and automated journeys—with performance insights to guide what comes next.', cta: 'See the PixlPush platform' },
+        actions: { startFree: 'Start for free', explorePlatform: 'Explore the platform' },
+        panel: { audienceInsight: 'Audience insight', behaviorSignals: 'Behavior and lifecycle signals connected', ready: 'READY', channels: 'CHANNELS', pushEmail: 'Push + email', journeyStatus: 'JOURNEY STATUS', active: 'Active', learning: 'Learning', nextStep: 'A more relevant next step', nextStepBody: 'Build a journey around the audience goal.' },
+      },
+    },
+    pricing: {
+      hero: {
+        title: 'Plans that start free and grow with the people you can reach.',
+        description: 'Start with a focused Project, then upgrade as your audience and retention program become more valuable.',
+      },
+      monthly: 'Monthly', yearly: 'Yearly', monthShort: 'mo', yearShort: 'yr', save: 'Save {{percent}}%',
+      custom: 'Custom', unlimited: 'Unlimited', recommended: 'RECOMMENDED', choosePlan: 'Choose plan', startFree: 'Start for free', talkToSales: 'Talk to Sales', noCreditCard: 'No credit card required', estimateCost: 'Estimate your cost', whatsIncluded: 'What’s included',
+      aria: { billingInterval: 'Billing interval', currency: 'Currency', estimateBillingInterval: 'Estimate billing interval' },
+      plans: {
+        free: { label: 'Free', tag: 'Start simple', summary: 'For teams starting with retention', features: ['2,000 reachable users', '10,000 emails incl.', 'Unlimited push notifications', '1 active Journey', '5 lifecycle segments', '5 audience groups', '100 AI Credits / month'] },
+        starter: { label: 'Starter', tag: 'For growing teams', summary: 'For small teams optimizing growth', features: ['5,000 reachable users', '20,000 emails incl.', 'Unlimited push notifications', '5 active Journeys', 'Journey Conditions & Branching', '10 lifecycle segments', '10 audience groups', '500 AI Credits / month'] },
+        pro: { label: 'Pro', tag: 'For scaling teams', summary: 'For fast growing products', features: ['10,000 reachable users', 'Unlimited emails', 'Unlimited push notifications', '20 active Journeys', 'Advanced Journey Automation', '20 lifecycle segments', '20 audience groups', '2,000 AI Credits / month', 'Webhook'] },
+        enterprise: { label: 'Enterprise', tag: 'Tailored partnership', summary: 'For teams with 120k+ users.', features: ['Custom reachable users', 'Custom journey limits', 'Custom integrations', 'Advanced permissions', 'SSO / SAML', 'SLA & priority support', 'Custom onboarding', 'Talk to Sales'] },
+      },
+      calculator: {
+        title: 'Your cost breakdown', description: 'Use your mobile audience and monthly email volume to find the right plan.', audience: 'Your audience', reachableUsers: 'Reachable users', reachableUsersEmailPush: 'Reachable users for Email and Push', email: 'Email', emailSends: 'Number of email sends', customOffer: 'Need a more customized offer?', costDetails: 'Cost details', planLabel: '{{plan}} plan', freeIncludes: 'Includes 2,000 users · 10,000 emails / month', platformCost: 'Platform cost', annualDiscount: 'Annual discount', includedWith: 'Included with {{plan}}', additionalReachableUsers: 'Additional reachable users', pushNotifications: 'Push notifications', estimatedMonthlyCost: 'Estimated cost per month', premiumSupport: 'PREMIUM SUPPORT', premiumSupportDescription: 'Talk to us for volume-based discounting, support packages, custom contracts, and more', premiumSupportCta: 'Talk to a product specialist', billingNote: 'Additional Reachable Users and email overages are billed monthly in arrears. Annual discounts apply to the base plan only.',
+      },
+      tooltips: {
+        freePlatform: 'The Free plan has no platform charge and includes up to 2,000 reachable users and 10,000 email sends per month.',
+        annualPlatform: '{{plan}} annual platform fee: {{annual}} per year, shown here as {{monthly}} per month equivalent.',
+        monthlyPlatform: '{{plan}} platform subscription: {{monthly}} per month.',
+        reachableUsersEntered: 'You entered {{count}} reachable users. Each person is counted only once, even if they can be reached by both email and push.',
+        additionalReachableUsers: '{{additional}} users are above the {{included}} included in {{plan}}. The overage rate is {{rate}} per additional user, for an estimated {{total}}.',
+        noAdditionalReachableUsers: 'Your {{plan}} plan includes up to {{included}} reachable users. There is no additional reachable-user charge at this usage.',
+        pushNotifications: 'Push notifications are unlimited within your Reachable User allowance and subject to fair-use and abuse-prevention policies.',
+        proEmail: 'Pro includes unlimited email sends per month at no additional charge.',
+        emailOverage: '{{plan}} includes {{included}} email sends per month. {{additional}} additional sends are charged at {{rate}} per 1,000 sends, for an estimated {{total}}.',
+        emailIncluded: '{{plan}} includes up to {{included}} email sends per month at no additional charge.',
+        monthlyEquivalent: 'Monthly equivalent of the {{plan}} annual plan, including any reachable-user and email overage charges.',
+        estimatedMonthlyTotal: 'Estimated monthly total: platform cost plus any additional reachable-user and email-send charges.',
+      },
+      values: { included: 'Included', limited: 'Limited', not_included: 'Not included', custom: 'Custom', upgrade: 'Upgrade', basic: 'Basic', advanced: 'Advanced', partial: 'Partial', priority: 'Priority', optional: 'Optional', unlimited: 'Unlimited', multiple: 'Multiple', '1': '1', '3': '3', '5': '5', '10': '10', '20': '20', '2_000': '2,000', '5_000': '5,000', '10_000': '10,000', '20_000': '20,000', '25_000': '25,000', '50_000': '50,000', '250_000': '250,000', '1_000_000': '1,000,000', '100': '100', '500': '500', '0_01': '$0.01', '0_008': '$0.008', talk_to_sales: 'Talk to Sales', starterEmailAllowance: '20,000\n+ $1 / 1,000 additional emails', freeEventAllowance: '50,000', starterEventAllowance: '250,000' },
+      comparison: {
+        title: 'Comprehensive feature breakdown', description: 'Compare the features and benefits of each PixlPush plan.', feature: 'Feature', showAll: 'Show all features', showFewer: 'Show fewer features',
+        groups: [
+          { label: 'Usage & Reachability', description: 'The audience size, events, email volume, and push capacity available to your workspace.', rows: [
+            { label: 'Reachable Users included', description: 'The number of people your plan can reach through supported channels such as mobile push.' }, { label: 'Additional Reachable User', description: 'The charge applied to each reachable person above the plan allowance.' }, { label: 'Custom App Events / month', description: 'The monthly number of custom app log events your app can send to PixlPush. These events can be used to build audiences, trigger journeys, personalize messages, and measure behavior.' }, { label: 'Emails / month', description: 'Free includes 10,000 emails, Starter includes 20,000 and charges $1 per additional 1,000 emails; Pro includes unlimited emails.' }, { label: 'Mobile Push Notifications', description: 'Mobile push messages are unlimited within your Reachable User allowance and subject to fair-use protections.' },
+          ] },
+          { label: 'Journeys & Automation', description: 'Tools for building automated customer journeys with triggers, steps, conditions, and branching.', rows: [
+            { label: 'Active Journeys', description: 'The number of automated journeys that can be active and running at the same time.' }, { label: 'Journey Steps', description: 'The actions, waits, messages, and decisions that can be placed inside an automated journey.' }, { label: 'Basic Automations', description: 'Core automation actions for sending messages and responding to customer activity.' }, { label: 'Journey Conditions & Branching', description: 'Rules that split people into different paths based on their properties or behavior.' }, { label: 'Advanced Journey Automation', description: 'More advanced orchestration controls for complex lifecycle and retention programs.' },
+          ] },
+          { label: 'AI Features', description: 'AI-assisted tools for creating, translating, and analyzing customer communication and journeys.', rows: [
+            { label: 'AI Email Creator', description: 'Generate email copy and campaign content with AI assistance.' }, { label: 'AI Translations', description: 'Translate message content into additional languages with AI assistance.' }, { label: 'AI Performance Analysis', description: 'Use AI to review campaign and journey performance and identify opportunities to improve it.' }, { label: 'AI Campaign & Journey Optimizer', description: 'Use AI to optimize campaigns and journeys for stronger customer engagement.' }, { label: 'AI Credits / month', description: 'The monthly allowance used by PixlPush AI tools. Different AI actions use different credit amounts.' },
+          ] },
+          { label: 'Audiences & Data', description: 'Ways to organize people, import data, and use customer properties for targeting.', rows: [
+            { label: 'Lifecycle Segments', description: 'Reusable groups based on where people are in their customer lifecycle.' }, { label: 'Audience Groups', description: 'Saved audiences used to target campaigns and journeys.' }, { label: 'Basic User Properties', description: 'Standard customer fields such as identity, contact details, and account information.' }, { label: 'Custom User Properties', description: 'Additional customer attributes that your team defines for your product and targeting needs.' }, { label: 'Custom Behavioral Event Targeting', description: 'Target people based on specific actions they have taken in your product.' }, { label: 'CSV Import', description: 'Bring customer or audience data into PixlPush from a CSV file.' },
+          ] },
+          { label: 'Campaigns & Channels', description: 'The channels and campaign tools available for sending messages to your audience.', rows: [
+            { label: 'SDK & Firebase', description: 'Connect product events and mobile push delivery through the PixlPush SDK and Firebase.' }, { label: 'Email Campaigns', description: 'Create and send one-time or scheduled email campaigns.' }, { label: 'Push Campaigns', description: 'Create and send one-time or scheduled mobile push campaigns.' }, { label: 'Push Deep Links', description: 'Open a specific screen or destination in your app when someone taps a push message.' }, { label: 'Sending Domains', description: 'The domains authorized to send email messages for your organization.' },
+          ] },
+          { label: 'Analytics', description: 'Reporting and experimentation tools for measuring campaign and journey performance.', rows: [
+            { label: 'Basic Analytics', description: 'Core delivery, engagement, and campaign performance reporting.' }, { label: 'Advanced Analytics', description: 'Deeper performance analysis for understanding outcomes across journeys and campaigns.' }, { label: 'Conversion Tracking', description: 'Measure when messages lead to a defined conversion or business outcome.' }, { label: 'Revenue Tracking', description: 'Connect campaign and journey activity to revenue outcomes.' }, { label: 'A/B Testing', description: 'Compare message or journey variations to learn which performs better.' },
+          ] },
+          { label: 'Integrations', description: 'Connections that let PixlPush exchange data with other systems and services.', rows: [
+            { label: 'Webhooks', description: 'Send PixlPush events to another system in real time when something happens.' }, { label: 'CRM Integrations', description: 'Connect customer and engagement data with your CRM or customer-data systems.' },
+          ] },
+          { label: 'Team & Security', description: 'Workspace access, collaboration, project management, and security controls.', rows: [
+            { label: 'Team Members', description: 'The number of people who can access and work in the workspace.' }, { label: 'Multiple Projects', description: 'Manage more than one independent Project from the same workspace.' }, { label: 'Remove Branding', description: 'Remove PixlPush branding from supported customer-facing experiences.' }, { label: 'SSO / SAML', description: 'Let team members sign in through your organization’s identity provider.' },
+          ] },
+          { label: 'Support & Enterprise', description: 'Priority service, onboarding, migration, and custom sales options.', rows: [
+            { label: 'SLA & Priority Support', description: 'Faster support response and service commitments for larger or business-critical programs.' }, { label: 'Custom Onboarding / Migration', description: 'Hands-on help setting up PixlPush or moving data and workflows from another tool.' }, { label: 'Sales Option', description: 'A path to discuss custom limits, pricing, integrations, or enterprise requirements with the sales team.' },
+          ] },
+        ],
+      },
+      faq: { eyebrow: 'QUESTIONS, ANSWERED', title: 'Pricing without surprises.', items: [
+        { question: 'What counts as a Reachable User?', answer: 'A person with at least one currently reachable supported channel: a valid email address or an active push token. Someone reachable through both channels counts once.' },
+        { question: 'Are email and push billed separately?', answer: 'No. PixlPush charges primarily for the people you can reach, not for each message or channel. Email allowances and push availability are fair-use protections.' },
+        { question: 'What happens when I exceed my plan allowance?', answer: 'Free shows upgrade warnings and does not create automatic overage charges. Starter and Pro can continue with transparent Reachable User overage.' },
+        { question: 'Are taxes included in the prices?', answer: 'No. Prices are exclusive of applicable taxes. Stripe calculates tax at checkout using your billing country and billing address.' },
+      ] },
+      provider: {
+        titlePrefix: 'Compare PixlPush', titleAccent: 'with leading competitors.', description: 'Compare the cost of the same communication setup across providers — with email, push, or both.', scenario: 'Your scenario', question: 'How many users do you want to reach each month?', sameVolume: 'We compare the same reach and send volume for every provider.', usersSubscribers: 'Users / subscribers', reachableUsersPerMonth: 'Reachable users per month', channels: 'Which channels do you use?', email: 'Email', pushNotifications: 'Push notifications', usage: 'Your usage', emailSendsMonth: 'Email sends / month', pushSubscribers: 'Push subscribers', reachableUsers: 'Reachable Users', unlimitedCampaigns: 'Unlimited campaigns', priceComparison: 'Price comparison', additionalCost: 'Additional cost', directSavings: 'Direct savings', percentLess: '{{percent}}% less', priceNotVerified: 'Price not yet verified', estimatedAdditionalCost: 'Estimated additional cost', estimatedAnnualDifference: 'Estimated annual difference', compareWith: 'Compare with', tryFree: 'Try PixlPush for free', notePrefix: 'Provider totals are estimates based on the selected plan and usage assumptions, not a quote. Email-only plans do not include push; actual prices vary by region, plan, and provider updates. Logo source:', website: 'website', noteSuffix: 'loaded via Google’s favicon service.',
+        plans: { free: 'Free', freeUsage: 'Free + usage', starter: 'Starter', starterUsage: 'Starter + usage', pro: 'Pro', proUsage: 'Pro + usage', growth: 'Growth', professional: 'Professional', standard: 'Standard', comfort: 'Comfort', power: 'Power', enterprise: 'Enterprise', customPlan: 'Custom plan', standardContacts: 'Standard · {{range}} contacts', customContacts: 'Custom · over {{range}} contacts', comfortSubscribers: 'Comfort · up to {{count}} subscribers', powerSubscribers: 'Power · up to {{count}} subscribers', freeOneK: 'Free · 1k users', enterpriseSubscribers: 'Enterprise · over {{count}} subscribers' },
+        text: { pushNotIncluded: 'Push not included · additional tool required', customPlan: 'Custom plan', emailIncluded: 'Email included', unlimitedEmails: 'Unlimited emails', webMobilePushContact: 'Web + mobile push · Contact sales for pricing', contactSalesPricing: 'Contact sales for pricing', unlimitedEmailPush: 'Unlimited emails · Unlimited push', unlimitedPush: 'Unlimited push', emailsIncludedUsage: '{{count}} emails included · +{{cost}} usage', emailsIncludedPush: '{{count}} emails included · Unlimited push', emailsIncludedUsagePush: '{{count}} emails included · +{{cost}} usage · Unlimited push', emailAllowanceAdditional: '{{count}} emails included · $1 per {{thousand}} additional emails · Unlimited push', emailSendsMobilePush: '{{count}} email sends included · Unlimited mobile push', growthDetails: '20k email sends included · then $1.50 / 1,000 sends · 10 email campaigns included', emailsOverageAnnual: 'Up to {{count}} emails/month · Overages extra · {{annual}}', upToEmails: 'Up to {{count}} emails/month', pushAndEmailLimit: '{{count}} push subscribers included · +{{cost}} for additional subscribers · up to {{emails}} emails/month', pushAndEmailLimitNoOverage: '{{count}} push subscribers included · up to {{emails}} emails/month', webPushAndEmailLimit: '{{count}} web push subscribers included · up to {{emails}} emails/month', comparisonCappedEmails: 'Comparison capped at {{count}} emails/month', comparisonCappedUsers: '{{provider}} comparison is capped at {{count}} users. Please contact sales.', notAvailable: 'Not available' },
+      },
+    },
     home: {
       brandStrip: 'BUILT FOR EVERY STAGE OF GROWTH',
       retention: {

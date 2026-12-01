@@ -21,6 +21,7 @@ import {
   Typography,
 } from '@mui/material';
 import { trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 export type Provider = 'brevo' | 'mailchimp' | 'mailerlite' | 'onesignal';
 
@@ -146,7 +147,80 @@ function Amount({ value }: { value: number }) {
   return <>{money(value)}</>;
 }
 
+function localizeComparisonPlan(value: string, t: (key: string, variables?: Record<string, string | number>) => string) {
+  const direct: Record<string, string> = {
+    Free: 'free',
+    'Free + usage': 'freeUsage',
+    Starter: 'starter',
+    'Starter + usage': 'starterUsage',
+    Pro: 'pro',
+    'Pro + usage': 'proUsage',
+    Growth: 'growth',
+    Professional: 'professional',
+    Standard: 'standard',
+    Comfort: 'comfort',
+    Power: 'power',
+    Enterprise: 'enterprise',
+    'Custom plan': 'customPlan',
+  };
+  const directKey = direct[value];
+  if (directKey) return t(`site.pricing.provider.plans.${directKey}`);
+  const usageMatch = value.match(/^(Free|Starter|Pro) \+ usage$/);
+  if (usageMatch) return t(`site.pricing.provider.plans.${usageMatch[1].toLowerCase()}Usage`);
+  let match = value.match(/^Standard · (.+) contacts$/);
+  if (match) return t('site.pricing.provider.plans.standardContacts', { range: match[1] });
+  match = value.match(/^Custom · over (.+) contacts$/);
+  if (match) return t('site.pricing.provider.plans.customContacts', { range: match[1] });
+  match = value.match(/^(Comfort|Power) · up to (.+) subscribers$/);
+  if (match) return t(`site.pricing.provider.plans.${match[1].toLowerCase()}Subscribers`, { count: match[2] });
+  match = value.match(/^Free · 1k users$/);
+  if (match) return t('site.pricing.provider.plans.freeOneK');
+  match = value.match(/^Enterprise · over (.+) subscribers$/);
+  if (match) return t('site.pricing.provider.plans.enterpriseSubscribers', { count: match[1] });
+  return value;
+}
+
+function localizeComparisonText(value: string, t: (key: string, variables?: Record<string, string | number>) => string) {
+  const direct: Record<string, string> = {
+    'Push not included · additional tool required': 'pushNotIncluded',
+    'Custom plan': 'customPlan',
+    'Email included': 'emailIncluded',
+    'Unlimited emails': 'unlimitedEmails',
+    'Web + mobile push · Contact sales for pricing': 'webMobilePushContact',
+    'Contact sales for pricing': 'contactSalesPricing',
+    'Unlimited emails · Unlimited push': 'unlimitedEmailPush',
+    'Unlimited push': 'unlimitedPush',
+  };
+  if (direct[value]) return t(`site.pricing.provider.text.${direct[value]}`);
+  let match = value.match(/^(.+) emails included · \+(.+) usage$/);
+  if (match) return t('site.pricing.provider.text.emailsIncludedUsage', { count: match[1], cost: match[2] });
+  match = value.match(/^(.+) emails included · Unlimited push$/);
+  if (match) return t('site.pricing.provider.text.emailsIncludedPush', { count: match[1] });
+  match = value.match(/^(.+) emails included · \+(.+) usage · Unlimited push$/);
+  if (match) return t('site.pricing.provider.text.emailsIncludedUsagePush', { count: match[1], cost: match[2] });
+  match = value.match(/^(.+) emails included · \$1 per (.+) additional emails · Unlimited push$/);
+  if (match) return t('site.pricing.provider.text.emailAllowanceAdditional', { count: match[1], thousand: match[2] });
+  match = value.match(/^(.+) email sends included · Unlimited mobile push$/);
+  if (match) return t('site.pricing.provider.text.emailSendsMobilePush', { count: match[1] });
+  match = value.match(/^20k email sends included · then \$1\.50 \/ 1,000 sends · 10 email campaigns included$/);
+  if (match) return t('site.pricing.provider.text.growthDetails');
+  match = value.match(/^Up to (.+) emails\/month · Overages extra · (.+)$/);
+  if (match) return t('site.pricing.provider.text.emailsOverageAnnual', { count: match[1], annual: match[2] });
+  match = value.match(/^Up to (.+) emails\/month$/);
+  if (match) return t('site.pricing.provider.text.upToEmails', { count: match[1] });
+  match = value.match(/^(.+) push subscribers included · \+(.+) for additional subscribers · up to (.+) emails\/month$/);
+  if (match) return t('site.pricing.provider.text.pushAndEmailLimit', { count: match[1], cost: match[2], emails: match[3] });
+  match = value.match(/^(.+) push subscribers included · up to (.+) emails\/month$/);
+  if (match) return t('site.pricing.provider.text.pushAndEmailLimitNoOverage', { count: match[1], emails: match[2] });
+  match = value.match(/^(.+) web push subscribers included · up to (.+) emails\/month$/);
+  if (match) return t('site.pricing.provider.text.webPushAndEmailLimit', { count: match[1], emails: match[2] });
+  match = value.match(/^(?:Mailchimp|MailerLite|OneSignal) comparison capped at (.+) emails\/month$/);
+  if (match) return t('site.pricing.provider.text.comparisonCappedEmails', { count: match[1] });
+  return value;
+}
+
 export function ProviderComparison({ onScenarioChange }: { onScenarioChange?: (users: number, emailSends: number) => void }) {
+  const { t } = useTranslation();
   const [users, setUsers] = useState(2000);
   const [emailSends, setEmailSends] = useState(10000);
   const [pushUsers, setPushUsers] = useState(2000);
@@ -192,18 +266,19 @@ export function ProviderComparison({ onScenarioChange }: { onScenarioChange?: (u
     : [1000, 10000, 20000, 30000, 40000, 50000, 60000, 70000, 80000, 90000, 100000, 110000, 120000];
   const ticks = milestoneValues.filter((value, index, values) => value <= maxUsers && values.indexOf(value) === index);
   const capMessage = audienceIsCapped
-    ? `${providerInfo[provider].name} comparison is capped at ${quantity(maxUsers)} users. Please contact sales.`
+    ? t('site.pricing.provider.text.comparisonCappedUsers', { provider: providerInfo[provider].name, count: quantity(maxUsers) })
     : competitorEmailIsCapped ? competitor.detail : '';
+  const localizedCapMessage = audienceIsCapped ? capMessage : localizeComparisonText(capMessage, t);
 
   return (
     <Box id="provider-comparison" component="section" className="pp-compare" aria-labelledby="provider-comparison-title" sx={{ mt: 5, scrollMarginTop: 100 }}>
       <Stack gap={{ xs: 2.5, md: 3.5 }}>
         <Box sx={{ maxWidth: 850, mx: 'auto', textAlign: 'center' }}>
-          <Typography id="provider-comparison-title" variant="h1" component="h2" className="pp-compare-title" sx={{ mt: 1 }}>
-            Compare PixlPush<br /><span>with leading competitors.</span>
+            <Typography id="provider-comparison-title" variant="h1" component="h2" className="pp-compare-title" sx={{ mt: 1 }}>
+            {t('site.pricing.provider.titlePrefix')}<br /><span>{t('site.pricing.provider.titleAccent')}</span>
           </Typography>
           <Typography color="text.secondary" className="pp-compare-lede" sx={{ mt: 2, mx: 'auto', maxWidth: 640 }}>
-            Compare the cost of the same communication setup across providers — with email, push, or both.
+            {t('site.pricing.provider.description')}
           </Typography>
         </Box>
 
@@ -211,65 +286,65 @@ export function ProviderComparison({ onScenarioChange }: { onScenarioChange?: (u
           <Stack gap={{ xs: 2, md: 2.5 }}>
             <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'flex-start' }} gap={2}>
               <Box>
-                <Typography variant="overline" color="primary">Your scenario</Typography>
-                <Typography variant="h1" component="h3" sx={{ mt: .5, fontSize: { xs: 'var(--fs-24)', md: 'var(--fs-32)' }, lineHeight: 1.15 }}>How many users do you want to reach each month?</Typography>
-                <Typography color="text.secondary" sx={{ mt: .5 }}>We compare the same reach and send volume for every provider.</Typography>
+                <Typography variant="overline" color="primary">{t('site.pricing.provider.scenario')}</Typography>
+                <Typography variant="h1" component="h3" sx={{ mt: .5, fontSize: { xs: 'var(--fs-24)', md: 'var(--fs-32)' }, lineHeight: 1.15 }}>{t('site.pricing.provider.question')}</Typography>
+                <Typography color="text.secondary" sx={{ mt: .5 }}>{t('site.pricing.provider.sameVolume')}</Typography>
               </Box>
-              <TextField label="Users / subscribers" type="number" error={audienceIsCapped} helperText={audienceIsCapped ? capMessage : undefined} inputProps={{ min: 1000, max: maxUsers, step: 1000 }} InputProps={{ readOnly: true }} value={users} sx={{ width: { xs: '100%', sm: 205 }, flexShrink: 0 }} />
+              <TextField label={t('site.pricing.provider.usersSubscribers')} type="number" error={audienceIsCapped} helperText={audienceIsCapped ? localizedCapMessage : undefined} inputProps={{ min: 1000, max: maxUsers, step: 1000 }} InputProps={{ readOnly: true }} value={users} sx={{ width: { xs: '100%', sm: 205 }, flexShrink: 0 }} />
             </Stack>
 
             <Box sx={{ px: 1.5 }}>
-              <Slider aria-label="Reachable users per month" min={1000} max={maxUsers} step={250} marks={ticks.map((value, index) => ({ value, label: `${quantity(value)}${index === ticks.length - 1 ? '+' : ''}` }))} value={users} onChange={(_, value) => syncAudienceValue(value as number)} />
+              <Slider aria-label={t('site.pricing.provider.reachableUsersPerMonth')} min={1000} max={maxUsers} step={250} marks={ticks.map((value, index) => ({ value, label: `${quantity(value)}${index === ticks.length - 1 ? '+' : ''}` }))} value={users} onChange={(_, value) => syncAudienceValue(value as number)} />
             </Box>
 
             <Box className="pp-compare-rules" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2.5, py: { xs: 2, md: 2.5 } }}>
               <Box>
-                <Typography variant="subtitle2" color="text.secondary">Which channels do you use?</Typography>
+                <Typography variant="subtitle2" color="text.secondary">{t('site.pricing.provider.channels')}</Typography>
                 <Stack direction="row" gap={1.5} flexWrap="wrap" sx={{ mt: 1.5 }}>
-                  <Button aria-pressed={emailOn} variant="outlined" size="large" className={emailOn ? 'pp-compare-channel is-on' : 'pp-compare-channel'} startIcon={<MailOutlineRounded />} endIcon={emailOn ? <CheckRounded /> : undefined} data-firebase-event="comparison_email_toggled" data-firebase-section="provider_comparison" onClick={() => setEmailOn((selected) => { const next = !selected; trackNamedWebsiteEvent('comparison_channel_toggled', { channel: 'email', state: next ? 'enabled' : 'disabled' }); return next; })}>Email</Button>
-                  <Button aria-pressed={pushOn} variant="outlined" size="large" className={pushOn ? 'pp-compare-channel is-on' : 'pp-compare-channel'} startIcon={<NotificationsActiveOutlined />} endIcon={pushOn ? <CheckRounded /> : undefined} data-firebase-event="comparison_push_toggled" data-firebase-section="provider_comparison" onClick={() => setPushOn((selected) => { const next = !selected; trackNamedWebsiteEvent('comparison_channel_toggled', { channel: 'push', state: next ? 'enabled' : 'disabled' }); return next; })}>Push notifications</Button>
+                  <Button aria-pressed={emailOn} variant="outlined" size="large" className={emailOn ? 'pp-compare-channel is-on' : 'pp-compare-channel'} startIcon={<MailOutlineRounded />} endIcon={emailOn ? <CheckRounded /> : undefined} data-firebase-event="comparison_email_toggled" data-firebase-section="provider_comparison" onClick={() => setEmailOn((selected) => { const next = !selected; trackNamedWebsiteEvent('comparison_channel_toggled', { channel: 'email', state: next ? 'enabled' : 'disabled' }); return next; })}>{t('site.pricing.provider.email')}</Button>
+                  <Button aria-pressed={pushOn} variant="outlined" size="large" className={pushOn ? 'pp-compare-channel is-on' : 'pp-compare-channel'} startIcon={<NotificationsActiveOutlined />} endIcon={pushOn ? <CheckRounded /> : undefined} data-firebase-event="comparison_push_toggled" data-firebase-section="provider_comparison" onClick={() => setPushOn((selected) => { const next = !selected; trackNamedWebsiteEvent('comparison_channel_toggled', { channel: 'push', state: next ? 'enabled' : 'disabled' }); return next; })}>{t('site.pricing.provider.pushNotifications')}</Button>
                 </Stack>
               </Box>
               <Box>
-                <Typography variant="subtitle2" color="text.secondary">Your usage</Typography>
+                <Typography variant="subtitle2" color="text.secondary">{t('site.pricing.provider.usage')}</Typography>
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
-                  <TextField label="Email sends / month" type="number" inputProps={{ 'aria-label': 'Email sends per month', min: 0, max: 3000000, step: 1000 }} value={emailSends || ''} onChange={(event) => updateEmailSends(event.target.value)} />
-                  <TextField label="Push subscribers" type="number" error={pushOn && audienceIsCapped} helperText={pushOn && audienceIsCapped ? capMessage : undefined} inputProps={{ min: 0, max: maxUsers, step: 250 }} InputProps={{ readOnly: true }} disabled={!pushOn} value={pushUsers} />
+                  <TextField label={t('site.pricing.provider.emailSendsMonth')} type="number" inputProps={{ 'aria-label': t('site.pricing.provider.emailSendsMonth'), min: 0, max: 3000000, step: 1000 }} value={emailSends || ''} onChange={(event) => updateEmailSends(event.target.value)} />
+                  <TextField label={t('site.pricing.provider.pushSubscribers')} type="number" error={pushOn && audienceIsCapped} helperText={pushOn && audienceIsCapped ? localizedCapMessage : undefined} inputProps={{ min: 0, max: maxUsers, step: 250 }} InputProps={{ readOnly: true }} disabled={!pushOn} value={pushUsers} />
                 </Box>
               </Box>
             </Box>
 
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr 1.08fr' }, gap: 2 }}>
               <div className="pp-compare-tile">
-                <Brand name={providerInfo[provider].name} logo={providerInfo[provider].logo} subtitle={competitor.plan} />
-                <div className="pp-compare-price">{comparisonIsCapped || competitor.cost === null ? '—' : <><Amount value={competitor.cost} /><small> / month</small></>}</div>
-                <Typography variant="body2" sx={{ color: comparisonIsCapped ? '#b42318' : 'text.secondary', fontWeight: comparisonIsCapped ? 600 : undefined }}>{comparisonIsCapped ? <>Not available · {capMessage}</> : competitor.detail}</Typography>
+                <Brand name={providerInfo[provider].name} logo={providerInfo[provider].logo} subtitle={localizeComparisonPlan(competitor.plan, t)} />
+                <div className="pp-compare-price">{comparisonIsCapped || competitor.cost === null ? '—' : <><Amount value={competitor.cost} /><small> / {t('site.pricing.monthShort')}</small></>}</div>
+                <Typography variant="body2" sx={{ color: comparisonIsCapped ? '#b42318' : 'text.secondary', fontWeight: comparisonIsCapped ? 600 : undefined }}>{comparisonIsCapped ? <>{t('site.pricing.provider.text.notAvailable')} · {localizedCapMessage}</> : localizeComparisonText(competitor.detail, t)}</Typography>
               </div>
               <div className="pp-compare-tile is-own">
-                <Brand name="PixlPush" subtitle={`${pixl.plan} · ${quantity(pixl.allowance)} Reachable Users`} />
-                <div className="pp-compare-price">{comparisonIsCapped ? '—' : <><Amount value={pixl.total} /><small> / month</small></>}</div>
+                <Brand name="PixlPush" subtitle={`${localizeComparisonPlan(pixl.plan, t)} · ${quantity(pixl.allowance)} ${t('site.pricing.provider.reachableUsers')}`} />
+                <div className="pp-compare-price">{comparisonIsCapped ? '—' : <><Amount value={pixl.total} /><small> / {t('site.pricing.monthShort')}</small></>}</div>
                 <Typography variant="body2" sx={{ color: comparisonIsCapped ? '#b42318' : 'text.secondary', fontWeight: comparisonIsCapped ? 600 : undefined }}>
-                  {comparisonIsCapped ? capMessage : <>{emailOn ? <>{pixl.note}{provider === 'onesignal' ? ' · Unlimited campaigns' : ''}</> : 'Unlimited push'}</>}
+                  {comparisonIsCapped ? localizedCapMessage : <>{emailOn ? <>{localizeComparisonText(pixl.note, t)}{provider === 'onesignal' ? ` · ${t('site.pricing.provider.unlimitedCampaigns')}` : ''}</> : t('site.pricing.provider.text.unlimitedPush')}</>}
                 </Typography>
               </div>
               <div className="pp-compare-tile is-saving" aria-live="polite">
                 <Stack direction="row" alignItems="center" gap={1}>
-                  <Typography variant="overline">{saving === null ? 'Price comparison' : saving < 0 ? 'Additional cost' : 'Direct savings'}</Typography>
-                  {percentLess > 0 && <Chip size="small" label={`${percentLess}% less`} sx={{ height: 24, px: .55, borderRadius: 99, color: '#0B7653', backgroundColor: '#C8F0DA', fontWeight: 700, '& .MuiChip-label': { px: .7 } }} />}
+                  <Typography variant="overline">{saving === null ? t('site.pricing.provider.priceComparison') : saving < 0 ? t('site.pricing.provider.additionalCost') : t('site.pricing.provider.directSavings')}</Typography>
+                  {percentLess > 0 && <Chip size="small" label={t('site.pricing.provider.percentLess', { percent: percentLess })} sx={{ height: 24, px: .55, borderRadius: 99, color: '#0B7653', backgroundColor: '#C8F0DA', fontWeight: 700, '& .MuiChip-label': { px: .7 } }} />}
                 </Stack>
                 <div className={saving === null ? 'pp-compare-price is-text' : 'pp-compare-price'}>
-                  {saving === null ? '—' : <><Amount value={Math.abs(saving)} /><small> / month</small></>}
+                  {saving === null ? '—' : <><Amount value={Math.abs(saving)} /><small> / {t('site.pricing.monthShort')}</small></>}
                 </div>
-                <Typography variant="body2" sx={{ color: comparisonIsCapped ? '#b42318' : undefined, fontWeight: comparisonIsCapped ? 600 : undefined }}>{saving === null ? (comparisonIsCapped ? capMessage : 'Price not yet verified') : `${saving < 0 ? 'Estimated additional cost' : 'Estimated annual difference'} · ${money(roundMoney(Math.abs(saving) * 12))} / year`}</Typography>
+                <Typography variant="body2" sx={{ color: comparisonIsCapped ? '#b42318' : undefined, fontWeight: comparisonIsCapped ? 600 : undefined }}>{saving === null ? (comparisonIsCapped ? localizedCapMessage : t('site.pricing.provider.priceNotVerified')) : `${saving < 0 ? t('site.pricing.provider.estimatedAdditionalCost') : t('site.pricing.provider.estimatedAnnualDifference')} · ${money(roundMoney(Math.abs(saving) * 12))} / ${t('site.pricing.yearShort')}`}</Typography>
               </div>
             </Box>
 
             <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} gap={2}>
               <FormControl sx={{ width: { xs: '100%', sm: 260 } }}>
-                <InputLabel id="comparison-provider-label">Compare with</InputLabel>
+                <InputLabel id="comparison-provider-label">{t('site.pricing.provider.compareWith')}</InputLabel>
                 <Select
                   labelId="comparison-provider-label"
-                  label="Compare with"
+                  label={t('site.pricing.provider.compareWith')}
                   value={provider}
                   onChange={(event) => {
                     const next = event.target.value as Provider;
@@ -296,11 +371,11 @@ export function ProviderComparison({ onScenarioChange }: { onScenarioChange?: (u
                   </MenuItem>)}
                 </Select>
               </FormControl>
-              <Button href="/get-started?plan=free" variant="contained" size="large" endIcon={<ArrowForwardRounded />} data-firebase-section="provider_comparison" onClick={() => trackNamedWebsiteEvent('comparison_cta_clicked', { source: 'provider_comparison', destination: 'signup' })}>Try PixlPush for free</Button>
+              <Button href="/get-started?plan=free" variant="contained" size="large" endIcon={<ArrowForwardRounded />} data-firebase-section="provider_comparison" onClick={() => trackNamedWebsiteEvent('comparison_cta_clicked', { source: 'provider_comparison', destination: 'signup' })}>{t('site.pricing.provider.tryFree')}</Button>
             </Stack>
 
             <Typography variant="caption" className="pp-compare-note">
-              Provider totals are estimates based on the selected plan and usage assumptions, not a quote. Email-only plans do not include push; actual prices vary by region, plan, and provider updates. Logo source: <a href={`https://${providerInfo[provider].site}`} target="_blank" rel="noreferrer">{providerInfo[provider].name} website</a>, loaded via Google’s favicon service.
+              {t('site.pricing.provider.notePrefix')} <a href={`https://${providerInfo[provider].site}`} target="_blank" rel="noreferrer">{providerInfo[provider].name} {t('site.pricing.provider.website')}</a>, {t('site.pricing.provider.noteSuffix')}
             </Typography>
           </Stack>
         </Card>

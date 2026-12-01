@@ -1,3 +1,5 @@
+'use client';
+
 import { Box, Button, Container, Stack, Typography } from '@mui/material';
 import ArrowOutwardRounded from '@mui/icons-material/ArrowOutwardRounded';
 import CheckCircleRounded from '@mui/icons-material/CheckCircleRounded';
@@ -7,7 +9,7 @@ import InsightsRounded from '@mui/icons-material/InsightsRounded';
 import AutoAwesomeRounded from '@mui/icons-material/AutoAwesomeRounded';
 import ShoppingBagRounded from '@mui/icons-material/ShoppingBagRounded';
 import type { ReactNode } from 'react';
-import { notFound } from 'next/navigation';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 export type IndustryKey = 'gaming' | 'media' | 'ecommerce' | 'mobile' | 'financial';
 
@@ -88,33 +90,53 @@ export function getIndustry(key: string) {
 }
 
 export default function IndustryLandingPage({ industry }: { industry: IndustryKey }) {
+  const { t } = useTranslation();
   const content = industryContent[industry];
+  const text = (key: string, fallback: string) => industry === 'gaming' ? t(`site.industries.gaming.${key}`) : fallback;
+  const localizedContent = industry === 'gaming' ? {
+    ...content,
+    name: text('name', content.name),
+    tag: text('tag', content.tag),
+    title: <>{text('titlePrefix', 'Turn player signals into')} <em>{text('titleAccent', 'the next great session.')}</em></>,
+    intro: text('intro', content.intro),
+    imageAlt: text('imageAlt', content.imageAlt),
+    imageLabel: text('imageLabel', content.imageLabel),
+    imageTitle: text('imageTitle', content.imageTitle),
+    metric: text('metric', content.metric),
+    metricLabel: text('metricLabel', content.metricLabel),
+    proof: content.proof.map((item, index) => text(`proof.${index}`, item)),
+    sections: content.sections.map(([title, body, label], index) => [
+      text(`sections.${index}.title`, title),
+      text(`sections.${index}.body`, body),
+      text(`sections.${index}.label`, label),
+    ] as [string, string, string]),
+  } : content;
   const SectionIcons = [AutoAwesomeRounded, NotificationsActiveRounded, InsightsRounded];
 
   return <>
     <Box component="header" className="industry-hero">
       <Container maxWidth="lg" className="industry-hero-inner">
         <Box className="industry-hero-copy">
-          <Typography className="industry-eyebrow"><span />{content.tag}</Typography>
-          <Typography variant="h1" className="industry-title">{content.title}</Typography>
-          <Typography className="industry-intro">{content.intro}</Typography>
+          <Typography className="industry-eyebrow"><span />{localizedContent.tag}</Typography>
+          <Typography variant="h1" className="industry-title">{localizedContent.title}</Typography>
+          <Typography className="industry-intro">{localizedContent.intro}</Typography>
           <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.25} className="industry-actions">
-            <Button href="/get-started" variant="contained" endIcon={<ArrowOutwardRounded />}>Start for free</Button>
-            <Button href="/pricing" className="industry-secondary">Explore the platform <ArrowOutwardRounded /></Button>
+            <Button href="/get-started" variant="contained" endIcon={<ArrowOutwardRounded />}>{text('actions.startFree', 'Start for free')}</Button>
+            <Button href="/pricing" className="industry-secondary">{text('actions.explorePlatform', 'Explore the platform')} <ArrowOutwardRounded /></Button>
           </Stack>
-          <Box className="industry-proof">{content.proof.map((item) => <span key={item}><CheckCircleRounded />{item}</span>)}</Box>
+          <Box className="industry-proof">{localizedContent.proof.map((item) => <span key={item}><CheckCircleRounded />{item}</span>)}</Box>
         </Box>
-        <Box className={`industry-visual ${industry === 'gaming' ? 'industry-visual-game' : ''} ${industry === 'media' ? 'industry-visual-news' : ''} ${industry === 'ecommerce' ? 'industry-visual-shop' : ''} ${industry === 'financial' ? 'industry-visual-finance' : ''}`} aria-label={content.imageTitle}>
+        <Box className={`industry-visual ${industry === 'gaming' ? 'industry-visual-game' : ''} ${industry === 'media' ? 'industry-visual-news' : ''} ${industry === 'ecommerce' ? 'industry-visual-shop' : ''} ${industry === 'financial' ? 'industry-visual-finance' : ''}`} aria-label={localizedContent.imageTitle}>
           {industry === 'gaming' ? <>
             <Box className="game-sky"><span className="game-moon" /><i className="game-star game-star-one" /><i className="game-star game-star-two" /><i className="game-star game-star-three" /><i className="game-star game-star-four" /></Box>
             <Box className="game-mountain game-mountain-back" /><Box className="game-mountain game-mountain-front" />
             <Box className="game-platform game-platform-one" /><Box className="game-platform game-platform-two" /><Box className="game-ground" />
             <Box className="game-coin game-coin-one">✦</Box><Box className="game-coin game-coin-two">✦</Box><Box className="game-coin game-coin-three">✦</Box>
             <Box className="game-player"><i /><b /><span /><em /></Box>
-            <Box className="game-event"><span>LIVE EVENT</span><b>NEON RUN</b><small>New challenge unlocked</small><i><span /></i></Box>
-            <Box className="game-level"><span>LVL</span><b>12</b><i><span /></i></Box>
-            <Box className="game-push"><NotificationsActiveRounded /><span><b>Your squad is back online</b><small>2 friends started a new run</small></span></Box>
-            <Box className="industry-visual-caption"><span /> A game world that keeps moving</Box>
+            <Box className="game-event"><span>{text('visual.liveEvent', 'LIVE EVENT')}</span><b>NEON RUN</b><small>{text('visual.eventSubtitle', 'New challenge unlocked')}</small><i><span /></i></Box>
+            <Box className="game-level"><span>{text('visual.level', 'LVL')}</span><b>12</b><i><span /></i></Box>
+            <Box className="game-push"><NotificationsActiveRounded /><span><b>{text('visual.squadTitle', 'Your squad is back online')}</b><small>{text('visual.squadSubtitle', '2 friends started a new run')}</small></span></Box>
+            <Box className="industry-visual-caption"><span /> {text('visual.caption', 'A game world that keeps moving')}</Box>
           </> : industry === 'ecommerce' ? <>
             <Box className="shop-announcement">A LITTLE GLOW GOES A LONG WAY <i /> FREE SHIPPING OVER $50</Box>
             <Box className="shop-masthead"><Box className="shop-brand"><i />SOL & SKIN</Box><Box className="shop-search"><span>⌕</span>Search skincare...</Box><Box className="shop-menu"><span>BESTSELLERS</span><span>SKINCARE</span><span>OUR STORY</span></Box><Box className="shop-bag">BAG <b>2</b></Box></Box>
@@ -156,26 +178,26 @@ export default function IndustryLandingPage({ industry }: { industry: IndustryKe
           </>}
         </Box>
       </Container>
-      <Box className="industry-ribbon"><span>UNDERSTAND THE SIGNAL</span><i /><span>REACH THE RIGHT AUDIENCE</span><i /><span>KEEP LEARNING</span></Box>
+      <Box className="industry-ribbon"><span>{text('ribbon.signal', 'UNDERSTAND THE SIGNAL')}</span><i /><span>{text('ribbon.audience', 'REACH THE RIGHT AUDIENCE')}</span><i /><span>{text('ribbon.learning', 'KEEP LEARNING')}</span></Box>
     </Box>
 
     <Box component="section" className="industry-section" aria-labelledby="industry-section-heading">
       <Container maxWidth="lg">
         <Box className="industry-section-heading">
-          <Typography className="industry-section-eyebrow">BUILT FOR {content.name.toUpperCase()}</Typography>
-          <Typography id="industry-section-heading" variant="h2">The moments that move your industry.</Typography>
-          <Typography>Bring audience context and customer communication together in one connected lifecycle.</Typography>
+          <Typography className="industry-section-eyebrow">{text('section.eyebrow', `BUILT FOR ${localizedContent.name.toUpperCase()}`)}</Typography>
+          <Typography id="industry-section-heading" variant="h2">{text('section.title', 'The moments that move your industry.')}</Typography>
+          <Typography>{text('section.body', 'Bring audience context and customer communication together in one connected lifecycle.')}</Typography>
         </Box>
         <Box className="industry-feature-list">
-          {content.sections.map(([title, body, label], index) => {
+          {localizedContent.sections.map(([title, body, label], index) => {
             const Icon = SectionIcons[index];
             return <Box component="article" className={`industry-feature-row ${index % 2 ? 'industry-feature-reverse' : ''}`} key={title}>
               <Box className="industry-feature-art">
                 <Box className="industry-art-window">
-                  <Box className="industry-art-window-head"><span /><span /><span /><b>{content.name.toUpperCase()} · {label.toUpperCase()}</b></Box>
-                  <Box className="industry-art-message"><Box className="industry-art-icon"><Icon /></Box><span><b>{title}</b><small>{content.name} audience · journey step {index + 1}</small></span><i /></Box>
+                  <Box className="industry-art-window-head"><span /><span /><span /><b>{localizedContent.name.toUpperCase()} · {label.toUpperCase()}</b></Box>
+                  <Box className="industry-art-message"><Box className="industry-art-icon"><Icon /></Box><span><b>{title}</b><small>{text('article.audienceStep', `${localizedContent.name} audience · journey step ${index + 1}`).replace('{{step}}', String(index + 1))}</small></span><i /></Box>
                   <Box className="industry-art-flow"><span className="industry-art-node"><InsightsRounded /></span><i /><span className="industry-art-node"><NotificationsActiveRounded /></span><i /><span className="industry-art-node"><EmailRounded /></span></Box>
-                  <Box className="industry-art-footer"><span><b>Audience</b><small>Behavior-based group</small></span><span><b>Channels</b><small>Push + email</small></span></Box>
+                  <Box className="industry-art-footer"><span><b>{text('article.audience', 'Audience')}</b><small>{text('article.behaviorGroup', 'Behavior-based group')}</small></span><span><b>{text('article.channels', 'Channels')}</b><small>{text('article.pushEmail', 'Push + email')}</small></span></Box>
                 </Box>
                 <Box className="industry-art-glow" />
               </Box>
@@ -183,7 +205,7 @@ export default function IndustryLandingPage({ industry }: { industry: IndustryKe
                 <Typography className="industry-card-label">0{index + 1} · {label}</Typography>
                 <Typography component="h3">{title}</Typography>
                 <Typography className="industry-card-body">{body}</Typography>
-                <Box className="industry-card-link">Explore the journey <ArrowOutwardRounded /></Box>
+                <Box className="industry-card-link">{text('article.exploreJourney', 'Explore the journey')} <ArrowOutwardRounded /></Box>
               </Box>
             </Box>;
           })}
@@ -194,16 +216,16 @@ export default function IndustryLandingPage({ industry }: { industry: IndustryKe
     <Box component="section" className="industry-platform">
       <Container maxWidth="lg" className="industry-platform-inner">
         <Box className="industry-platform-copy">
-          <Typography className="industry-section-eyebrow">ONE CONNECTED WORKSPACE</Typography>
-          <Typography variant="h2">From audience insight to messages that matter.</Typography>
-          <Typography>Use product signals and audience groups to coordinate email, push notifications and automated journeys—with performance insights to guide what comes next.</Typography>
-          <Button href="/product" endIcon={<ArrowOutwardRounded />}>See the PixlPush platform</Button>
+          <Typography className="industry-section-eyebrow">{text('platform.eyebrow', 'ONE CONNECTED WORKSPACE')}</Typography>
+          <Typography variant="h2">{text('platform.title', 'From audience insight to messages that matter.')}</Typography>
+          <Typography>{text('platform.body', 'Use product signals and audience groups to coordinate email, push notifications and automated journeys—with performance insights to guide what comes next.')}</Typography>
+          <Button href="/product" endIcon={<ArrowOutwardRounded />}>{text('platform.cta', 'See the PixlPush platform')}</Button>
         </Box>
         <Box className="industry-platform-panel">
           <Box className="industry-panel-top"><span /><span /><span /><b>PIXLPUSH · JOURNEY OVERVIEW</b></Box>
-          <Box className="industry-panel-user"><Box className="industry-panel-avatar"><InsightsRounded /></Box><span><b>Audience insight</b><small>Behavior and lifecycle signals connected</small></span><i>READY</i></Box>
-          <Box className="industry-panel-stats"><Box><small>CHANNELS</small><b>Push + email</b><span><NotificationsActiveRounded /> <EmailRounded /></span></Box><Box><small>JOURNEY STATUS</small><b>Active</b><span className="industry-status">● Learning</span></Box></Box>
-          <Box className="industry-panel-opportunity"><AutoAwesomeRounded /><span><b>A more relevant next step</b><small>Build a journey around the audience goal.</small></span><ArrowOutwardRounded /></Box>
+          <Box className="industry-panel-user"><Box className="industry-panel-avatar"><InsightsRounded /></Box><span><b>{text('panel.audienceInsight', 'Audience insight')}</b><small>{text('panel.behaviorSignals', 'Behavior and lifecycle signals connected')}</small></span><i>{text('panel.ready', 'READY')}</i></Box>
+          <Box className="industry-panel-stats"><Box><small>{text('panel.channels', 'CHANNELS')}</small><b>{text('panel.pushEmail', 'Push + email')}</b><span><NotificationsActiveRounded /> <EmailRounded /></span></Box><Box><small>{text('panel.journeyStatus', 'JOURNEY STATUS')}</small><b>{text('panel.active', 'Active')}</b><span className="industry-status">● {text('panel.learning', 'Learning')}</span></Box></Box>
+          <Box className="industry-panel-opportunity"><AutoAwesomeRounded /><span><b>{text('panel.nextStep', 'A more relevant next step')}</b><small>{text('panel.nextStepBody', 'Build a journey around the audience goal.')}</small></span><ArrowOutwardRounded /></Box>
         </Box>
       </Container>
     </Box>
