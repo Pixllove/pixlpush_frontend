@@ -43,6 +43,8 @@ import { SiteAccount, SiteAccountDrawer } from "./SiteAccount";
 import SupportChatWidget from "./SupportChatWidget";
 import { useCurrentUser } from "@/hooks/auth/use-current-user";
 import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
+import LanguageSwitcher from "@/components/i18n/LanguageSwitcher";
+import { useTranslation } from "@/components/i18n/LanguageProvider";
 
 const links = [
   ["Product", "/product"],
@@ -338,6 +340,7 @@ function MegaMenu({ kind, onNavigate }: { kind: "product" | "resources" | "useca
   );
 }
 export function SiteHeader() {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [mega, setMega] = useState<"product" | "resources" | "usecases" | null>(null);
   const openMegaMenu = (kind: "product" | "resources" | "usecases") => {
@@ -397,11 +400,11 @@ export function SiteHeader() {
           sx={{ display: { xs: "none", lg: "flex" }, alignItems: "center", mx: { lg: 4, xl: 7 } }}
         >
           {[
-            ["Product", "product"],
-            ["How It Works", "/#how-it-works"],
-            ["Solutions", "usecases"],
-            ["Pricing", "/pricing"],
-            ["Resources", "resources"],
+            [t('site.nav.product'), "product"],
+            [t('site.nav.howItWorks'), "/#how-it-works"],
+            [t('site.nav.solutions'), "usecases"],
+            [t('site.nav.pricing'), "/pricing"],
+            [t('site.nav.resources'), "resources"],
           ].map(([label, value]) =>
             value === "product" || value === "resources" || value === "usecases" ? (
               <Box
@@ -473,8 +476,9 @@ export function SiteHeader() {
           gap={2}
           alignItems="center"
           justifyContent="flex-end"
-          sx={{ display: { xs: "none", sm: "flex" }, minWidth: 205 }}
+          sx={{ display: { xs: "none", sm: "flex" }, minWidth: 245 }}
         >
+          <LanguageSwitcher dark />
           <SiteAccount />
         </Stack>
         <IconButton
@@ -501,6 +505,7 @@ export function SiteHeader() {
       >
         <Stack sx={{ p: 3, width: 290, color: "#fff" }} gap={2.2}>
           <Logo />
+          <Box sx={{ alignSelf: 'flex-start' }}><LanguageSwitcher dark /></Box>
           {links.map(([label, href]) => (
             <Link
               key={href}
@@ -514,11 +519,11 @@ export function SiteHeader() {
               fontWeight={500}
               sx={{ color: "rgba(255,255,255,.84)" }}
             >
-              {label}
+              {label === 'Product' ? t('site.nav.product') : label === 'How It Works' ? t('site.nav.howItWorks') : label === 'Solutions' ? t('site.nav.solutions') : label === 'Pricing' ? t('site.nav.pricing') : label}
             </Link>
           ))}
           <Link href="/for-digital-products" data-firebase-button="for_digital_products_navigation" data-firebase-event="digital_products_page_clicked" data-firebase-section="mobile_site_header" data-firebase-ignore="true" onClick={() => { trackNamedWebsiteEvent("digital_products_page_clicked", { source: "mobile_site_header", destination: "/for-digital-products" }); closeMobileMenu("navigation"); }} underline="none" fontWeight={500} sx={{ pl: 2, color: "rgba(255,255,255,.68)" }}>
-            For Digital Products
+            {t('site.footer.digitalProducts')}
           </Link>
           <Link
             href="/resources"
@@ -531,7 +536,7 @@ export function SiteHeader() {
             fontWeight={500}
             sx={{ color: "rgba(255,255,255,.84)" }}
           >
-            Resources
+            {t('site.nav.resources')}
           </Link>
           <SiteAccountDrawer onNavigate={() => closeMobileMenu("account")} />
         </Stack>
@@ -542,36 +547,37 @@ export function SiteHeader() {
   );
 }
 export function SiteFooter() {
+  const { t } = useTranslation();
   const columns = [
     {
-      title: "Product",
+      title: t('site.footer.product'),
       links: [
-        ["Platform", "/product"],
-        ["How it works", "/how-it-works"],
-        ["Use cases", "/use-cases"],
-        ["For digital products", "/for-digital-products"],
-        ["Pricing", "/pricing"],
+        [t('site.footer.platform'), "/product"],
+        [t('site.footer.howItWorks'), "/how-it-works"],
+        [t('site.footer.useCases'), "/use-cases"],
+        [t('site.footer.digitalProducts'), "/for-digital-products"],
+        [t('site.footer.pricing'), "/pricing"],
       ],
     },
     {
-      title: "Resources",
+      title: t('site.footer.resources'),
       links: [
-        ["Developer docs", "/docs"],
-        ["Blog", "/blog"],
-        ["Customer case studies", "/#customer-stories"],
-        ["Glossary", "/glossary"],
-        ["ROI if switching", "/pricing#provider-comparison"],
-        ["Resources hub", "/resources"],
+        [t('site.footer.developerDocs'), "/docs"],
+        [t('site.footer.blog'), "/blog"],
+        [t('site.footer.customerStories'), "/#customer-stories"],
+        [t('site.footer.glossary'), "/glossary"],
+        [t('site.footer.roi'), "/pricing#provider-comparison"],
+        [t('site.footer.resourcesHub'), "/resources"],
       ],
     },
     {
-      title: "Company",
+      title: t('site.footer.company'),
       links: [
-        ["Why PixlPush", "/why-pixlpush"],
-        ["Contact sales", "/get-started"],
-        ["Legal Notice", "/legal/impressum"],
-        ["Log in", "/login"],
-        ["Create account", "/get-started"],
+        [t('site.footer.whyPixlPush'), "/why-pixlpush"],
+        [t('site.footer.contactSales'), "/get-started"],
+        [t('site.footer.legalNotice'), "/legal/impressum"],
+        [t('site.footer.logIn'), "/login"],
+        [t('site.footer.createAccount'), "/get-started"],
       ],
     },
   ];
@@ -607,8 +613,7 @@ export function SiteFooter() {
               fontSize="var(--fs-13)"
               sx={{ mt: 1.5, maxWidth: 220, lineHeight: 1.6 }}
             >
-              Behavior-aware journeys for digital products that want retention
-              to compound.
+              {t('site.footer.description')}
             </Typography>
             <Stack direction="row" gap={1} sx={{ mt: 2 }}>
               <Box
@@ -690,27 +695,27 @@ export function SiteFooter() {
             fontSize: "var(--fs-12)",
           }}
         >
-          <span>© 2026 PixlPush. All rights reserved.</span>
+          <span>{t('site.footer.copyright')}</span>
           <Stack direction="row" gap={2}>
             <Link href="/legal" underline="none" sx={{ color: "inherit" }}>
-              Legal
+              {t('site.footer.legal')}
             </Link>
             <Link href="/privacy" underline="none" sx={{ color: "inherit" }}>
-              Privacy
+              {t('site.footer.privacy')}
             </Link>
             <Link
               href="/legal/terms"
               underline="none"
               sx={{ color: "inherit" }}
             >
-              Terms
+              {t('site.footer.terms')}
             </Link>
             <Link
               href="/legal/security"
               underline="none"
               sx={{ color: "inherit" }}
             >
-              Security
+              {t('site.footer.security')}
             </Link>
           </Stack>
         </Box>

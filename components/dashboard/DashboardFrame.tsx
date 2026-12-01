@@ -35,6 +35,7 @@ import { hasReadySendingDomain, onboardingPercentage, pushReadyOf } from '@/lib/
 import { listSendingDomains } from '@/lib/sending-domains/api';
 import { supportApi } from '@/lib/support/api';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import LanguageSwitcher from '@/components/i18n/LanguageSwitcher';
 
 export default function DashboardFrame({
   active,
@@ -215,6 +216,7 @@ export default function DashboardFrame({
             >
               Upgrade to Pro
             </Button>}
+            <LanguageSwitcher />
             <NotificationMenu />
             <AccountMenu />
           </Stack>

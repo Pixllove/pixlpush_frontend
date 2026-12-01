@@ -18,6 +18,7 @@ import { hasReadySendingDomain, onboardingPercentage, pushReadyOf } from '@/lib/
 import { listSendingDomains } from '@/lib/sending-domains/api';
 import { useNotificationUnreadCount } from '@/hooks/notifications/use-notifications';
 import { trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 const groups = [
   {
@@ -62,6 +63,7 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
   onCloseSupport: () => void;
   supportUnread?: number;
 }) {
+  const { t } = useTranslation();
   const { projects, active: activeProject, isPending } = useActiveProject();
   const unreadNotifications = useNotificationUnreadCount();
   const [menu, setMenu] = useState<HTMLElement | null>(null);
@@ -217,12 +219,12 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
       <nav id="dashboard-sidebar-navigation" className="sidebar-navigation" aria-label="Primary navigation">
         {groups.map((group) => (
           <section className="sidebar-group" key={group.label} aria-label={group.label}>
-            <p className="sidebar-kicker">{group.label}</p>
+            <p className="sidebar-kicker">{translateSidebarLabel(t, group.label)}</p>
             <List className="sidebar-list" disablePadding>
               {group.items.map(({ label, href, icon: Icon }) => {
                 const selected = current === label;
                 return (
-                  <Tooltip key={label} title={collapsed ? label : ''} placement="right">
+                    <Tooltip key={label} title={collapsed ? translateSidebarLabel(t, label) : ''} placement="right">
                     <ListItemButton
                       component={Link}
                       href={href}
@@ -230,7 +232,7 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
                       className={`dashboard-nav${label === 'Onboarding Guide' ? ' onboarding-nav' : ''}${selected ? ' active' : ''}`}
                       selected={selected}
                       aria-current={selected ? 'page' : undefined}
-                      aria-label={collapsed ? label : undefined}
+                      aria-label={collapsed ? translateSidebarLabel(t, label) : undefined}
                       data-firebase-button={'dashboard_nav_' + label.toLowerCase().replace(/[^a-z0-9]+/g, '_')}
                       data-firebase-event={sidebarEventName(label)}
                       data-firebase-section="sidebar"
@@ -242,7 +244,7 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
                       }}
                     >
                       <ListItemIcon className="dashboard-nav-icon"><Icon /></ListItemIcon>
-                      <ListItemText className="dashboard-nav-label" primary={label} />
+                      <ListItemText className="dashboard-nav-label" primary={translateSidebarLabel(t, label)} />
                       {label === 'Onboarding Guide' && <span className="onboarding-nav-percent">{onboardingPercent}</span>}
                       {label === 'Notifications' && unreadNotificationCount > 0 && (
                         <span className="notifications-nav-count" aria-label={`${unreadNotificationCount} unread notifications`}>
@@ -259,19 +261,19 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
       </nav>
 
       <div className="sidebar-support">
-        <Tooltip title={collapsed ? 'Contact support' : ''} placement="right">
+        <Tooltip title={collapsed ? translateSidebarLabel(t, 'Contact support') : ''} placement="right">
           <ListItemButton
             className={`dashboard-nav sidebar-support-link${current === 'Contact support' ? ' active' : ''}`}
             selected={current === 'Contact support'}
             onClick={() => { setClicked('Contact support'); setActive('Contact support'); onOpenSupport(); }}
             aria-current={current === 'Contact support' ? 'page' : undefined}
-            aria-label="Contact support"
+            aria-label={translateSidebarLabel(t, 'Contact support')}
             data-firebase-button="contact_support"
             data-firebase-event="contact_support_clicked"
             data-firebase-section="sidebar"
           >
             <ListItemIcon className="dashboard-nav-icon"><SupportAgentOutlined /></ListItemIcon>
-            <ListItemText className="dashboard-nav-label" primary="Contact support" />
+            <ListItemText className="dashboard-nav-label" primary={translateSidebarLabel(t, 'Contact support')} />
             {supportUnread > 0 && <span className="support-nav-count" aria-label={`${supportUnread} unread support messages`}>{formatNotificationCount(supportUnread)}</span>}
           </ListItemButton>
         </Tooltip>
@@ -279,6 +281,33 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
 
     </aside>
   );
+}
+
+function translateSidebarLabel(t: (key: string) => string, label: string) {
+  const keys: Record<string, string> = {
+    Workspace: 'dashboard.nav.workspace',
+    Project: 'dashboard.nav.project',
+    Home: 'dashboard.nav.home',
+    Analytics: 'dashboard.nav.analytics',
+    Users: 'dashboard.nav.users',
+    Forms: 'dashboard.nav.forms',
+    Email: 'dashboard.nav.email',
+    'Push Notifications': 'dashboard.nav.pushNotifications',
+    'Journey Automations': 'dashboard.nav.journeyAutomations',
+    'Onboarding Guide': 'dashboard.nav.onboardingGuide',
+    'SDK Integration Guide': 'dashboard.nav.sdkIntegrationGuide',
+    Integrations: 'dashboard.nav.integrations',
+    'Developer documentation': 'dashboard.nav.developerDocumentation',
+    Notifications: 'dashboard.nav.notifications',
+    'Ideas & Roadmap': 'dashboard.nav.ideasRoadmap',
+    'Billing & Usage': 'dashboard.nav.billingUsage',
+    'Team & Access': 'dashboard.nav.teamAccess',
+    'Audit Logs': 'dashboard.nav.auditLogs',
+    'Project Settings': 'dashboard.nav.projectSettings',
+    Profile: 'dashboard.nav.profile',
+    'Contact support': 'dashboard.nav.contactSupport',
+  };
+  return t(keys[label] ?? label);
 }
 
 function sidebarEventName(label: string) {
