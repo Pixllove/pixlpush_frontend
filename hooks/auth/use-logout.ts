@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { PixlPush } from '@pixlpush/web';
 import { authApi } from '@/lib/auth/api';
 import type { ApiError } from '@/types/auth';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
@@ -16,6 +17,7 @@ export function useLogout({ redirectTo = '/login', source = 'account_menu' }: { 
       try {
         const result = await authApi.logout();
         trackNamedWebsiteEvent('sign_out_succeeded', { source });
+        void PixlPush.reset();
         return result;
       } catch (error) {
         trackNamedWebsiteEvent('sign_out_failed', { source, error_category: analyticsErrorCategory(error) });
