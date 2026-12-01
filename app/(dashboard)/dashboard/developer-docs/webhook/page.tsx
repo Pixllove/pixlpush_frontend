@@ -288,7 +288,7 @@ export default function WebhookDeveloperDocsPage() {
           <li>Replay the same page and confirm every event keeps the same id and occurrence time.</li>
           <li>Open Integrations → Webhook in PixlPush, paste the public URL and token, and connect. The connection check requests one event before it is saved.</li>
         </Box>
-        <Callout tone="success" title="After connecting">While importing, PixlPush reads your feed continuously ({FEED_FETCH} events per request, one at a time) up to {FEED_PAGE} events ahead of what it has applied, and applies them in parallel; once caught up it checks every 2 minutes. Import time depends mostly on applying, about 1 to 3 minutes per {FEED_PAGE} events; after that each run picks up only new events. The status shows “Importing” until it is up to date. Check profile fields and plans under Map data, and turn on the segments you want.</Callout>
+        <Callout tone="success" title="After connecting">While importing, PixlPush reads your feed continuously ({FEED_FETCH} events per request, one at a time) up to {FEED_PAGE} events ahead of what it has applied, and applies them in parallel; once caught up it checks every 2 minutes. Import time depends mostly on applying your data and grows with the number of events; after that each run picks up only new events. The status shows “Importing” until it is up to date. Check profile fields and plans under Map data, and turn on the segments you want.</Callout>
       </Section>
     </Stack>
   </DashboardFrame>;

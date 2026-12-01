@@ -141,7 +141,7 @@ const STEPS = [
   "Return every error as JSON: {\"error\": {\"code\": \"...\", \"message\": \"...\"}}. PixlPush shows the message exactly as sent, so never include stack traces, SQL or tokens.",
   "Test it: curl with limit=1, then with a wrong token, with since, and with the returned cursor. Check that pages have no gaps or duplicates and that ids never change.",
   "Deploy on public HTTPS (no localhost, private IPs, redirects or invalid certificates) and send the URL and token to the PixlPush project owner. They paste both on Integrations → Webhook and click Connect; if it fails, Technical details shows your endpoint's exact response.",
-  "After connecting, PixlPush imports your history automatically: 1,000 events per request, one request at a time, applied in parallel. Once caught up it checks every 2 minutes. Then turn on what to sync in Map data (3.1–3.3).",
+  `After connecting, PixlPush imports your history automatically: ${FEED_FETCH} events per request, one request at a time, applied in parallel. Once caught up it checks every 2 minutes. Then turn on what to sync in Map data (3.1–3.3).`,
   "Optional real time: also POST each event to the Push URL shown on Integrations → Webhook with a Push key (records:write) from that page, from your server only.",
 ];
 
