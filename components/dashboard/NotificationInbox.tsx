@@ -51,6 +51,7 @@ import {
 import type { AccountNotification, NotificationCategory, NotificationRecipient } from '@/types/notifications';
 import { formatUserDateTime } from '@/lib/timezone';
 import { trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { PixlPush, type NormalizedPushPayload } from '@pixlpush/web';
 
 const categoryLabels: Record<NotificationCategory, string> = {
   account: 'Account',
@@ -145,6 +146,13 @@ export function notificationHref(notification: AccountNotification): string | nu
   }
 }
 
+/** A PixlPush push kept in the inbox: opening it counts as a click on the push and follows its link. */
+export function webPushOf(notification: AccountNotification): NormalizedPushPayload | null {
+  const notificationJobId = payloadString(notification, 'notificationJobId');
+  if (notification.type !== 'web_push' || !notificationJobId) return null;
+  return { notificationJobId, deepLink: payloadString(notification, 'deepLink') ?? undefined, title: notification.title, body: notification.body };
+}
+
 function supportChatTicketId(notification: AccountNotification): string | null {
   if (notification.type !== 'support_reply' && notification.payload?.openSupportChat !== true) return null;
   const ticketId = notification.payload?.ticketId;
@@ -178,6 +186,12 @@ function NotificationRow({
   const open = async () => {
     trackNamedWebsiteEvent('notification_opened', { category: notification.category, notification_type: notification.type, has_destination: Boolean(href), compact });
     if (isUnread) read.mutate(notification.id);
+    const push = webPushOf(notification);
+    if (push) {
+      void PixlPush.openNotification(push);
+      onNavigate?.();
+      return;
+    }
     const supportTicketId = supportChatTicketId(notification);
     if (supportTicketId) {
       window.dispatchEvent(new CustomEvent('pixlpush:open-support-chat', { detail: { ticketId: supportTicketId } }));

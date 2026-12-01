@@ -11,6 +11,7 @@ import { theme } from '@/lib/theme';
 import { QueryProvider } from './QueryProvider';
 import NavigationProgress from './NavigationProgress';
 import FirebaseAnalyticsProvider from './analytics/FirebaseAnalyticsProvider';
+import PixlPushClient from './analytics/PixlPushClient';
 
 /**
  * Sends MUI's styles in the document head during server rendering.
@@ -50,5 +51,5 @@ function EmotionRegistry({ children }: { children: React.ReactNode }) {
 }
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
-  return <EmotionRegistry><Provider store={store}><QueryProvider><ThemeProvider theme={theme}><CssBaseline /><NavigationProgress /><FirebaseAnalyticsProvider>{children}</FirebaseAnalyticsProvider></ThemeProvider></QueryProvider></Provider></EmotionRegistry>;
+  return <EmotionRegistry><Provider store={store}><QueryProvider><ThemeProvider theme={theme}><CssBaseline /><NavigationProgress /><PixlPushClient /><FirebaseAnalyticsProvider>{children}</FirebaseAnalyticsProvider></ThemeProvider></QueryProvider></Provider></EmotionRegistry>;
 }

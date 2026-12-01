@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { notificationHref, notificationProjectId } from '@/components/dashboard/NotificationInbox';
+import { notificationHref, notificationProjectId, webPushOf } from '@/components/dashboard/NotificationInbox';
 import type { AccountNotification } from '@/types/notifications';
 
 const n = (type: string, payload: Record<string, unknown> = {}, projectId: string | null = null) =>
@@ -15,6 +15,12 @@ describe('notification links', () => {
     expect(notificationHref(n('platform_announcement', { href: 'https://evil.example' }))).toBeNull();
     expect(notificationHref(n('platform_announcement', { href: '//evil.example' }))).toBeNull();
     expect(notificationHref(n('project_access_removed'))).toBeNull();
+  });
+
+  it('keeps the push attribution for an inbox click', () => {
+    expect(webPushOf(n('web_push', { notificationJobId: 'j1', deepLink: '/pricing' }))).toMatchObject({ notificationJobId: 'j1', deepLink: '/pricing' });
+    expect(webPushOf(n('web_push'))).toBeNull();
+    expect(webPushOf(n('project_created', { notificationJobId: 'j1' }))).toBeNull();
   });
 
   it('finds the project to switch to', () => {

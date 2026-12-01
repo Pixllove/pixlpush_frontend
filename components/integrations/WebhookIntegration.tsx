@@ -202,7 +202,9 @@ export default function WebhookIntegration() {
     }
   }, [limitReached, waiting, planToastAt]);
   const syncPaused = Boolean(connected?.syncPaused);
-  const busySync = !syncPaused && (syncNow.isPending || Boolean(connected?.fetching) || applying > 0 || Boolean(connected?.importing && connected.syncEnabled) || (overdueMs >= 0 && overdueMs < 90_000));
+  // The import stopped on an error (shown below the button) and nothing is running: not "Importing".
+  const importPaused = Boolean(connected?.importing && connected.syncEnabled && connected.lastError && !connected.fetching && applying === 0);
+  const busySync = !syncPaused && (importPaused ? syncNow.isPending : syncNow.isPending || Boolean(connected?.fetching) || applying > 0 || Boolean(connected?.importing && connected.syncEnabled) || (overdueMs >= 0 && overdueMs < 90_000));
   const status = integrationStatus(settings);
   const [url, setUrl] = useState("");
   const [token, setToken] = useState("");
@@ -588,13 +590,15 @@ export default function WebhookIntegration() {
                               sx={{ minWidth: 0 }}
                             >
                               <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: { sm: "nowrap" } }}>
-                                {connected.importing ? "Importing · last batch" : "Last synced"}: {lastSyncAt
+                                {importPaused ? "Import paused · last batch" : connected.importing ? "Importing · last batch" : "Last synced"}: {lastSyncAt
                                   ? formatUserDateTime(lastSyncAt)
                                   : "Waiting for first sync"}
                               </Typography>
                               <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: { sm: "nowrap" } }}>
                                 {syncPaused
                                   ? "Next sync: paused until you upgrade"
+                                  : importPaused
+                                  ? "Next sync: continues automatically"
                                   : connected.importing && connected.syncEnabled
                                   ? "Next sync: runs continuously until your history is imported, then every 2 minutes"
                                   : `Next sync: ${nextSyncAt ? formatUserTime(nextSyncAt) : "Paused"}`}
@@ -615,7 +619,9 @@ export default function WebhookIntegration() {
                               startIcon={busySync ? <CircularProgress size={16} color="inherit" /> : undefined}
                               sx={{ minWidth: 104, minHeight: 36, whiteSpace: "nowrap" }}
                             >
-                              {syncPaused
+                              {importPaused
+                                ? busySync ? "Syncing…" : "Sync now"
+                                : syncPaused
                                 ? "Sync now"
                                 : connected.importing && connected.syncEnabled
                                 ? applying > 0 ? `Importing · ${applying.toLocaleString()} to apply` : "Importing…"

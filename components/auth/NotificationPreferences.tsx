@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, Box, Skeleton, Switch, Typography } from '@mui/material';
 import { EmailOutlined, NotificationsNoneOutlined } from '@mui/icons-material';
 import { useQueryClient } from '@tanstack/react-query';
+import NotificationsButton from '@/components/auth/NotificationsButton';
 import { Toast } from '@/components/auth/AuthFeedback';
 import { notificationKeys, useNotificationPreferences, useUpdateNotificationPreference } from '@/hooks/notifications/use-notifications';
 import type { NotificationCategory, NotificationPreference } from '@/types/notifications';
@@ -100,6 +101,7 @@ export default function NotificationPreferences({ embedded = false }: { embedded
           <span className="notification-preferences-status-dot" aria-hidden="true" />
           Saved automatically
         </Box>
+        <NotificationsButton />
       </Box>
       <Box className="notification-preferences-explainer">
         <Box className="notification-preferences-explainer-item">
