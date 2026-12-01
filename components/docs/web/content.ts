@@ -150,12 +150,13 @@ await PixlPush.unsubscribePush();`,
   return () => { offReceived(); offOpened(); };
 }, []);`,
 
-  openNotification: `PixlPush.onNotificationReceived((n) => {
-  showToast(n.title, {
-    // Counts the open for the campaign or journey, closes the system
-    // notification and fires onNotificationOpened.
-    onClick: () => PixlPush.openNotification(n),
-  });
+  openNotification: `// In your inbox row's click handler. Counts the open for the campaign or journey,
+// closes the system notification and fires onNotificationOpened.
+row.onclick = () => PixlPush.openNotification({
+  notificationJobId: item.notificationJobId, // required: keep it with the inbox item
+  deepLink: item.deepLink,
+  title: item.title,
+  body: item.body,
 });`,
 
   // ---------------------------------------------------------------- recipes
@@ -285,6 +286,8 @@ export function PixlPushInboxSync() {
     const offReceived = pixlpush.onNotificationReceived((n) => {
       // Update your existing inbox silently. The service worker already shows
       // the browser notification, including while this site is open.
+      // This fires only while a tab is open: an inbox that must hold every push
+      // needs its own storage. Keep n.notificationJobId with the item.
       notificationInbox.add(n);
     });
     // System clicks and inbox clicks reported through openNotification() arrive here.
@@ -387,6 +390,8 @@ export const troubleshooting: Record<string, [string, string, string][]> = {
     ["The permission prompt never appears", "requestPushPermission() was not called from a click, or the visitor already blocked it.", "Call it from a button. A blocked site must be reset in the address bar → site settings."],
     ["unsupported", "An old browser, a private window, or iOS outside the Home Screen.", "Push works on iOS/iPadOS 16.4+ only after Add to Home Screen."],
     ["No notification arrives", "pixlpush-sw.js is not served, or the OS hides browser notifications.", "Open /pixlpush-sw.js on your site (it must not 404). On macOS allow the browser in System Settings → Notifications and turn off Focus."],
+    ["PixlPush says Sent, but no banner shows", "Sent means the browser’s push service accepted it; the OS can still hide the banner.", "Run (await (await navigator.serviceWorker.getRegistration('/pixlpush/')).getNotifications()).map((n) => n.title) in the console. If the title is listed, the browser received it: allow the browser in the OS notification settings and turn off Focus."],
+    ["The push is not in my site’s own inbox", "PixlPush shows a browser notification; it does not write to your inbox.", "Add it from onNotificationReceived while a tab is open (see Recipes → Connect an existing inbox)."],
     ["Status says “Waiting for the web SDK”", "No browser has subscribed yet.", "Click Enable notifications on your site and allow it; the project then shows subscribed browsers."],
   ],
   opens: [
@@ -422,6 +427,9 @@ When you are done, the site initializes PixlPush once on the client, identifies 
 - The only required option is sdkKey (a public pp_sk_… key; safe in browser code). The SDK always sends to the PixlPush API: there is NO apiBaseUrl/url option.
 - page_viewed (every navigation) and page_left (with duration_ms, the visible time on the page) are tracked automatically. Do not track them yourself, and do not track logged_in / logged_out: identify() and reset() already show as "Logged in" / "Logged out" on the user's profile.
 - The service worker displays each PixlPush system notification and also emits notification_received to an open tab. Do not create a toast for that same receipt; it would show a second notification. Use the received listener only to update an existing inbox quietly. Call openNotification(n) once when that inbox item is clicked.
+- notification_received reaches open tabs only. A push that arrives while the site is closed is shown by the service worker but never reaches the listener, so it is not in a listener-fed inbox.
+- page_viewed sends the full URL. If some pages carry one-time secrets in the query string (reset, invitation, OAuth), do not initialize the SDK until the visitor leaves them.
+- After reset() the browser is a new anonymous visitor; the next identify() merges it into that user. This is expected, not a duplicate user.
 - Every id the SDK makes is a cuid. externalUserId is the app's own stable user id (never an email).
 - Push needs a service worker file served from the site root at /pixlpush-sw.js. The SDK registers it under its own scope (/pixlpush/), so an existing service worker (PWA, caching) is untouched.
 </sdk_facts>
@@ -497,8 +505,10 @@ Step 7 — Push permission UI: a hook plus a button placed where opting in makes
 ${fence("ts", code.permissionHook)}
 ${fence("tsx", code.permissionButton)}
 
-Step 8 — Existing in-app inbox (only if the site already has one; otherwise skip and say so). Update it quietly when a notification arrives; the service worker already displays the browser notification. When a user clicks an inbox item, call openNotification(n) once so its click is attributed:
+Step 8 — Existing in-app inbox (only if the site already has one; otherwise skip and say so). Update it quietly when a notification arrives; the service worker already displays the browser notification. When a user clicks an inbox item, call openNotification(n) once so its click is attributed. Store notificationJobId and deepLink with each item (openNotification needs the job id), de-duplicate by notificationJobId, and tell me that pushes received while the site is closed will not be in it:
 ${fence("tsx", code.inAppToast)}
+
+${fence("ts", code.openNotification)}
 
 Step 9 — CSP (only if one exists): allow the PixlPush API host in connect-src and 'self' in worker-src:
 ${fence("text", code.csp)}
@@ -515,7 +525,7 @@ ${fence("ts", code.debugConfig)}
 - The main conversion events are tracked through one typed helper; no page_viewed/page_left duplicates.
 - Account deletion calls deleteUser() after the server deleted the account.
 - requestPushPermission() is only reachable from a click; the button handles granted, denied, default and unsupported.
-- In-app notification clicks call openNotification(n).
+- In-app notification clicks call openNotification(n) with the notificationJobId.
 - No secrets in client code, no sensitive properties, no unrelated changes. Type check, lint and build pass.
 </acceptance_criteria>
 
@@ -525,6 +535,8 @@ Do not attempt these. List them for me at the end:
 2. Create a development SDK key and paste it into the env file; create a separate production key for the live site.
 3. If identity verification is on: copy the identity secret into the server's environment (never the client's).
 4. Run the site, click the notifications button, allow, then send a test from PixlPush → Push Notifications → a template → Test send.
+5. If PixlPush says Sent but no banner shows: allow the browser in the OS notification settings (macOS: System Settings → Notifications) and turn off Focus.
+6. After changing the SDK key, restart the dev server and fully reload every open tab: a running page keeps its first key. SDK_KEY_INVALID usually means an incomplete key; use the copy button.
 </manual_steps>
 
 <final_report>
