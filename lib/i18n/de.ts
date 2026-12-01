@@ -63,6 +63,49 @@ const de = {
       button: 'Kostenloses Konto erstellen',
       note: 'Keine Kreditkarte erforderlich · In wenigen Minuten eingerichtet',
     },
+    home: {
+      brandStrip: 'FÜR JEDE PHASE DES WACHSTUMS ENTWICKELT',
+      retention: {
+        ariaLabel: 'So verbessert PixlPush die Kundenbindung',
+        steps: [
+          { eyebrow: 'DEINE KUNDEN VERSTEHEN', title: 'Verstehe, was deine Nutzer bewegt.', body: 'Max analysiert deine Website und, sofern vorhanden, deine App-Links, um dein Produkt, dein ideales Kundenprofil, die Probleme deiner Nutzer und ihre Kaufmotive zu verstehen. Daraus erstellt er eine Geschäftsanalyse, die relevante E-Mail- und Push-Inhalte steuert.', action: 'Geschäftsanalyse ansehen' },
+          { eyebrow: 'PERSONALISIERTE E-MAIL- & PUSH-JOURNEYS', title: 'Mache aus jedem Signal den richtigen nächsten Schritt.', body: 'Dein KI-Team verwandelt echtes Nutzerverhalten in zeitnahe Journeys über E-Mail und Push – damit jede Nachricht einen guten Grund hat, anzukommen.', action: 'Journeys kennenlernen' },
+          { eyebrow: 'KUNDENBINDUNG, DIE WEITER WÄCHST', title: 'Automatisiere die Arbeit. Konzentriere dich auf Ergebnisse.', body: 'Erkenne, welche Journeys Nutzer zurückbringen, wo sie abspringen und was als Nächstes verbessert werden sollte. Dein Team koordiniert weniger Kampagnen und steigert stattdessen die Kundenbindung.', action: 'Analysen entdecken' },
+        ],
+        businessSnapshot: 'GESCHÄFTSÜBERSICHT', businessContext: 'Geschäftskontext', understood: 'Produkt & Zielgruppe verstanden', ready: 'BEREIT', activeUsers: 'AKTIVE NUTZER', atRiskUsers: 'GEFÄHRDETE NUTZER', needNudge: 'Benötigen einen Impuls', topSignal: 'WICHTIGSTES SIGNAL', trialStarted: 'Testphase gestartet', highIntent: 'Hohe Absicht', growthFound: 'Wachstumschance gefunden', returnWeek: 'Nutzer, die die Einrichtung abschließen, kehren in der ersten Woche häufiger zurück.', analysisComplete: 'Geschäftsanalyse abgeschlossen', retentionPerformance: 'KUNDENBINDUNG', daySeven: 'KUNDENBINDUNG AN TAG 7', lastThirty: 'Letzte 30 Tage', trendAria: 'Kundenbindung entwickelt sich positiv', activatedUsers: 'Aktivierte Nutzer', improving: 'Kundenbindung verbessert sich', journeyOptimized: 'Journey optimiert', firstValue: 'Mehr Nutzer erreichen den ersten Mehrwert',
+      },
+      translation: {
+        eyebrow: 'KI-GESTÜTZTE KAMPAGNENÜBERSETZUNG', titlePrefix: 'Eine Kampagne.', titleAccent: 'Jede', titleSuffix: 'Nutzersprache.',
+        benefits: [
+          { title: 'Mit einem Klick übersetzen', description: 'Erstelle mit KI Sprachversionen für deine E-Mail- und Push-Kampagnen.' },
+          { title: 'Nutzer in der richtigen Sprache erreichen', description: 'Nutze die Spracheinstellungen jedes Nutzers, um automatisch die passende Version auszuliefern.' },
+          { title: 'Kampagnen zusammenhalten', description: 'Verwalte eine Kampagne in mehreren Sprachen, statt sie zu duplizieren und mehr Chaos zu schaffen.' },
+        ],
+        cta: 'KI-Übersetzung entdecken', tabsAria: 'Produktansichten zur Übersetzung', caption: 'Ein Blick in PixlPush',
+        views: { push: 'Push-Benachrichtigungen', languages: 'Sprachen auswählen', email: 'E-Mail-Kampagnen', pushAlt: 'PixlPush Push-Kampagne, die in mehrere Sprachen übersetzt wurde', languagesAlt: 'PixlPush Sprachauswahl für mehrsprachige Kampagneninhalte', emailAlt: 'PixlPush E-Mail-Editor mit KI-Übersetzungsfunktionen' },
+      },
+      howItWorks: {
+        eyebrow: 'SO FUNKTIONIERT ES', titlePrefix: 'KI-', titleAccent: 'smarte', titleSuffix: 'Einrichtung.', description: 'Max begleitet dich Schritt für Schritt durch die Einrichtung. Sobald dein Projekt und deine Nutzer verbunden sind, hilft dir das KI-Team, ein konkretes Ziel zu definieren und die passenden E-Mail- oder Push-Kampagnen und Journeys zu erstellen.',
+        steps: [
+          { title: 'Projekt einrichten', detail: 'Max begleitet dich bei der Einrichtung deiner Kanäle – von Domain und SDK-Integration bis zur Push-Zustellung.' },
+          { title: 'Nutzer verbinden', detail: 'Importiere deine Nutzerbasis oder verbinde dein Produkt, damit PixlPush Nutzerprofile und Verhalten empfangen kann.' },
+          { title: 'Ziel definieren', detail: 'Das KI-Team hilft dir, Ziel, Zielgruppe und Nutzerproblem zu klären, bevor es Inhalte empfiehlt.' },
+          { title: 'Kampagnen und Journeys erstellen', detail: 'Sobald das Ziel feststeht, entwickeln deine KI-Marketer passende E-Mail- und Push-Kampagnen oder automatisierte Journeys.' },
+          { title: 'Starten, lernen und verbessern', detail: 'Prüfe die Leistung, beobachte die Reaktionen deiner Nutzer und verbessere deine Kampagnen und Journeys kontinuierlich.' },
+        ],
+      },
+      stories: {
+        eyebrow: 'KUNDENBEISPIELE', title: 'Von Nutzerverhalten zu messbaren Ergebnissen.', description: 'Erfahre, wie PixlPush digitalen Teams hilft, Kundenbindung und Umsatz mit verhaltensbasierten Kampagnen zu steigern.', visit: 'Website besuchen',
+        items: [
+          { type: 'Dating-App', result: 'weniger Absprünge an der Paywall', quote: 'Nova und Ben haben unserer Dating-App geholfen, Absprünge an der Paywall durch Journey-Analyse und Optimierung um 24 % zu reduzieren.' },
+          { type: 'Kreativstudio', result: 'Umsatz in sechs Monaten', quote: 'Wir nutzen PixlPush für unsere E-Mail-Kampagnen. In den vergangenen sechs Monaten konnten wir den Umsatz um 32 % steigern und gleichzeitig die Kampagnenleistung messen und optimieren.' },
+          { type: 'Manifestations-App', result: 'Kundenbindung an Tag 7', quote: 'Unsere Kundenbindung an Tag 7 lag bei nur 3 %. Mit zielgerichteten Inhalten und verhaltensbasierten Kampagnen konnten wir sie auf 27 % steigern.' },
+        ],
+      },
+      results: { eyebrow: 'GESCHÄFTSERGEBNISSE', titlePrefix: 'Mehr aktive Nutzer. Bessere Kundenbindung.', titleAccent: 'Mehr Umsatz.', description: 'PixlPush steigert die Aktivierung, reduziert Abwanderung, bringt mehr Nutzer zurück, verbessert Engagement und Kundenbindung an Tag 7 und reduziert manuelle Arbeit.', checks: ['Aktivierung steigern', 'Abwanderung reduzieren', 'Mehr Nutzer zurückgewinnen', 'Engagement verbessern', 'Mehr Conversions erzielen', 'Manuelle Arbeit reduzieren'] },
+      integration: { titlePrefix: 'PixlPush mit', titleAccent: 'einem Prompt verbinden', description: 'Gib deinem KI-Coding-Assistenten den PixlPush-Kontext. Er kann das React-Native-SDK, Nutzeridentifikation, Push und die Events einrichten, die dein Marketingteam für bessere Journeys benötigt.', setupGuide: 'KI-Einrichtungsleitfaden öffnen', sdk: 'PIXLPUSH REACT-NATIVE-SDK', ready: 'KI-bereit eingerichtet', prompt: 'KI-Prompt', code: 'Code-Snippet', copy: 'Kopieren', copied: 'Kopiert', tabsAria: 'Integrationsbeispiel' },
+      support: { title: 'PixlPush-Support', subtitle: 'Assistent fragen oder Team kontaktieren', welcome: 'Hallo! Ich beantworte Fragen zu Produkt und Preisen, helfe bei einem Sonderangebot oder verbinde dich mit unserem Support-Team.', close: 'Support-Chat schließen', open: 'PixlPush-Support-Chat öffnen', ask: 'Frage stellen …', sendQuestion: 'Frage senden', assistant: 'PixlPush-Assistent', you: 'Du', back: 'Zurück zu den Chats', chats: 'Deine Chats', allChats: 'Alle Support-Chats', noChats: 'Noch keine früheren Chats.', newChat: 'Neuer Chat', startNew: 'Neuen Chat starten', typing: 'PixlPush-Assistent schreibt', supportTyping: 'PixlPush-Support schreibt' },
+    },
   },
   dashboard: {
     nav: {

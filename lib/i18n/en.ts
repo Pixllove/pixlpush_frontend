@@ -63,6 +63,49 @@ const en = {
       button: 'Create your free account',
       note: 'No credit card required · Set up in minutes',
     },
+    home: {
+      brandStrip: 'BUILT FOR EVERY STAGE OF GROWTH',
+      retention: {
+        ariaLabel: 'How PixlPush improves retention',
+        steps: [
+          { eyebrow: 'UNDERSTAND YOUR CUSTOMERS', title: 'Know what moves your users.', body: 'Max analyzes your website and, where available, your app links to understand your product, ideal customer profile, user pain points and buying motivations. He turns these insights into a business analysis that guides relevant email and push content.', action: 'Explore business analysis' },
+          { eyebrow: 'PERSONALIZED EMAIL & PUSH JOURNEYS', title: 'Turn every signal into the right next step.', body: 'Your AI team turns real user behavior into timely journeys across email and push—so every message has a reason to arrive.', action: 'See how journeys work' },
+          { eyebrow: 'RETENTION THAT IMPROVES OVER TIME', title: 'Automate the work. Focus on results.', body: 'See which journeys bring users back, where people drop off and what to improve next. Your team spends less time coordinating campaigns and more time growing retention.', action: 'Explore analytics' },
+        ],
+        businessSnapshot: 'BUSINESS SNAPSHOT', businessContext: 'Business context', understood: 'Product & audience understood', ready: 'READY', activeUsers: 'ACTIVE USERS', atRiskUsers: 'AT-RISK USERS', needNudge: 'Need a nudge', topSignal: 'TOP SIGNAL', trialStarted: 'Trial started', highIntent: 'High intent', growthFound: 'Growth opportunity found', returnWeek: 'Users who finish setup are more likely to return in week one.', analysisComplete: 'Business analysis complete', retentionPerformance: 'RETENTION PERFORMANCE', daySeven: 'DAY 7 RETENTION', lastThirty: 'Last 30 days', trendAria: 'Retention performance trending upward', activatedUsers: 'Activated users', improving: 'Retention is improving', journeyOptimized: 'Journey optimized', firstValue: 'More users reached first value',
+      },
+      translation: {
+        eyebrow: 'AI-POWERED CAMPAIGN TRANSLATION', titlePrefix: 'One campaign.', titleAccent: 'Every', titleSuffix: 'user’s language.',
+        benefits: [
+          { title: 'Translate in one click', description: 'Create language versions for your email and push campaigns with AI.' },
+          { title: 'Reach users in the right language', description: 'Use each user’s localization to deliver the matching version automatically.' },
+          { title: 'Keep campaigns together', description: 'Manage one campaign across languages instead of duplicating work and creating more campaign chaos.' },
+        ],
+        cta: 'Explore AI translation', tabsAria: 'Translation product screenshots', caption: 'A look inside PixlPush',
+        views: { push: 'Push notifications', languages: 'Choose languages', email: 'Email campaigns', pushAlt: 'PixlPush push notification campaign translated for multiple languages', languagesAlt: 'PixlPush campaign language selector for multilingual audience content', emailAlt: 'PixlPush email campaign editor with AI translation controls' },
+      },
+      howItWorks: {
+        eyebrow: 'HOW IT WORKS', titlePrefix: 'AI', titleAccent: 'smart', titleSuffix: 'onboarding.', description: 'Max guides your onboarding step by step. Once your project and users are connected, the AI team helps you define a concrete goal and build the right email or push campaigns and journeys.',
+        steps: [
+          { title: 'Set up your project', detail: 'Max guides you through setup for your chosen channels, from domain and SDK integration to push delivery.' },
+          { title: 'Bring in your users', detail: 'Import your existing user base or connect your product so PixlPush can receive user profiles and behavior.' },
+          { title: 'Define what you want to achieve', detail: 'The AI team helps clarify your goal, audience and the user problem before recommending what to send.' },
+          { title: 'Create campaigns and journeys', detail: 'Once the goal is clear, your AI marketers help build relevant email and push campaigns or automated journeys.' },
+          { title: 'Launch, learn and improve', detail: 'Review performance, see how users respond and improve your campaigns and journeys over time.' },
+        ],
+      },
+      stories: {
+        eyebrow: 'CUSTOMER STORIES', title: 'From user behavior to measurable results.', description: 'See how PixlPush helps digital teams improve retention and grow revenue with behavior-based campaigns.', visit: 'Visit website',
+        items: [
+          { type: 'Dating app', result: 'less paywall drop-off', quote: 'Nova and Ben helped our dating app reduce paywall drop-off by 24% through journey analysis and optimization.' },
+          { type: 'Creative studio', result: 'revenue over six months', quote: 'We use PixlPush to manage our email campaigns. Over the past six months, we increased revenue by 32% while tracking and optimizing campaign performance.' },
+          { type: 'Manifestation app', result: 'D7 retention', quote: 'We struggled with D7 retention, which was just 3%. With targeted content and behavior-based campaigns, we increased it to 27%.' },
+        ],
+      },
+      results: { eyebrow: 'BUSINESS RESULTS', titlePrefix: 'More active users. Better retention.', titleAccent: 'More revenue.', description: 'PixlPush helps you increase activation, reduce churn, bring back more users, improve engagement rates, increase D7 retention and reduce manual work.', checks: ['Increase activation', 'Reduce churn', 'Bring back more users', 'Improve engagement rates', 'Generate more conversions', 'Reduce manual work'] },
+      integration: { titlePrefix: 'Connect PixlPush with', titleAccent: 'one prompt', description: 'Give your AI coding assistant the PixlPush context. It can wire up the React Native SDK, user identification, push, and the events your marketing team needs for better journeys.', setupGuide: 'View AI setup guide', sdk: 'PIXLPUSH REACT NATIVE SDK', ready: 'AI-ready setup', prompt: 'AI prompt', code: 'Code snippet', copy: 'Copy', copied: 'Copied', tabsAria: 'Integration example' },
+      support: { title: 'PixlPush Support', subtitle: 'Ask the assistant or contact our team', welcome: 'Hi! I can answer product and pricing questions, help with a special offer, or connect you with our support team.', close: 'Close support chat', open: 'Open PixlPush support chat', ask: 'Ask a question…', sendQuestion: 'Send question', assistant: 'PixlPush assistant', you: 'You', back: 'Back to chats', chats: 'Your chats', allChats: 'All support chats', noChats: 'No previous chats yet.', newChat: 'New chat', startNew: 'Start a new chat', typing: 'PixlPush assistant is typing', supportTyping: 'PixlPush Support is typing' },
+    },
   },
   dashboard: {
     nav: {

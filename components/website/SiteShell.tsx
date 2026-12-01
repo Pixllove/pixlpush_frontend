@@ -519,7 +519,7 @@ export function SiteHeader() {
               fontWeight={500}
               sx={{ color: "rgba(255,255,255,.84)" }}
             >
-              {label === 'Product' ? t('site.nav.product') : label === 'How It Works' ? t('site.nav.howItWorks') : label === 'Solutions' ? t('site.nav.solutions') : label === 'Pricing' ? t('site.nav.pricing') : label}
+              {label === 'Product' ? t('site.nav.product') : label === 'How It Works' ? t('site.nav.howItWorks') : label === 'Solutions' ? t('site.nav.solutions') : label === 'Pricing' ? t('site.nav.pricing') : label === 'Resources' ? t('site.nav.resources') : label}
             </Link>
           ))}
           <Link href="/for-digital-products" data-firebase-button="for_digital_products_navigation" data-firebase-event="digital_products_page_clicked" data-firebase-section="mobile_site_header" data-firebase-ignore="true" onClick={() => { trackNamedWebsiteEvent("digital_products_page_clicked", { source: "mobile_site_header", destination: "/for-digital-products" }); closeMobileMenu("navigation"); }} underline="none" fontWeight={500} sx={{ pl: 2, color: "rgba(255,255,255,.68)" }}>
