@@ -185,18 +185,22 @@ export default function WebhookIntegration() {
   }, []);
   const overdueMs = connected?.syncEnabled && connected.nextSyncAt ? now - new Date(connected.nextSyncAt).getTime() : -1;
   const applying = connected?.applying ?? 0;
-  // Plan limit: toast when rejections first appear and whenever the number grows (not on every poll).
+  // Plan limit: toast while the plan is full and more users start waiting (not on every poll). Profiles
+  // rejected under an earlier, smaller plan are re-queued on their own, so they never mean "full".
   const planLimited = connected?.planLimited ?? 0;
+  const limitReached = Boolean(connected?.limitReached);
+  const waiting = (connected?.waiting ?? 0) + planLimited;
   const [planToastAt, setPlanToastAt] = useState(0);
   const [planToastOpen, setPlanToastOpen] = useState(false);
   useEffect(() => {
-    if (planLimited > planToastAt) {
-      setPlanToastAt(planLimited);
+    if (!limitReached) {
+      setPlanToastAt(0);
+      setPlanToastOpen(false);
+    } else if (waiting > planToastAt) {
+      setPlanToastAt(waiting);
       setPlanToastOpen(true);
     }
-  }, [planLimited, planToastAt]);
-  const limitReached = Boolean(connected?.limitReached);
-  const waiting = (connected?.waiting ?? 0) + planLimited;
+  }, [limitReached, waiting, planToastAt]);
   const syncPaused = Boolean(connected?.syncPaused);
   const busySync = !syncPaused && (syncNow.isPending || Boolean(connected?.fetching) || applying > 0 || Boolean(connected?.importing && connected.syncEnabled) || (overdueMs >= 0 && overdueMs < 90_000));
   const status = integrationStatus(settings);
