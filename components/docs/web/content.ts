@@ -94,7 +94,8 @@ console.log(status.configured, status.pixlpushId, status.sessionId, status.queue
   externalUserId: user.id, // your stable user id, e.g. a cuid "cmw4tzovh05ivbpm0nt3r26vp"; never an email
   email: user.email,
   name: user.name,
-  emailConsent: true, // reachable by email campaigns
+  accountStatus: user.status, // optional, e.g. "active"; empty on the profile unless you send it
+  emailConsent: user.marketingConsent, // only a real consent signal, never a default true
 });`,
 
   updateUser: `await PixlPush.updateUser({ country: "PK", properties: { plan: "pro" } });`,
@@ -191,33 +192,49 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 import { useEffect, useRef } from "react";
 import { usePixlPush } from "${PACKAGE}/react";
 
-type User = { id: string; email?: string | null; userHash?: string } | null;
+type User = { id: string; email?: string | null; name?: string | null; status?: string | null; userHash?: string } | null;
 
-/** Keeps PixlPush in step with your auth state: identify on login, reset on logout. */
-export function PixlPushAuthSync({ user }: { user: User }) {
+/**
+ * Keeps PixlPush in step with your auth state: identify on login, reset on logout.
+ * user: undefined while your auth is still loading, null when signed out.
+ */
+export function PixlPushAuthSync({ user }: { user: User | undefined }) {
   const pixlpush = usePixlPush();
-  const last = useRef<string | null>(null);
+  const last = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
-    const id = user?.id ?? null;
-    if (id && id !== last.current) {
+    if (user === undefined) return; // still loading: not a logout
+    const key = user ? user.id + ":" + (user.status ?? "") : null;
+    if (key === last.current) return;
+    last.current = key;
+    if (user) {
       // Pass emailConsent only from your own consent checkbox.
-      void pixlpush.identify({ externalUserId: id, email: user?.email, userHash: user?.userHash });
-    } else if (!id && last.current) {
-      void pixlpush.reset(); // logged out: the next visitor starts anonymous
+      void pixlpush.identify({
+        externalUserId: user.id,
+        email: user.email,
+        name: user.name ?? undefined,
+        accountStatus: user.status ?? undefined,
+        userHash: user.userHash,
+      });
+      return;
     }
-    last.current = id;
-  }, [user?.id]);
+    // Logged out, or the session expired before this page load: the next visitor starts anonymous.
+    let cancelled = false;
+    void pixlpush.flush().then(() => {
+      if (!cancelled && pixlpush.getStatus().externalUserId) void pixlpush.reset();
+    });
+    return () => { cancelled = true; };
+  }, [pixlpush, user]);
 
   return null;
 }`,
 
   reactAuth: `// Vite / React Router: render it once inside the provider, with your auth hook.
 function App() {
-  const { user } = useAuth(); // your auth context
+  const { user, loading } = useAuth(); // your auth context
   return (
     <>
-      <PixlPushAuthSync user={user ? { id: user.id, email: user.email } : null} />
+      <PixlPushAuthSync user={loading ? undefined : user ? { id: user.id, email: user.email } : null} />
       <Routes>{/* … */}</Routes>
     </>
   );
@@ -272,6 +289,25 @@ export function usePushPermission() {
   if (permission === "granted") return <p>Notifications are on.</p>;
   if (permission === "denied") return <p>Notifications are blocked. Allow them in your browser’s site settings.</p>;
   return <button onClick={request}>Turn on notifications</button>;
+}`,
+
+  promptAfterLogin: `import { useEffect } from "react";
+import { usePixlPush } from "${PACKAGE}/react";
+
+/** Optional: the browser's own Allow popup for signed-in users, until they answer it. */
+export function PromptAfterLogin({ userId }: { userId?: string }) {
+  const pixlpush = usePixlPush();
+
+  useEffect(() => {
+    if (!userId || pixlpush.getPushPermission() !== "default") return;
+    const ask = () => { void pixlpush.requestPushPermission(); };
+    // Chromium can ask on load. Safari and Firefox need a user action: ask on the first click.
+    if ("userAgentData" in navigator) return ask();
+    document.addEventListener("click", ask, { once: true, capture: true });
+    return () => document.removeEventListener("click", ask, { capture: true });
+  }, [pixlpush, userId]);
+
+  return null;
 }`,
 
   inAppToast: `import { useEffect } from "react";
@@ -379,7 +415,11 @@ export const troubleshooting: Record<string, [string, string, string][]> = {
   setup: [
     ["init() resolves false", "Running on the server, or sdkKey is empty.", "Initialize on the client (the React provider does this) and check the environment variable is exposed to the browser (VITE_ / NEXT_PUBLIC_ prefix)."],
     ["NETWORK_ERROR or requests time out", "A key created on a local development server points at that machine (for example http://192.168.x.x:4000).", "Use a production key on your live site, and allow the API host in your CSP connect-src."],
-    ["SDK_KEY_INVALID", "The key was revoked or deleted.", "Create a new key in Project settings → SDK keys."],
+    ["SDK_KEY_INVALID", "The key is incomplete, revoked or deleted.", "Compare it with the active key in Project settings → SDK keys and use the copy button. Creating a new key revokes the current one everywhere."],
+    ["SDK_KEY_INVALID after fixing the key", "The running page or build still has the old key.", "Restart the dev server (or rebuild and redeploy) and fully reload every open tab: a running SDK keeps its first key. Each developer’s .env file is separate."],
+    ["A new user appears after logout", "reset() makes the browser a new anonymous visitor.", "Expected. The next login merges it into that person; it stays an anonymous visitor only if nobody logs in."],
+    ["User ID is not a cuid", "externalUserId is stored exactly as your app sends it.", "Only ids the SDK makes are cuids. Send one stable id per person and do not change it later: a changed id becomes a second user."],
+    ["Account status or name is empty", "identify() did not send it.", "Pass accountStatus and name to identify() or updateUser()."],
     ["window is not defined (Next.js)", "The SDK was called at the top level of a server component.", "Import from @pixlpush/web/react or call PixlPush.init inside useEffect."],
   ],
   events: [
@@ -439,7 +479,7 @@ When you are done, the site initializes PixlPush once on the client, identifies 
 2. Client only: initialize in client code (React provider / Vue plugin / Angular provider / onMount). Never call the SDK at module top level of a server component or SSR-only file.
 3. Secrets: only the public SDK key goes to the browser, through the framework's public env prefix (VITE_, NEXT_PUBLIC_, NUXT_PUBLIC_, PUBLIC_, Angular environment.ts). An identity-verification secret, if used, stays on the server.
 4. Privacy: externalUserId is the stable internal user id, never an email. Never send passwords, tokens, payment data or other sensitive values as properties. Set emailConsent only from a real consent signal; do not default it to true.
-5. Permission: call requestPushPermission() only from a user click. Never prompt on page load.
+5. Permission: call requestPushPermission() only from a user click. Never prompt on page load, unless I explicitly ask for the popup after login; then use the PromptAfterLogin block in Step 7 and nothing else.
 6. Scope: do not refactor unrelated code, upgrade unrelated dependencies, or change build tooling beyond what the steps need.
 7. Uncertainty: if something conflicts with these steps (no clear auth flow, monorepo with several apps, unusual entry point, custom service worker setup), stop and ask one concise question instead of guessing.
 </rules>
@@ -485,7 +525,7 @@ Plain HTML:
 ${fence("html", code.script)}
 Pass debug: true only in development (for example import.meta.env.DEV or process.env.NODE_ENV !== "production").
 
-Step 5 — Identity: drive it from the existing auth state, once per sign-in and sign-out, not per page.
+Step 5 — Identity: drive it from the existing auth state, once per sign-in and sign-out, not per page. Pass undefined while auth is loading and null only when signed out, and send name and accountStatus when the app has them. Check that every account id has the stable format you expect (older rows may differ) and report it instead of generating ids in the browser.
 React / Next.js → a small client component rendered once inside the provider:
 ${fence("tsx", code.authSync)}
 Vue / Nuxt:
@@ -504,6 +544,8 @@ ${fence("ts", code.consent)}
 Step 7 — Push permission UI: a hook plus a button placed where opting in makes sense (account/settings page, after a purchase or order), styled with the project's own components:
 ${fence("ts", code.permissionHook)}
 ${fence("tsx", code.permissionButton)}
+Only if I ask for the browser popup after login, also add this once, next to the auth sync (browsers may silence sites that are dismissed repeatedly; tell me so):
+${fence("tsx", code.promptAfterLogin)}
 
 Step 8 — Existing in-app inbox (only if the site already has one; otherwise skip and say so). Update it quietly when a notification arrives; the service worker already displays the browser notification. When a user clicks an inbox item, call openNotification(n) once so its click is attributed. Store notificationJobId and deepLink with each item (openNotification needs the job id), de-duplicate by notificationJobId, and tell me that pushes received while the site is closed will not be in it:
 ${fence("tsx", code.inAppToast)}
@@ -524,7 +566,7 @@ ${fence("ts", code.debugConfig)}
 - identify() runs after sign-in with the internal user id; reset() runs on sign-out.
 - The main conversion events are tracked through one typed helper; no page_viewed/page_left duplicates.
 - Account deletion calls deleteUser() after the server deleted the account.
-- requestPushPermission() is only reachable from a click; the button handles granted, denied, default and unsupported.
+- requestPushPermission() is only reachable from a click (or PromptAfterLogin, if I asked for it); the button handles granted, denied, default and unsupported.
 - In-app notification clicks call openNotification(n) with the notificationJobId.
 - No secrets in client code, no sensitive properties, no unrelated changes. Type check, lint and build pass.
 </acceptance_criteria>

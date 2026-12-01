@@ -370,6 +370,11 @@ export function Recipes({ base }: WebGuideProps) {
       <CodeBlock code={code.permissionButton} filename="src/components/NotificationsButton.tsx" />
       <Body>Show it where turning notifications on makes sense (after a purchase, on an order page, in settings) rather than on first load: browsers block sites that prompt too early.</Body>
     </Section>
+    <Section id="prompt-after-login" title="Ask right after login (optional)">
+      <Body>The SDK never prompts on its own. If you want the browser’s Allow popup for signed-in users, render this once inside the provider. It asks on load in Chrome and Edge, and on the first click in Safari and Firefox.</Body>
+      <CodeBlock code={code.promptAfterLogin} filename="src/components/PromptAfterLogin.tsx" />
+      <Callout tone="warning" title="Use it sparingly">Browsers may silence a site whose popup is dismissed repeatedly, and a visitor who blocks it can only undo that in the browser’s site settings. A button is safer.</Callout>
+    </Section>
     <Section id="in-app" title="Connect an existing inbox">
       <Body>The service worker displays the browser notification and sends the received event to an open tab. If the site already has an inbox, update it quietly from that event; do not show another toast for the same notification. The event reaches open tabs only, so a push that arrives while your site is closed is shown but not added.</Body>
       <CodeBlock code={code.inAppToast} filename="src/components/PixlPushInboxSync.tsx" />
