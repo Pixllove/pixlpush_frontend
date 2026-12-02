@@ -6,8 +6,10 @@ import { NotificationsNoneRounded } from '@mui/icons-material';
 import { useMarkAllNotificationsRead, useNotificationRealtime, useNotificationUnreadCount } from '@/hooks/notifications/use-notifications';
 import NotificationInbox from './NotificationInbox';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 export default function NotificationMenu() {
+  const { t } = useTranslation();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   useNotificationRealtime();
   const unreadQuery = useNotificationUnreadCount();
@@ -18,7 +20,7 @@ export default function NotificationMenu() {
   return (
     <>
       <IconButton
-        aria-label={unreadCount ? `${unreadCount} unread notifications` : 'Notifications'}
+        aria-label={unreadCount ? t('dashboard.notifications.unreadCount', { count: unreadCount }) : t('dashboard.notifications.title')}
         onClick={(event) => { trackNamedWebsiteEvent('notifications_menu_opened', { unread_count_band: unreadCount > 10 ? '10_plus' : String(unreadCount) }); setAnchor(event.currentTarget); }}
         sx={{ color: '#6e6a75' }}
       >
@@ -50,15 +52,15 @@ export default function NotificationMenu() {
               <NotificationsNoneRounded fontSize="small" />
             </Box>
             <Box>
-              <Typography fontWeight={700} fontSize="var(--fs-16)">Notifications</Typography>
+              <Typography fontWeight={700} fontSize="var(--fs-16)">{t('dashboard.notifications.title')}</Typography>
               <Typography color="text.secondary" fontSize="var(--fs-12)">
-                {unreadQuery.isPending ? 'Checking for updates…' : unreadCount ? `${unreadCount} unread` : 'You’re all caught up'}
+                {unreadQuery.isPending ? t('dashboard.notifications.checking') : unreadCount ? t('dashboard.notifications.unreadCount', { count: unreadCount }) : t('dashboard.notifications.allCaughtUp')}
               </Typography>
             </Box>
           </Stack>
           {unreadCount > 0 && (
             <Typography component="button" disabled={markAll.isPending} onClick={() => { trackNamedWebsiteEvent('notifications_mark_all_read_started'); markAll.mutate(undefined, { onSuccess: () => trackNamedWebsiteEvent('notifications_mark_all_read_succeeded'), onError: (error) => trackNamedWebsiteEvent('notifications_mark_all_read_failed', { error_category: analyticsErrorCategory(error) }) }); }} sx={{ border: 0, bgcolor: 'rgba(85,23,184,.08)', borderRadius: 2, px: 1.25, py: .8, color: 'primary.main', cursor: markAll.isPending ? 'wait' : 'pointer', fontSize: 'var(--fs-12)', fontWeight: 600, '&:hover': { bgcolor: 'rgba(85,23,184,.15)' }, '&:disabled': { opacity: .6 } }}>
-              {markAll.isPending ? 'Updating…' : 'Mark all read'}
+              {markAll.isPending ? t('dashboard.notifications.updating') : t('dashboard.notifications.markAllRead')}
             </Typography>
           )}
         </Stack>
