@@ -5,6 +5,7 @@ import CodeBlock from "../CodeBlock";
 import { Body, Callout, Checklist, DataTable, Expect, List, Section, Step } from "../DocsPrimitives";
 import { LinkBox } from "../links";
 import { code, errorCodes, methods, SDK_VERSION } from "./content";
+import { DocsText } from "../docs-i18n";
 import { Events, Identity, Push } from "./guides-integrate";
 import { EngagementSegment, PaywallSegment } from "./guides-segments";
 import { AiSetup, Firebase, Installation, Overview, Quickstart, SdkKeys, rn, type GuideProps } from "./guides-setup";
@@ -135,9 +136,9 @@ export function Troubleshooting() {
   return <>{Object.entries(troubleshooting).map(([id, rows]) => <Section key={id} id={id} title={titles[id]}>
     <Stack sx={{ border: `1px solid ${tokens.border}`, borderRadius: 2 }}>
       {rows.map(([symptom, cause, fix], index) => <Box key={symptom} sx={{ p: 2, borderTop: index ? `1px solid ${tokens.border}` : 0 }}>
-        <Typography component="h3" sx={{ fontSize: "var(--fs-14)", fontWeight: 600, color: tokens.text, fontFamily: /^[A-Z_]+$/.test(symptom) ? "var(--pp-mono)" : undefined, overflowWrap: "anywhere" }}>{symptom}</Typography>
+        <Typography component="h3" sx={{ fontSize: "var(--fs-14)", fontWeight: 600, color: tokens.text, fontFamily: /^[A-Z_]+$/.test(symptom) ? "var(--pp-mono)" : undefined, overflowWrap: "anywhere" }}><DocsText value={symptom} /></Typography>
         <Box component="dl" sx={{ m: 0, mt: 1, display: "grid", gridTemplateColumns: { xs: "1fr", sm: "88px 1fr" }, rowGap: .5, columnGap: 2, fontSize: "var(--fs-14)", lineHeight: 1.6, "& dt": { color: tokens.textMuted }, "& dd": { m: 0, mb: { xs: 1, sm: 0 }, color: tokens.textSecondary } }}>
-          <dt>Cause</dt><dd>{cause}</dd><dt>Fix</dt><dd>{fix}</dd>
+          <dt><DocsText value="Cause" /></dt><dd><DocsText value={cause} /></dd><dt><DocsText value="Fix" /></dt><dd><DocsText value={fix} /></dd>
         </Box>
       </Box>)}
     </Stack>
@@ -149,8 +150,8 @@ function MethodGroup({ id, title, list }: { id: string; title: string; list: (ty
     {list.map((method) => <Box key={method.name} component="article" id={method.name.split(" ")[0]} sx={{ scrollMarginTop: "var(--docs-offset, 140px)", pb: 2.5, borderBottom: `1px solid ${tokens.border}`, "&:last-of-type": { borderBottom: 0 } }}>
       <Typography component="h3" sx={{ fontFamily: "var(--pp-mono)", fontSize: "var(--fs-16)", fontWeight: 600, color: tokens.text }}>{method.name}</Typography>
       <Box component="pre" sx={{ m: 0, mt: 1, p: 1.25, borderRadius: 1.5, bgcolor: tokens.subtle, overflowX: "auto", fontFamily: "var(--pp-mono)", fontSize: "var(--fs-13)", color: tokens.text }}><code>{method.signature} → {method.returns}</code></Box>
-      <Typography sx={{ mt: 1.25, color: tokens.textSecondary, fontSize: "var(--fs-14)", lineHeight: 1.7 }}>{method.description}</Typography>
-      {method.notes && <Typography sx={{ mt: .75, color: tokens.textSecondary, fontSize: "var(--fs-14)", lineHeight: 1.7 }}><b>Note:</b> {method.notes}</Typography>}
+      <Typography sx={{ mt: 1.25, color: tokens.textSecondary, fontSize: "var(--fs-14)", lineHeight: 1.7 }}><DocsText value={method.description} /></Typography>
+      {method.notes && <Typography sx={{ mt: .75, color: tokens.textSecondary, fontSize: "var(--fs-14)", lineHeight: 1.7 }}><b><DocsText value="Note" />:</b> <DocsText value={method.notes} /></Typography>}
     </Box>)}
   </Section>;
 }

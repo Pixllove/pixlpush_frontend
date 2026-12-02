@@ -12,6 +12,7 @@ import { tokens } from "@/lib/theme";
 import { srOnly } from "./DocsPrimitives";
 import { personalize, useDocsProject } from "./DocsProject";
 import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
+import { docsText, useDocsLanguage } from "./docs-i18n";
 
 // The code surface palette, tuned for tokens.plum. Every foreground is ≥ 4.5:1 on the background.
 export const syntax = {
@@ -95,6 +96,7 @@ export default function CodeBlock({ code, language = "TypeScript", filename, hig
   tabs?: CodeTab[]; tabsLabel?: string; maxHeight?: number; wrap?: boolean; /** File name; shows a Download button that saves the code as this file. */ download?: string;
 }) {
   const { projectId } = useDocsProject();
+  const german = useDocsLanguage();
   const text = personalize(code, projectId);
   const lines = text.split("\n");
   const numbered = lineNumbers ?? lines.length > 4;
@@ -122,7 +124,7 @@ export default function CodeBlock({ code, language = "TypeScript", filename, hig
   const selectedTab = tabs?.find((tab) => tab.selected);
   const icon = isCommand ? <TerminalRounded sx={{ fontSize: 15, color: syntax.muted }} /> : <InsertDriveFileOutlined sx={{ fontSize: 15, color: syntax.muted }} />;
   let title: ReactNode = null;
-  if (tabs) title = <HeaderTabs tabs={tabs} label={tabsLabel} />;
+  if (tabs) title = <HeaderTabs tabs={tabs} label={docsText(tabsLabel, german)} />;
   else if (filename || isCommand) title = <Stack direction="row" alignItems="center" gap={1} sx={{ minWidth: 0 }}>
     {icon}
     <Typography noWrap title={filename} sx={{ color: filename ? syntax.text : syntax.muted, fontFamily: filename ? "var(--pp-mono)" : undefined, fontSize: "var(--fs-12)" }}>{filename ?? "Terminal"}</Typography>
@@ -132,17 +134,17 @@ export default function CodeBlock({ code, language = "TypeScript", filename, hig
     <Stack component="figcaption" direction="row" alignItems="center" gap={1.25} sx={{ minHeight: 44, pl: tabs ? .5 : 2, pr: .75, bgcolor: syntax.header, borderBottom: `1px solid ${syntax.line}` }}>
       <Box sx={{ minWidth: 0, flex: 1, display: "flex", alignItems: "center", alignSelf: "stretch" }}>{title}</Box>
       <Typography component="span" sx={{ flexShrink: 0, display: { xs: tabs ? "none" : "inline", sm: "inline" }, px: .75, borderRadius: 1, border: `1px solid ${syntax.line}`, color: syntax.muted, fontFamily: "var(--pp-mono)", fontSize: "var(--fs-11)", lineHeight: 1.7 }}>{language}</Typography>
-      {download && <ButtonBase onClick={save} aria-label={`Download ${download}`}
+      {download && <ButtonBase onClick={save} aria-label={`${german ? "Herunterladen" : "Download"} ${download}`}
         sx={{ flexShrink: 0, gap: .75, minWidth: { xs: 44, sm: 104 }, height: { xs: 44, sm: 32 }, px: 1.25, borderRadius: 1.5, color: syntax.muted, fontFamily: "inherit", fontSize: "var(--fs-12)", fontWeight: 500, transition: "background-color var(--pp-ease), color var(--pp-ease)", "&:hover": { bgcolor: "rgba(255,255,255,.06)", color: syntax.text }, "&:focus-visible": { outline: `2px solid ${syntax.accent}`, outlineOffset: -2 } }}>
         <FileDownloadOutlined sx={{ fontSize: 16 }} />
-        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>Download</Box>
+        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{docsText("Download", german)}</Box>
       </ButtonBase>}
-      <ButtonBase onClick={copy} aria-label={`Copy ${selectedTab ? `${selectedTab.label} ` : ""}${label}`}
+      <ButtonBase onClick={copy} aria-label={`${german ? "Kopieren" : "Copy"} ${selectedTab ? `${selectedTab.label} ` : ""}${label}`}
         sx={{ flexShrink: 0, gap: .75, minWidth: { xs: 44, sm: 84 }, height: { xs: 44, sm: 32 }, px: 1.25, borderRadius: 1.5, color: state === "copied" ? syntax.string : state === "error" ? "#FFB4AB" : syntax.muted, fontFamily: "inherit", fontSize: "var(--fs-12)", fontWeight: 500, transition: "background-color var(--pp-ease), color var(--pp-ease)", "&:hover": { bgcolor: "rgba(255,255,255,.06)", color: state === "idle" ? syntax.text : undefined }, "&:focus-visible": { outline: `2px solid ${syntax.accent}`, outlineOffset: -2 } }}>
         {state === "copied" ? <CheckRounded sx={{ fontSize: 16 }} /> : state === "error" ? <ErrorOutlineRounded sx={{ fontSize: 16 }} /> : <ContentCopyRounded sx={{ fontSize: 15 }} />}
-        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{state === "copied" ? "Copied" : state === "error" ? "Failed" : "Copy"}</Box>
+        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{state === "copied" ? docsText("Copied", german) : state === "error" ? docsText("Failed", german) : docsText("Copy", german)}</Box>
       </ButtonBase>
-      <Box component="span" role="status" aria-live="polite" sx={srOnly}>{state === "copied" ? "Copied to clipboard" : state === "error" ? "Copy failed. Select the code and copy it manually." : ""}</Box>
+      <Box component="span" role="status" aria-live="polite" sx={srOnly}>{state === "copied" ? docsText("Copied to clipboard", german) : state === "error" ? docsText("Copy failed. Select the code and copy it manually.", german) : ""}</Box>
     </Stack>
     <Box component="pre" tabIndex={0} role={tabs ? "tabpanel" : undefined} id={selectedTab?.panelId} aria-labelledby={selectedTab?.id} aria-label={tabs ? undefined : `${label} code`}
       sx={{ m: 0, py: 2, overflow: "auto", maxHeight, color: syntax.text, fontFamily: "var(--pp-mono)", fontSize: { xs: "var(--fs-12)", md: "var(--fs-13)" }, lineHeight: 1.75, whiteSpace: wrap ? "pre-wrap" : "pre", overflowWrap: wrap ? "anywhere" : undefined, tabSize: 2, fontVariantLigatures: "none", ...codeScrollbar, "&:focus-visible": { outline: `2px solid ${syntax.accent}`, outlineOffset: -2 } }}>
