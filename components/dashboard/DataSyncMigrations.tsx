@@ -6,6 +6,7 @@ import { Alert, Box, Button, Card, Checkbox, Chip, Dialog, DialogActions, Dialog
 import EmptyState from '@/components/dashboard/EmptyState';
 import { dataSyncApi, journeysApi, type SyncMigrationRun, type SyncOverduePolicy, type SyncSourceComparison } from '@/lib/projects/api';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 const STEPS = ['Stage', 'Drain', 'Source stopped', 'Compare', 'Approve', 'Live'];
 const OVERDUE: Record<SyncOverduePolicy, string> = {
@@ -34,6 +35,8 @@ const parseStepCounts = (value: string) => Object.fromEntries(value.split(',').m
 type Action = { kind: 'drain' | 'hold' | 'compare' | 'request' | 'approve' | 'rollback'; run: SyncMigrationRun };
 
 export default function DataSyncMigrations({ projectId, accountId, canEdit, canControl }: { projectId: string; accountId?: string; canEdit: boolean; canControl: boolean }) {
+  const de = useTranslation().language === 'de';
+  const tx = (en: string, german: string) => de ? german : en;
   const client = useQueryClient();
   const queryKey = ['projects', projectId, 'data-sync', 'migrations'];
   const runsQuery = useQuery({ queryKey, queryFn: () => dataSyncApi.migrations(projectId), refetchInterval: (query) => (query.state.data?.some((run) => run.status === 'draining') ? 15_000 : false) });
@@ -129,12 +132,12 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
   const canSubmit = !busy && (action?.kind === 'hold' ? Boolean(watermark.trim() && stopped) : action?.kind === 'compare' ? validCounts : action?.kind === 'request' ? validPolicy : true);
   const ownRequest = action?.kind === 'approve' && action.run.cutoverRequestedById === accountId;
   const titles: Record<Action['kind'], string> = {
-    drain: 'Start draining?',
-    hold: 'Confirm the source has stopped',
-    compare: 'Compare source counts',
-    request: 'Request cutover',
-    approve: 'Approve cutover',
-    rollback: 'Roll back this migration?',
+    drain: tx('Start draining?', 'Entleerung starten?'),
+    hold: tx('Confirm the source has stopped', 'Bestätige, dass die Quelle gestoppt wurde'),
+    compare: tx('Compare source counts', 'Quellmengen vergleichen'),
+    request: tx('Request cutover', 'Umstellung anfordern'),
+    approve: tx('Approve cutover', 'Umstellung genehmigen'),
+    rollback: tx('Roll back this migration?', 'Diese Migration zurücksetzen?'),
   };
 
   return (
@@ -145,30 +148,30 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
       {canControl && (
         <Card className="saas-card">
           <Stack gap={1.5}>
-            <Typography variant="subtitle1">Create a staged migration</Typography>
+            <Typography variant="subtitle1">{tx('Create a staged migration', 'Eine vorbereitete Migration erstellen')}</Typography>
             <Alert severity="info">
-              Choose an existing PixlPush journey first. This migration maps participants and supported step outcomes to its existing steps; it does not import source message or campaign content, create in-app steps, or preserve source completion, pause, or exit states. Imported participants stay staged. No message is sent until an approved cutover is completed and the journey is explicitly resumed.
+              {tx('Choose an existing PixlPush journey first. This migration maps participants and supported step outcomes to its existing steps; it does not import source message or campaign content, create in-app steps, or preserve source completion, pause, or exit states. Imported participants stay staged. No message is sent until an approved cutover is completed and the journey is explicitly resumed.', 'Wähle zuerst eine bestehende PixlPush-Journey aus. Diese Migration ordnet Teilnehmer und unterstützte Schrittergebnisse den vorhandenen Schritten zu. Inhalte von Quellnachrichten oder Kampagnen werden nicht importiert, In-App-Schritte nicht erstellt und Abschluss-, Pausen- oder Austrittsstatus der Quelle nicht übernommen. Importierte Teilnehmer bleiben vorbereitet. Es wird keine Nachricht gesendet, bis eine genehmigte Umstellung abgeschlossen und die Journey ausdrücklich fortgesetzt wurde.')}
             </Alert>
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5 }}>
-              <TextField size="small" label="Run name" value={name} onChange={(event) => setName(event.target.value)} inputProps={{ maxLength: 100 }} />
-              <TextField size="small" label="Current source system" value={sourceName} onChange={(event) => setSourceName(event.target.value)} inputProps={{ maxLength: 100 }} />
+              <TextField size="small" label={tx('Run name', 'Name des Laufs')} value={name} onChange={(event) => setName(event.target.value)} inputProps={{ maxLength: 100 }} />
+              <TextField size="small" label={tx('Current source system', 'Aktuelles Quellsystem')} value={sourceName} onChange={(event) => setSourceName(event.target.value)} inputProps={{ maxLength: 100 }} />
             </Box>
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
               {(journeysQuery.data?.items ?? []).map((journey) => (
                 <FormControlLabel key={journey.id} label={`${journey.name} · ${journey.status}`} control={<Checkbox checked={journeyIds.includes(journey.id)} onChange={(event) => setJourneyIds((ids) => event.target.checked ? [...ids, journey.id] : ids.filter((id) => id !== journey.id))} />} />
               ))}
             </Box>
-            {journeysQuery.isSuccess && !journeysQuery.data.items.length && <Typography variant="body2" color="text.secondary">Create a journey before starting a migration.</Typography>}
+            {journeysQuery.isSuccess && !journeysQuery.data.items.length && <Typography variant="body2" color="text.secondary">{tx('Create a journey before starting a migration.', 'Erstelle eine Journey, bevor du eine Migration startest.')}</Typography>}
             <Button variant="contained" sx={{ alignSelf: 'flex-start' }} disabled={busy || !name.trim() || !journeyIds.length} onClick={() => void run(async () => {
               await dataSyncApi.createMigration(projectId, { name: name.trim(), sourceName: sourceName.trim() || 'External source', journeyIds });
               setName(''); setSourceName(''); setJourneyIds([]);
-            }, 'Staged run created.', 'create_migration')}>Create staged run</Button>
+            }, tx('Staged run created.', 'Vorbereiteter Lauf erstellt.'), 'create_migration')}>{tx('Create staged run', 'Vorbereiteten Lauf erstellen')}</Button>
           </Stack>
         </Card>
       )}
 
       {runsQuery.isLoading ? <Card className="saas-card"><Skeleton height={96} /></Card> : runsQuery.isError ? <Alert severity="error">{errorText(runsQuery.error)}</Alert> : !runsQuery.data?.length ? (
-        <Card className="saas-card"><EmptyState size="compact" title="No migration runs yet" description="Create a staged run when you are ready to move a journey." /></Card>
+        <Card className="saas-card"><EmptyState size="compact" title={tx('No migration runs yet', 'Noch keine Migrationsläufe')} description={tx('Create a staged run when you are ready to move a journey.', 'Erstelle einen vorbereiteten Lauf, wenn du eine Journey verschieben möchtest.')} /></Card>
       ) : runsQuery.data.map((item) => {
         const step = activeStep(item);
         const report = item.validationReport as { valid?: boolean; errors?: { message?: string; code?: string }[]; warnings?: { message?: string }[] } | null;
@@ -180,36 +183,36 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
             <Stack gap={2}>
               <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" gap={1}>
                 <Box>
-                  <Stack direction="row" gap={1} alignItems="center"><Typography variant="subtitle1">{item.name}</Typography><Chip size="small" label={item.status.replace('_', ' ')} color={item.status === 'cutover' ? 'success' : item.status === 'rolled_back' ? 'default' : 'warning'} /></Stack>
+                  <Stack direction="row" gap={1} alignItems="center"><Typography variant="subtitle1">{item.name}</Typography><Chip size="small" label={de ? ({ draft: 'Entwurf', draining: 'Wird entleert', cutover: 'Umgestellt', rolled_back: 'Zurückgesetzt' } as Record<string, string>)[item.status] ?? item.status : item.status.replace('_', ' ')} color={item.status === 'cutover' ? 'success' : item.status === 'rolled_back' ? 'default' : 'warning'} /></Stack>
                   <Typography variant="caption" color="text.secondary">{item.sourceName} · {item.journeyIds.map(journeyName).join(', ')}</Typography>
                 </Box>
                 <Stack direction="row" gap={0.75} flexWrap="wrap">
-                  {canEdit && item.status === 'draft' && <Button size="small" disabled={busy} onClick={() => void run(() => dataSyncApi.validateMigration(projectId, item.id), 'Validation refreshed.', 'validate_migration')}>Validate</Button>}
-                  {canControl && item.status === 'draft' && <Button size="small" variant="contained" disabled={busy} onClick={() => open('drain', item)}>Start drain</Button>}
-                  {canControl && item.status === 'draining' && !item.drainConfirmedAt && <Button size="small" variant="contained" disabled={busy} onClick={() => void run(() => dataSyncApi.confirmMigrationDrain(projectId, item.id), 'PixlPush sends have drained.', 'confirm_drain')}>Confirm drained</Button>}
-                  {canControl && step === 2 && <Button size="small" variant="contained" onClick={() => open('hold', item)}>Confirm source stopped</Button>}
-                  {canEdit && item.status === 'draining' && item.sourceHoldAt && <Button size="small" variant={step === 3 ? 'contained' : 'outlined'} onClick={() => open('compare', item)}>Compare counts</Button>}
-                  {canControl && step === 4 && !requested && <Button size="small" variant="contained" onClick={() => open('request', item)}>Request cutover</Button>}
-                  {canControl && step === 4 && requested && <Button size="small" variant="contained" onClick={() => open('approve', item)}>Review and approve</Button>}
-                  {canControl && item.status === 'cutover' && <Button size="small" color="error" onClick={() => open('rollback', item)}>Roll back</Button>}
+                  {canEdit && item.status === 'draft' && <Button size="small" disabled={busy} onClick={() => void run(() => dataSyncApi.validateMigration(projectId, item.id), tx('Validation refreshed.', 'Validierung aktualisiert.'), 'validate_migration')}>{tx('Validate', 'Validieren')}</Button>}
+                  {canControl && item.status === 'draft' && <Button size="small" variant="contained" disabled={busy} onClick={() => open('drain', item)}>{tx('Start drain', 'Entleerung starten')}</Button>}
+                  {canControl && item.status === 'draining' && !item.drainConfirmedAt && <Button size="small" variant="contained" disabled={busy} onClick={() => void run(() => dataSyncApi.confirmMigrationDrain(projectId, item.id), tx('PixlPush sends have drained.', 'PixlPush-Versendungen wurden entleert.'), 'confirm_drain')}>{tx('Confirm drained', 'Entleerung bestätigen')}</Button>}
+                  {canControl && step === 2 && <Button size="small" variant="contained" onClick={() => open('hold', item)}>{tx('Confirm source stopped', 'Quellenstopp bestätigen')}</Button>}
+                  {canEdit && item.status === 'draining' && item.sourceHoldAt && <Button size="small" variant={step === 3 ? 'contained' : 'outlined'} onClick={() => open('compare', item)}>{tx('Compare counts', 'Mengen vergleichen')}</Button>}
+                  {canControl && step === 4 && !requested && <Button size="small" variant="contained" onClick={() => open('request', item)}>{tx('Request cutover', 'Umstellung anfordern')}</Button>}
+                  {canControl && step === 4 && requested && <Button size="small" variant="contained" onClick={() => open('approve', item)}>{tx('Review and approve', 'Prüfen und genehmigen')}</Button>}
+                  {canControl && item.status === 'cutover' && <Button size="small" color="error" onClick={() => open('rollback', item)}>{tx('Roll back', 'Zurücksetzen')}</Button>}
                 </Stack>
               </Stack>
 
-              {item.status !== 'rolled_back' && <Stepper activeStep={step} alternativeLabel>{STEPS.map((label) => <Step key={label}><StepLabel>{label}</StepLabel></Step>)}</Stepper>}
+              {item.status !== 'rolled_back' && <Stepper activeStep={step} alternativeLabel>{STEPS.map((label) => <Step key={label}><StepLabel>{de ? ({ Stage: 'Vorbereiten', Drain: 'Entleeren', 'Source stopped': 'Quelle gestoppt', Compare: 'Vergleichen', Approve: 'Genehmigen', Live: 'Live' } as Record<string, string>)[label] : label}</StepLabel></Step>)}</Stepper>}
               {report?.errors?.length ? <Alert severity="error">{report.errors.map((entry) => entry.message ?? entry.code).join(' ')}</Alert> : report?.warnings?.length && item.status === 'draft' ? <Alert severity="warning">{report.warnings.map((entry) => entry.message).join(' ')}</Alert> : null}
-              {comparison?.matched === false && <Alert severity="error">Source counts do not match. Import the final changes, then compare again.</Alert>}
-              {requested && item.status === 'draining' && <Alert severity="info">Cutover requested. {item.cutoverRequestedById === accountId ? 'Another owner or admin should approve it.' : 'Review and approve when ready.'}</Alert>}
-              {item.status === 'cutover' && <Alert severity="success">PixlPush owns sending. Resume each journey from Journey Automations when you are ready.</Alert>}
+              {comparison?.matched === false && <Alert severity="error">{tx('Source counts do not match. Import the final changes, then compare again.', 'Die Quellmengen stimmen nicht überein. Importiere die letzten Änderungen und vergleiche erneut.')}</Alert>}
+              {requested && item.status === 'draining' && <Alert severity="info">{tx('Cutover requested. ', 'Umstellung angefordert. ')}{item.cutoverRequestedById === accountId ? tx('Another owner or admin should approve it.', 'Ein anderer Eigentümer oder Administrator sollte sie genehmigen.') : tx('Review and approve when ready.', 'Prüfe und genehmige sie, sobald du bereit bist.')}</Alert>}
+              {item.status === 'cutover' && <Alert severity="success">{tx('PixlPush owns sending. Resume each journey from Journey Automations when you are ready.', 'PixlPush übernimmt den Versand. Setze jede Journey unter Journey-Automatisierungen fort, sobald du bereit bist.')}</Alert>}
 
               {canControl && staging && (
                 <Stack direction="row" gap={1} flexWrap="wrap">
-                  <Button size="small" onClick={() => setParticipantsRun(participantsRun === item.id ? '' : item.id)}>Import participants</Button>
-                  {canEdit && item.status === 'draft' && <Button size="small" onClick={() => { setEditing(editing === item.id ? '' : item.id); setStagedText(pretty(item.stagedDefinitions)); }}>Edit definitions</Button>}
+                  <Button size="small" onClick={() => setParticipantsRun(participantsRun === item.id ? '' : item.id)}>{tx('Import participants', 'Teilnehmer importieren')}</Button>
+                  {canEdit && item.status === 'draft' && <Button size="small" onClick={() => { setEditing(editing === item.id ? '' : item.id); setStagedText(pretty(item.stagedDefinitions)); }}>{tx('Edit definitions', 'Definitionen bearbeiten')}</Button>}
                 </Stack>
               )}
               {participantsRun === item.id && (
                 <Stack gap={1}>
-                  <TextField multiline minRows={4} label="Participants JSON" value={participantsText} onChange={(event) => setParticipantsText(event.target.value)} helperText="Each user must already exist in this project by externalUserId. Supported: journeyId, externalKey, resumeAtStepKey, enteredAt, nextRunAt, entryNumber, and completedSteps (stepKey, status, sentAt, openedAt, clickedAt, sourceMessageId). Source completed/exited/paused status and message content are not imported." InputProps={{ sx: { fontFamily: 'var(--pp-mono)', fontSize: 'var(--fs-12)' } }} />
+                  <TextField multiline minRows={4} label={tx('Participants JSON', 'Teilnehmer-JSON')} value={participantsText} onChange={(event) => setParticipantsText(event.target.value)} helperText={tx('Each user must already exist in this project by externalUserId. Supported: journeyId, externalKey, resumeAtStepKey, enteredAt, nextRunAt, entryNumber, and completedSteps (stepKey, status, sentAt, openedAt, clickedAt, sourceMessageId). Source completed/exited/paused status and message content are not imported.', 'Jeder Benutzer muss in diesem Projekt bereits über externalUserId existieren. Unterstützt werden journeyId, externalKey, resumeAtStepKey, enteredAt, nextRunAt, entryNumber und completedSteps (stepKey, status, sentAt, openedAt, clickedAt, sourceMessageId). Abgeschlossene, beendete oder pausierte Quellstatus sowie Nachrichteninhalte werden nicht importiert.')} InputProps={{ sx: { fontFamily: 'var(--pp-mono)', fontSize: 'var(--fs-12)' } }} />
                   {importProblems.length > 0 && <Alert severity="error" onClose={() => setImportProblems([])}>{importProblems.map((problem) => <Typography key={problem} variant="body2">{problem}</Typography>)}</Alert>}
                   <Button size="small" variant="outlined" sx={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => void run(async () => {
                     setImportProblems([]);
@@ -224,13 +227,13 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
                     }
                     setImportProblems(rejectedCount ? [`${rejectedCount} rows need fixing.`, ...problems] : []);
                     setNotice(`${staged} staged · ${messages} sent messages recorded · ${unknown} unknown users · ${duplicates} duplicates`);
-                  }, undefined, 'import_participants')}>Stage participants</Button>
+                  }, undefined, 'import_participants')}>{tx('Stage participants', 'Teilnehmer vorbereiten')}</Button>
                 </Stack>
               )}
               {editing === item.id && (
                 <Stack gap={1}>
-                  <TextField multiline minRows={6} label="Staged definitions JSON" value={stagedText} onChange={(event) => setStagedText(event.target.value)} InputProps={{ sx: { fontFamily: 'var(--pp-mono)', fontSize: 'var(--fs-12)' } }} />
-                  <Button size="small" variant="outlined" sx={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => void run(async () => { await dataSyncApi.stageMigration(projectId, item.id, JSON.parse(stagedText)); setEditing(''); }, 'Staged definitions saved.', 'save_definitions')}>Save definitions</Button>
+                  <TextField multiline minRows={6} label={tx('Staged definitions JSON', 'JSON der vorbereiteten Definitionen')} value={stagedText} onChange={(event) => setStagedText(event.target.value)} InputProps={{ sx: { fontFamily: 'var(--pp-mono)', fontSize: 'var(--fs-12)' } }} />
+                  <Button size="small" variant="outlined" sx={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => void run(async () => { await dataSyncApi.stageMigration(projectId, item.id, JSON.parse(stagedText)); setEditing(''); }, tx('Staged definitions saved.', 'Vorbereitete Definitionen gespeichert.'), 'save_definitions')}>{tx('Save definitions', 'Definitionen speichern')}</Button>
                 </Stack>
               )}
             </Stack>
@@ -243,44 +246,44 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
         <DialogContent>
           <Stack gap={2} sx={{ pt: 0.5 }}>
             {dialogError && <Alert severity="error">{dialogError}</Alert>}
-            {action?.kind === 'drain' && <Typography variant="body2" color="text.secondary">These journeys will pause in PixlPush and queued journey messages will be canceled.</Typography>}
+            {action?.kind === 'drain' && <Typography variant="body2" color="text.secondary">{tx('These journeys will pause in PixlPush and queued journey messages will be canceled.', 'Diese Journeys werden in PixlPush pausiert und ausstehende Journey-Nachrichten werden abgebrochen.')}</Typography>}
             {action?.kind === 'hold' && <>
-              <Typography variant="body2" color="text.secondary">PixlPush cannot see inside your source system. Stop new entries and pending sends there first.</Typography>
-              <TextField label="Last processed change" placeholder="e.g. change ID or timestamp" value={watermark} onChange={(event) => setWatermark(event.target.value)} inputProps={{ maxLength: 200 }} helperText="Recorded so the final data sync can be checked against it." />
-              <FormControlLabel control={<Checkbox checked={stopped} onChange={(event) => setStopped(event.target.checked)} />} label="The source can no longer send these journeys." />
+              <Typography variant="body2" color="text.secondary">{tx('PixlPush cannot see inside your source system. Stop new entries and pending sends there first.', 'PixlPush kann nicht in dein Quellsystem sehen. Stoppe dort zuerst neue Einträge und ausstehende Sendungen.')}</Typography>
+              <TextField label={tx('Last processed change', 'Letzte verarbeitete Änderung')} placeholder={tx('e.g. change ID or timestamp', 'z. B. Änderungs-ID oder Zeitstempel')} value={watermark} onChange={(event) => setWatermark(event.target.value)} inputProps={{ maxLength: 200 }} helperText={tx('Recorded so the final data sync can be checked against it.', 'Wird gespeichert, damit die abschließende Datensynchronisierung damit abgeglichen werden kann.')} />
+              <FormControlLabel control={<Checkbox checked={stopped} onChange={(event) => setStopped(event.target.checked)} />} label={tx('The source can no longer send these journeys.', 'Die Quelle kann diese Journeys nicht mehr senden.')} />
             </>}
             {action?.kind === 'compare' && <>
-              <FormControlLabel control={<Checkbox checked={migrated} onChange={(event) => setMigrated(event.target.checked)} />} label="Current participants are moving to PixlPush" />
+              <FormControlLabel control={<Checkbox checked={migrated} onChange={(event) => setMigrated(event.target.checked)} />} label={tx('Current participants are moving to PixlPush', 'Aktuelle Teilnehmer werden zu PixlPush verschoben')} />
               {Object.entries(counts).map(([id, value]) => (
                 <Stack key={id} gap={1}>
                   <Typography variant="body2" fontWeight={600}>{journeyName(id)}</Typography>
                   <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: migrated ? '1fr 1fr' : '1fr' }, gap: 1 }}>
-                    <TextField size="small" label="Source steps" value={value.steps} onChange={(event) => setCounts((all) => ({ ...all, [id]: { ...value, steps: event.target.value } }))} />
-                    {migrated && <TextField size="small" label="Active participants" value={value.active} onChange={(event) => setCounts((all) => ({ ...all, [id]: { ...value, active: event.target.value } }))} />}
+                    <TextField size="small" label={tx('Source steps', 'Quellschritte')} value={value.steps} onChange={(event) => setCounts((all) => ({ ...all, [id]: { ...value, steps: event.target.value } }))} />
+                    {migrated && <TextField size="small" label={tx('Active participants', 'Aktive Teilnehmer')} value={value.active} onChange={(event) => setCounts((all) => ({ ...all, [id]: { ...value, active: event.target.value } }))} />}
                   </Box>
-                  {migrated && <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '2fr 1fr' }, gap: 1 }}><TextField size="small" label="Participants per step (optional)" placeholder="welcome=10, wait=3" value={value.stepCounts} onChange={(event) => setCounts((all) => ({ ...all, [id]: { ...value, stepCounts: event.target.value } }))} /><TextField size="small" label="Sent messages (optional)" value={value.sentMessages} onChange={(event) => setCounts((all) => ({ ...all, [id]: { ...value, sentMessages: event.target.value } }))} /></Box>}
+                  {migrated && <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '2fr 1fr' }, gap: 1 }}><TextField size="small" label={tx('Participants per step (optional)', 'Teilnehmer pro Schritt (optional)')} placeholder="welcome=10, wait=3" value={value.stepCounts} onChange={(event) => setCounts((all) => ({ ...all, [id]: { ...value, stepCounts: event.target.value } }))} /><TextField size="small" label={tx('Sent messages (optional)', 'Gesendete Nachrichten (optional)')} value={value.sentMessages} onChange={(event) => setCounts((all) => ({ ...all, [id]: { ...value, sentMessages: event.target.value } }))} /></Box>}
                 </Stack>
               ))}
             </>}
             {action?.kind === 'request' && <>
-              <TextField select label="When a scheduled step is overdue" value={policy} onChange={(event) => setPolicy(event.target.value as SyncOverduePolicy)}>
-                {Object.entries(OVERDUE).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
+              <TextField select label={tx('When a scheduled step is overdue', 'Wenn ein geplanter Schritt überfällig ist')} value={policy} onChange={(event) => setPolicy(event.target.value as SyncOverduePolicy)}>
+                {Object.entries(OVERDUE).map(([value, label]) => <MenuItem key={value} value={value}>{de ? ({ catch_up: 'Verspätete Sendungen zeitlich verteilt nachholen', skip: 'Zu alte Nachrichten überspringen', exit: 'Zu alte Benutzer entfernen' } as Record<string, string>)[value] : label}</MenuItem>)}
               </TextField>
               <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
-                <TextField label="Too old after (hours)" value={maxHours} onChange={(event) => setMaxHours(event.target.value)} disabled={policy === 'catch_up'} />
-                <TextField label="Spread late sends over (minutes)" value={catchUp} onChange={(event) => setCatchUp(event.target.value)} />
+                <TextField label={tx('Too old after (hours)', 'Zu alt nach (Stunden)')} value={maxHours} onChange={(event) => setMaxHours(event.target.value)} disabled={policy === 'catch_up'} />
+                <TextField label={tx('Spread late sends over (minutes)', 'Verspätete Sendungen verteilen über (Minuten)')} value={catchUp} onChange={(event) => setCatchUp(event.target.value)} />
               </Box>
             </>}
             {action?.kind === 'approve' && <>
-              <Typography variant="body2" color="text.secondary">PixlPush will own sending for these journeys. They stay paused until someone resumes them. Late steps: {OVERDUE[(action.run.overduePolicy ?? 'catch_up') as SyncOverduePolicy]}.</Typography>
-              {ownRequest && <FormControlLabel control={<Checkbox checked={selfApproved} onChange={(event) => setSelfApproved(event.target.checked)} />} label="I am the only owner or admin and approve my own request." />}
+              <Typography variant="body2" color="text.secondary">{tx('PixlPush will own sending for these journeys. They stay paused until someone resumes them. Late steps: ', 'PixlPush übernimmt den Versand für diese Journeys. Sie bleiben pausiert, bis jemand sie fortsetzt. Überfällige Schritte: ')}{de ? ({ catch_up: 'Verspätete Sendungen zeitlich verteilt nachholen', skip: 'Zu alte Nachrichten überspringen', exit: 'Zu alte Benutzer entfernen' } as Record<string, string>)[(action.run.overduePolicy ?? 'catch_up') as SyncOverduePolicy] : OVERDUE[(action.run.overduePolicy ?? 'catch_up') as SyncOverduePolicy]}.</Typography>
+              {ownRequest && <FormControlLabel control={<Checkbox checked={selfApproved} onChange={(event) => setSelfApproved(event.target.checked)} />} label={tx('I am the only owner or admin and approve my own request.', 'Ich bin der einzige Eigentümer oder Administrator und genehmige meine eigene Anfrage.')} />}
             </>}
-            {action?.kind === 'rollback' && <Typography variant="body2" color="text.secondary">PixlPush will stop sending and cancel queued messages. The original definitions are restored, and the source system owns these journeys again.</Typography>}
+            {action?.kind === 'rollback' && <Typography variant="body2" color="text.secondary">{tx('PixlPush will stop sending and cancel queued messages. The original definitions are restored, and the source system owns these journeys again.', 'PixlPush beendet den Versand und bricht ausstehende Nachrichten ab. Die ursprünglichen Definitionen werden wiederhergestellt und das Quellsystem übernimmt diese Journeys wieder.')}</Typography>}
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button disabled={busy} onClick={() => { if (action) trackNamedWebsiteEvent('data_sync_action_cancelled', { action: action.kind }); setAction(undefined); }}>Cancel</Button>
-          <Button variant="contained" color={action?.kind === 'rollback' ? 'error' : 'primary'} disabled={!canSubmit} onClick={() => void submit()}>{busy ? 'Saving…' : action?.kind === 'approve' ? 'Approve cutover' : action?.kind === 'rollback' ? 'Roll back' : 'Continue'}</Button>
+          <Button disabled={busy} onClick={() => { if (action) trackNamedWebsiteEvent('data_sync_action_cancelled', { action: action.kind }); setAction(undefined); }}>{tx('Cancel', 'Abbrechen')}</Button>
+          <Button variant="contained" color={action?.kind === 'rollback' ? 'error' : 'primary'} disabled={!canSubmit} onClick={() => void submit()}>{busy ? tx('Saving…', 'Speichern…') : action?.kind === 'approve' ? tx('Approve cutover', 'Umstellung genehmigen') : action?.kind === 'rollback' ? tx('Roll back', 'Zurücksetzen') : tx('Continue', 'Weiter')}</Button>
         </DialogActions>
       </Dialog>
     </Stack>

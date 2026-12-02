@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslation } from "@/components/i18n/LanguageProvider";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AddRounded,
@@ -305,10 +306,12 @@ const STATUS_CHIP: Record<
   conflict: { label: "Conflict", color: "error" },
 };
 function StatusChip({ status }: { status: keyof typeof STATUS_CHIP }) {
+  const de = useTranslation().language === "de";
+  const labels = { matched: "Zugeordnet", suggested: "Vorgeschlagen", needs_mapping: "Zuordnung erforderlich", disabled: "Deaktiviert", conflict: "Konflikt" } as const;
   return (
     <Chip
       size="small"
-      label={STATUS_CHIP[status].label}
+      label={de ? labels[status] : STATUS_CHIP[status].label}
       color={STATUS_CHIP[status].color}
     />
   );
@@ -343,6 +346,10 @@ export default function WebhookMapping({
   activity?: ReactNode;
   journeys?: ReactNode;
 }) {
+  const de = useTranslation().language === "de";
+  const tr = (en: string, german: string) => (de ? german : en);
+  const targetLabel = (label: string) => de ? ({ "Custom property": "Benutzerdefinierte Eigenschaft", Email: "E-Mail", Name: "Name", Language: "Sprache", "Time zone": "Zeitzone", Country: "Land", Region: "Region", "Account status": "Kontostatus", "User type": "Benutzertyp", Platform: "Plattform" } as Record<string, string>)[label] ?? label : label;
+  const lifecycleLabel = (label: string) => de ? ({ "Registration started": "Registrierung gestartet", "Account created": "Konto erstellt", "Paywall drop-off": "Paywall-Abbruch", "Uncancelled active subscription": "Aktives, nicht gekündigtes Abonnement", "Cancelled active subscription": "Gekündigtes, noch aktives Abonnement", "Expired subscription": "Abgelaufenes Abonnement", "Uncancelled trial user": "Nicht gekündigter Testbenutzer", "Cancelled trial user": "Gekündigter Testbenutzer", "Paused account": "Pausiertes Konto", "First app open": "Erstes Öffnen der App", "Something else": "Etwas anderes" } as Record<string, string>)[label] ?? label : label;
   const client = useQueryClient();
   const mappingKey = ["projects", projectId, "data-sync", sourceId, "mappings"];
   const mappings = useQuery({
@@ -884,8 +891,7 @@ export default function WebhookMapping({
     >
       {sample.isError && (
         <Alert severity="warning">
-          Could not read a sample from your server: {errorText(sample.error)}{" "}
-          You can still add mappings manually.
+          {tr(`Could not read a sample from your server: ${errorText(sample.error)} You can still add mappings manually.`, `Ein Beispiel konnte nicht von deinem Server gelesen werden: ${errorText(sample.error)} Du kannst Zuordnungen weiterhin manuell hinzufügen.`)}
         </Alert>
       )}
       {error && (
@@ -895,15 +901,15 @@ export default function WebhookMapping({
       )}
       {saved && (
         <Alert severity="success" onClose={() => setSaved(false)}>
-          Mapping published. It applies to new data from your server.
+          {tr("Mapping published. It applies to new data from your server.", "Zuordnung veröffentlicht. Sie wird auf neue Daten von deinem Server angewendet.")}
         </Alert>
       )}
 
       <Section
         number="3.1"
         icon={<GroupsRounded fontSize="small" />}
-        title="Segments and user association"
-        detail="Users are matched by user_id. Map the segment names your server sends to PixlPush segments."
+        title={tr("Segments and user association", "Segmente und Benutzerzuordnung")}
+        detail={tr("Users are matched by user_id. Map the segment names your server sends to PixlPush segments.", "Benutzer werden über user_id zugeordnet. Ordne die von deinem Server gesendeten Segmentnamen den PixlPush-Segmenten zu.")}
       >
         <FormControlLabel
           sx={mappingSwitchLabelSx}
@@ -918,17 +924,13 @@ export default function WebhookMapping({
               }
             />
           }
-          label="Sync users and segments from your server"
+          label={tr("Sync users and segments from your server", "Benutzer und Segmente von deinem Server synchronisieren")}
         />
         <Typography variant="subtitle2" sx={{ mt: 1 }}>
-          Segments
+          {tr("Segments", "Segmente")}
         </Typography>
         <Typography variant="caption" color="text.secondary">
-          Every segment your server sends is listed here, turned off. Turn one
-          on, choose a predefined PixlPush lifecycle segment or create a custom
-          one, and set its membership rules: the product, the events or data,
-          and the user type that put users in and take them out. Rules are
-          prefilled from your webhook data; review them, then publish.
+          {tr("Every segment your server sends is listed here, turned off. Turn one on, choose a predefined PixlPush lifecycle segment or create a custom one, and set its membership rules: the product, the events or data, and the user type that put users in and take them out. Rules are prefilled from your webhook data; review them, then publish.", "Jedes von deinem Server gesendete Segment wird hier zunächst deaktiviert aufgelistet. Aktiviere ein Segment, wähle ein vordefiniertes PixlPush-Lifecycle-Segment oder erstelle ein eigenes und lege die Mitgliedschaftsregeln fest: Produkt, Ereignisse oder Daten sowie der Benutzertyp, durch die Benutzer aufgenommen oder entfernt werden. Die Regeln werden aus deinen Webhook-Daten vorausgefüllt. Prüfe sie und veröffentliche sie anschließend.")}
         </Typography>
         {allSegments.length > 0 && (
           <Box
@@ -943,7 +945,7 @@ export default function WebhookMapping({
               bgcolor: "var(--pp-primary-soft, rgba(91, 33, 182, 0.06))",
             }}
           >
-            {["External segment", "PixlPush lifecycle segment", "Membership rules", ""].map((label) => (
+            {[tr("External segment", "Externes Segment"), tr("PixlPush lifecycle segment", "PixlPush-Lifecycle-Segment"), tr("Membership rules", "Mitgliedschaftsregeln"), ""].map((label) => (
               <Typography key={label || "switch"} variant="caption" fontWeight={600}>
                 {label}
               </Typography>
@@ -985,6 +987,7 @@ export default function WebhookMapping({
                   <LifecyclePicker
                     value={lifecycleOf(segment)}
                     predefined={LIFECYCLE_TARGETS.map((item) => item.label)}
+                    displayLabel={lifecycleLabel}
                     suggested={suggested}
                     defaultCustomName={segment.sourceName}
                     disabled={!canEdit || busy}
@@ -993,7 +996,7 @@ export default function WebhookMapping({
                   />
                 </Box>
                 {status.label !== "Custom" && (
-                  <Chip size="small" label={status.label} color={status.color} />
+                  <Chip size="small" label={status.label === "Associated" ? tr("Associated", "Zugeordnet") : tr("Not associated", "Nicht zugeordnet")} color={status.color} />
                 )}
               </Stack>
               <MembershipEditor
@@ -1032,27 +1035,25 @@ export default function WebhookMapping({
                     }
                   />
                 }
-                label={enabled ? "Enabled" : "Disabled"}
+                label={enabled ? tr("Enabled", "Aktiviert") : tr("Disabled", "Deaktiviert")}
               />
             </Box>
           );
         })}
         {allSegments.some((segment) => segment.membership) && (
           <Alert severity="info" sx={{ mt: 1 }}>
-            Membership rules match only the selected products and user types, so
-            Premium and VIP stay separate. Products are processed automatically.
+            {tr("Membership rules match only the selected products and user types, so Premium and VIP stay separate. Products are processed automatically.", "Mitgliedschaftsregeln berücksichtigen nur die ausgewählten Produkte und Benutzertypen, sodass Premium und VIP getrennt bleiben. Produkte werden automatisch verarbeitet.")}
           </Alert>
         )}
         {segmentProblems.length > 0 && (
           <Alert severity="warning" sx={{ mt: 1 }}>
-            Fix before publishing: {segmentProblems[0]}
+            {tr("Fix before publishing: ", "Vor der Veröffentlichung beheben: ")}{segmentProblems[0]}
             {segmentProblems.length > 1 ? ` (+${segmentProblems.length - 1} more)` : ""}
           </Alert>
         )}
         {!allSegments.length && (
           <Typography variant="body2" color="text.secondary">
-            No segments found in your server data yet. They appear here, turned
-            off, as soon as your feed sends segment_entered or segment_exited.
+            {tr("No segments found in your server data yet. They appear here, turned off, as soon as your feed sends segment_entered or segment_exited.", "In deinen Serverdaten wurden noch keine Segmente gefunden. Sie erscheinen hier deaktiviert, sobald dein Feed segment_entered oder segment_exited sendet.")}
           </Typography>
         )}
       </Section>
@@ -1060,8 +1061,8 @@ export default function WebhookMapping({
       <Section
         number="3.2"
         icon={<InsightsRounded fontSize="small" />}
-        title="Historical user activity data"
-        detail="Profile fields, plans and events from your server. New events can start journeys; older ones are stored but never send anything."
+        title={tr("Historical user activity data", "Historische Benutzerdaten und Aktivitäten")}
+        detail={tr("Profile fields, plans and events from your server. New events can start journeys; older ones are stored but never send anything.", "Profilfelder, Abonnements und Ereignisse von deinem Server. Neue Ereignisse können Journeys starten; ältere werden gespeichert, lösen aber niemals einen Versand aus.")}
       >
         <FormControlLabel
           sx={mappingSwitchLabelSx}
@@ -1074,14 +1075,13 @@ export default function WebhookMapping({
               onChange={(_, on) => setCategory("activity", "ongoingSync", on)}
             />
           }
-          label="Sync profile fields, subscriptions and new events from your server"
+          label={tr("Sync profile fields, subscriptions and new events from your server", "Profilfelder, Abonnements und neue Ereignisse von deinem Server synchronisieren")}
         />
         <Typography variant="caption" color="text.secondary">
-          Events used by a lifecycle segment are always kept, so those segments
-          stay correct even when this is off.
+          {tr("Events used by a lifecycle segment are always kept, so those segments stay correct even when this is off.", "Ereignisse, die von einem Lifecycle-Segment verwendet werden, bleiben immer erhalten, damit diese Segmente auch bei deaktivierter Synchronisierung korrekt bleiben.")}
         </Typography>
         <Typography variant="subtitle2" sx={{ mt: 1 }}>
-          Profile fields
+          {tr("Profile fields", "Profilfelder")}
         </Typography>
         {sample.isLoading ? (
           <Skeleton height={80} />
@@ -1117,10 +1117,10 @@ export default function WebhookMapping({
                       {fieldMatch(name)!.status === "suggested" &&
                       fieldMatch(name)!.target ? (
                         <>
-                          Suggested:{" "}
-                          {TARGETS.find(
+                      {tr("Suggested: ", "Vorgeschlagen: ")}
+                          {targetLabel(TARGETS.find(
                             ([value]) => value === fieldMatch(name)!.target,
-                          )?.[1] ?? fieldMatch(name)!.target}
+                          )?.[1] ?? fieldMatch(name)!.target ?? "")}
                           .
                           <Button
                             size="small"
@@ -1137,7 +1137,7 @@ export default function WebhookMapping({
                               }));
                             }}
                           >
-                            Use
+                            {tr("Use", "Verwenden")}
                           </Button>
                         </>
                       ) : (
@@ -1152,7 +1152,7 @@ export default function WebhookMapping({
                       color="text.secondary"
                       sx={{ display: "block", fontFamily: "inherit" }}
                     >
-                      e.g. {fieldMatch(name)!.samples.join(", ")}
+                      {de ? "z. B." : "e.g."} {fieldMatch(name)!.samples.join(", ")}
                     </Typography>
                   ) : null}
                 </Typography>
@@ -1177,13 +1177,13 @@ export default function WebhookMapping({
                 >
                   {TARGETS.map(([value, label]) => (
                     <MenuItem key={value} value={value}>
-                      {label}
+                      {targetLabel(label)}
                     </MenuItem>
                   ))}
                   {`properties.${sourceKey(name)}` !==
                     "properties.platform" && (
                     <MenuItem value={`properties.${sourceKey(name)}`}>
-                      Custom property · {sourceKey(name)}
+                      {tr("Custom property", "Benutzerdefinierte Eigenschaft")} · {sourceKey(name)}
                     </MenuItem>
                   )}
                 </TextField>
@@ -1214,15 +1214,14 @@ export default function WebhookMapping({
                       }
                     />
                   }
-                  label={enabled ? "Enabled" : "Disabled"}
+                  label={enabled ? tr("Enabled", "Aktiviert") : tr("Disabled", "Deaktiviert")}
                 />
               </Stack>
             );
           })
         ) : (
           <Typography variant="body2" color="text.secondary">
-            No profile fields found yet. They appear once your server sends a
-            user object.
+            {tr("No profile fields found yet. They appear once your server sends a user object.", "Noch keine Profilfelder gefunden. Sie erscheinen, sobald dein Server ein Benutzerobjekt sendet.")}
           </Typography>
         )}
         {consent.size > 0 && (
@@ -1234,7 +1233,7 @@ export default function WebhookMapping({
             sx={{ pt: 1, borderTop: "1px solid", borderColor: "divider" }}
           >
             <Typography variant="caption" color="text.secondary">
-              Consent fields:
+              {tr("Consent fields:", "Einwilligungsfelder:")}
             </Typography>
             {[...consent].map((name) => (
               <Chip
@@ -1247,7 +1246,7 @@ export default function WebhookMapping({
           </Stack>
         )}
         <Typography variant="subtitle2" sx={{ mt: 1 }}>
-          Events
+          {tr("Events", "Ereignisse")}
         </Typography>
         <Stack gap={1}>
           {eventNames.map((source) => {
@@ -1284,8 +1283,8 @@ export default function WebhookMapping({
                     >
                       <WarningAmberRounded sx={{ fontSize: 14 }} />
                       {eventMatch(source)?.status === "suggested"
-                        ? "Suggested match. Review and confirm."
-                        : "Needs mapping. Not saved until you review it."}
+                        ? tr("Suggested match. Review and confirm.", "Vorgeschlagene Zuordnung. Prüfe und bestätige sie.")
+                        : tr("Needs mapping. Not saved until you review it.", "Zuordnung erforderlich. Wird erst nach deiner Prüfung gespeichert.")}
                     </Typography>
                   )}
                 </Typography>
@@ -1333,7 +1332,7 @@ export default function WebhookMapping({
                       }
                     />
                   }
-                  label={value.enabled ? "Enabled" : "Disabled"}
+                  label={value.enabled ? tr("Enabled", "Aktiviert") : tr("Disabled", "Deaktiviert")}
                 />
               </Stack>
             );
@@ -1341,8 +1340,7 @@ export default function WebhookMapping({
         </Stack>
         {!eventNames.length && (
           <Typography variant="body2" color="text.secondary">
-            No events from your server yet. They appear here once your server
-            sends them.
+            {tr("No events from your server yet. They appear here once your server sends them.", "Noch keine Ereignisse von deinem Server. Sie erscheinen hier, sobald dein Server sie sendet.")}
           </Typography>
         )}
         {activity}
@@ -1388,15 +1386,15 @@ export default function WebhookMapping({
       <Section
         number="3.3"
         icon={<RouteRounded fontSize="small" />}
-        title="Journeys and campaigns data"
-        detail="Map email campaigns, push campaigns and journeys from your previous tool, and import who received what."
+        title={tr("Journeys and campaigns data", "Daten zu Journeys und Kampagnen")}
+        detail={tr("Map email campaigns, push campaigns and journeys from your previous tool, and import who received what.", "Ordne E-Mail-Kampagnen, Push-Kampagnen und Journeys aus deinem vorherigen Tool zu und importiere, wer was erhalten hat.")}
       >
         <HistoryNotice unknownChannel={sample.data?.unknownChannel ?? 0} />
         {(
           [
             [
               "emailCampaigns",
-              "3.3.1 Email campaigns",
+              "3.3.1 E-Mail campaigns",
               "email",
               "Sent, delivered, opened, clicked, bounced, failed, unsubscribed and complained.",
             ],
@@ -1419,9 +1417,9 @@ export default function WebhookMapping({
               alignItems={{ sm: "center" }}
             >
               <Box>
-                <Typography fontWeight={600}>{label}</Typography>
+                <Typography fontWeight={600}>{tr(label, key === "emailCampaigns" ? "3.3.1 E-Mail-Kampagnen" : "3.3.2 Push-Kampagnen")}</Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {statuses}
+                  {tr(statuses, key === "emailCampaigns" ? "Gesendet, zugestellt, geöffnet, angeklickt, abgewiesen, fehlgeschlagen, abgemeldet und als Spam gemeldet." : "Gesendet, zugestellt, geöffnet und fehlgeschlagen. PixlPush erfasst Push-Öffnungen, nicht Link-Klicks.")}
                 </Typography>
               </Box>
               <FormControlLabel
@@ -1435,7 +1433,7 @@ export default function WebhookMapping({
                     onChange={(_, on) => setCategory(key, "ongoingSync", on)}
                   />
                 }
-                label={categories[key].ongoingSync ? "Import" : "Skip"}
+                label={categories[key].ongoingSync ? tr("Import", "Importieren") : tr("Skip", "Überspringen")}
               />
             </Stack>
             {categories[key].ongoingSync && (
@@ -1474,8 +1472,7 @@ export default function WebhookMapping({
             <Box>
               <Typography fontWeight={600}>3.3.3 Journeys</Typography>
               <Typography variant="caption" color="text.secondary">
-                Which step each user reached. History only: nobody is added to
-                or moved through a PixlPush journey.
+                {tr("Which step each user reached. History only: nobody is added to or moved through a PixlPush journey.", "Welchen Schritt jeder Benutzer erreicht hat. Nur Verlauf: Niemand wird einer PixlPush-Journey hinzugefügt oder durch sie bewegt.")}
               </Typography>
             </Box>
             <FormControlLabel
@@ -1491,7 +1488,7 @@ export default function WebhookMapping({
                   }
                 />
               }
-              label={categories.journeys.ongoingSync ? "Import" : "Skip"}
+              label={categories.journeys.ongoingSync ? tr("Import", "Importieren") : tr("Skip", "Überspringen")}
             />
           </Stack>
           {categories.journeys.ongoingSync && (
@@ -1525,7 +1522,7 @@ export default function WebhookMapping({
           {journeys && (
             <Box sx={{ mt: 2 }}>
               <Typography fontWeight={600}>
-                Move users who are mid-journey (optional)
+                {tr("Move users who are mid-journey (optional)", "Benutzer in laufenden Journeys verschieben (optional)")}
               </Typography>
               <Typography
                 variant="caption"
@@ -1533,9 +1530,7 @@ export default function WebhookMapping({
                 component="p"
                 sx={{ mb: 1 }}
               >
-                A separate, staged step for switching running journeys to
-                PixlPush. Participants stay paused until you review and switch
-                over.
+                {tr("A separate, staged step for switching running journeys to PixlPush. Participants stay paused until you review and switch over.", "Ein separater, vorbereiteter Schritt zum Wechsel laufender Journeys zu PixlPush. Teilnehmer bleiben pausiert, bis du den Wechsel geprüft und bestätigt hast.")}
               </Typography>
               {journeys}
             </Box>
@@ -1545,43 +1540,42 @@ export default function WebhookMapping({
 
       <Card className="saas-card" ref={reviewRef}>
         <Stack gap={1.5}>
-          <Typography variant="h4">Review mapping</Typography>
+          <Typography variant="h4">{tr("Review mapping", "Zuordnung prüfen")}</Typography>
           <Typography variant="body2" color="text.secondary">
-            Sample: {sample.data?.fields.length ?? 0} profile fields ·{" "}
-            {sample.data?.events.length ?? 0} event names ·{" "}
-            {sample.data?.products.length ?? 0} products. Disabled rows will not
-            be synced. Unmapped optional values can remain custom properties.
+            {tr("Sample: ", "Beispiel: ")}{sample.data?.fields.length ?? 0} {tr("profile fields", "Profilfelder")} ·{" "}
+            {sample.data?.events.length ?? 0} {tr("event names", "Ereignisnamen")} ·{" "}
+            {sample.data?.products.length ?? 0} {tr("products", "Produkte")}. {tr("Disabled rows will not be synced. Unmapped optional values can remain custom properties.", "Deaktivierte Zeilen werden nicht synchronisiert. Nicht zugeordnete optionale Werte können als benutzerdefinierte Eigenschaften erhalten bleiben.")}
           </Typography>
           <Stack direction="row" gap={1} flexWrap="wrap">
             <Chip
               icon={<CheckCircleRounded />}
               color="success"
-              label={`${mappingStatuses.matched} matched`}
+                label={`${mappingStatuses.matched} ${tr("matched", "zugeordnet")}`}
             />
             {needsAttention > 0 && (
               <Chip
                 icon={<ErrorOutlineRounded />}
                 color="warning"
-                label={`${needsAttention} need mapping`}
+                label={`${needsAttention} ${tr("need mapping", "benötigen Zuordnung")}`}
               />
             )}
             {mappingStatuses.conflicts > 0 && (
               <Chip
                 color="error"
-                label={`${mappingStatuses.conflicts} conflicts`}
+                label={`${mappingStatuses.conflicts} ${tr("conflicts", "Konflikte")}`}
               />
             )}
             {eventNames.filter((source) => events[source]?.enabled === false)
               .length > 0 && (
               <Chip
                 icon={<ToggleOffRounded />}
-                label={`${eventNames.filter((source) => events[source]?.enabled === false).length} event types disabled`}
+                label={`${eventNames.filter((source) => events[source]?.enabled === false).length} ${tr("event types disabled", "Ereignistypen deaktiviert")}`}
               />
             )}
             {eventNames.some((source) => events[source]?.enabled) && (
               <Chip
                 icon={<ToggleOnRounded />}
-                label="Ongoing events can start configured journeys"
+                label={tr("Ongoing events can start configured journeys", "Laufende Ereignisse können konfigurierte Journeys starten")}
               />
             )}
           </Stack>
@@ -1600,10 +1594,10 @@ export default function WebhookMapping({
               }
             >
               {busy
-                ? "Publishing…"
+                ? tr("Publishing…", "Veröffentlichen…")
                 : dirty
-                  ? "Save and publish"
-                  : "No changes to publish"}
+                  ? tr("Save and publish", "Speichern und veröffentlichen")
+                  : tr("No changes to publish", "Keine Änderungen zu veröffentlichen")}
             </Button>
           )}
         </Stack>
@@ -1614,7 +1608,7 @@ export default function WebhookMapping({
           elevation={0}
           square
           role="region"
-          aria-label="Unsaved mapping changes"
+          aria-label={tr("Unsaved mapping changes", "Nicht gespeicherte Zuordnungsänderungen")}
           sx={{
             position: "fixed",
             bottom: 0,
@@ -1634,15 +1628,15 @@ export default function WebhookMapping({
         >
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography variant="body2" fontWeight={600}>
-              You have unsaved changes
+              {tr("You have unsaved changes", "Du hast ungespeicherte Änderungen")}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Save and publish to apply them to data from your server.
+              {tr("Save and publish to apply them to data from your server.", "Speichere und veröffentliche, um sie auf die Daten deines Servers anzuwenden.")}
             </Typography>
           </Box>
           <Stack direction="row" gap={1} justifyContent="flex-end">
             <Button onClick={discard} disabled={busy}>
-              Discard
+              {tr("Discard", "Verwerfen")}
             </Button>
             <Button
               variant="contained"
@@ -1654,7 +1648,7 @@ export default function WebhookMapping({
                 ) : undefined
               }
             >
-              {busy ? "Publishing…" : "Save and publish"}
+              {busy ? tr("Publishing…", "Veröffentlichen…") : tr("Save and publish", "Speichern und veröffentlichen")}
             </Button>
           </Stack>
         </Paper>
@@ -1666,11 +1660,10 @@ export default function WebhookMapping({
         fullWidth
         maxWidth="xs"
       >
-        <DialogTitle>Save your mapping changes?</DialogTitle>
+        <DialogTitle>{tr("Save your mapping changes?", "Zuordnungsänderungen speichern?")}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
-            You changed the Webhook mapping but did not publish it. Save and
-            publish now, or discard the changes and leave.
+            {tr("You changed the Webhook mapping but did not publish it. Save and publish now, or discard the changes and leave.", "Du hast die Webhook-Zuordnung geändert, aber noch nicht veröffentlicht. Jetzt speichern und veröffentlichen oder Änderungen verwerfen und verlassen.")}
           </Typography>
           {error && (
             <Alert severity="error" sx={{ mt: 1.5 }}>
@@ -1680,7 +1673,7 @@ export default function WebhookMapping({
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2, flexWrap: "wrap", gap: 1 }}>
           <Button onClick={() => setLeaveTo(null)} disabled={busy}>
-            Keep editing
+            {tr("Keep editing", "Weiter bearbeiten")}
           </Button>
           <Button
             color="error"
@@ -1692,7 +1685,7 @@ export default function WebhookMapping({
               router.push(href);
             }}
           >
-            Discard changes
+            {tr("Discard changes", "Änderungen verwerfen")}
           </Button>
           <Button
             variant="contained"
@@ -1708,7 +1701,7 @@ export default function WebhookMapping({
               }
             }}
           >
-            {busy ? "Publishing…" : "Save and publish"}
+            {busy ? tr("Publishing…", "Veröffentlichen…") : tr("Save and publish", "Speichern und veröffentlichen")}
           </Button>
         </DialogActions>
       </Dialog>

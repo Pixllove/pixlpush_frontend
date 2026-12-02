@@ -410,6 +410,96 @@ const de = {
       profile: 'Profil',
       contactSupport: 'Support kontaktieren',
     },
+    integrations: {
+      title: 'Integrationen',
+      description: 'Verbinde die Tools, die du bereits nutzt. Jede Integration wird pro Projekt eingerichtet.',
+      searchPlaceholder: 'Integrationen suchen',
+      crm: 'CRM',
+      server: 'Server',
+      notConnected: 'Nicht verbunden',
+      connected: 'Verbunden',
+      paused: 'Pausiert',
+      needsAttention: 'Aufmerksamkeit erforderlich',
+      connect: 'Verbinden',
+      manage: 'Verwalten',
+      noMatches: 'Keine passende Integration für „{{search}}“ gefunden.',
+      requestTitle: 'Fehlt eine Integration?',
+      requestDescription: 'Sag uns, mit welchem Tool PixlPush als Nächstes verbunden werden soll.',
+      requestButton: 'Integration anfordern',
+      items: {
+        hubspot: {
+          name: 'HubSpot',
+          category: 'CRM',
+          summary: 'Zweiseitige Kontaktsynchronisierung: HubSpot-Kontakte werden zu PixlPush-Nutzern, und neue PixlPush-Nutzer werden zu HubSpot hinzugefügt.',
+        },
+        salesforce: {
+          name: 'Salesforce',
+          category: 'CRM',
+          summary: 'Zweiseitige Synchronisierung: Salesforce-Kontakte und -Leads werden zu PixlPush-Nutzern, und neue PixlPush-Nutzer werden Salesforce als Leads hinzugefügt.',
+        },
+        pipedrive: {
+          name: 'Pipedrive',
+          category: 'CRM',
+          summary: 'Zweiseitige Synchronisierung: Pipedrive-Kontakte werden zu PixlPush-Nutzern, und neue PixlPush-Nutzer werden zu Pipedrive hinzugefügt.',
+        },
+        webhook: {
+          name: 'Webhook',
+          category: 'Server',
+          summary: 'Verbinde dein Backend über seine URL und seinen Token. PixlPush synchronisiert Nutzer, Abonnementstatus und Ereignisse alle 2 Minuten.',
+        },
+      },
+      dialog: {
+        title: 'CRM verbinden',
+        description: 'Wähle ein Plugin aus, um deine Kontakte zu importieren und zu synchronisieren.',
+        close: 'Schließen',
+        success: 'Danke. Wir haben deine Anfrage für {{name}} erhalten.',
+        requestTitle: 'Plugin anfordern',
+        pluginName: 'Name des CRMs oder Tools',
+        usage: 'Wie würdest du es nutzen? (optional)',
+        cancel: 'Abbrechen',
+        send: 'Anfrage senden',
+        sending: 'Wird gesendet …',
+        missing: 'Dein CRM ist nicht dabei?',
+        requestMore: 'Weitere Plugins anfordern',
+        error: 'Deine Anfrage konnte nicht gesendet werden. Bitte versuche es erneut.',
+      },
+    },
+    integrationDetail: {
+      common: {
+        back: 'Alle Integrationen', connected: 'Verbunden', notConnected: 'Nicht verbunden', connect: 'Verbinden', connectWith: '{{name}} verbinden', connectManually: 'Manuell verbinden', checking: 'Wird geprüft …', connecting: 'Wird verbunden …', opening: '{{name}} wird geöffnet …', install: 'Installieren', cancel: 'Abbrechen', close: 'Schließen', reconnect: '{{name}} erneut verbinden', signInWith: 'Mit {{name}} anmelden', connectedTo: 'Verbunden mit {{name}}', syncNow: 'Jetzt synchronisieren', checkingChanges: 'Suche nach Änderungen …', bringingIn: 'Deine {{people}} aus {{name}} werden importiert …', upToDate: 'Alles ist auf dem neuesten Stand', automaticPaused: 'Automatische Synchronisierung ist pausiert', syncTakesSeconds: 'Das dauert normalerweise nur wenige Sekunden.', firstSync: 'Die erste Synchronisierung kann bei großen Konten einige Minuten dauern. Du kannst diese Seite verlassen.', lastChecked: 'Zuletzt geprüft: {{time}}. PixlPush prüft alle 2 Minuten erneut.', justNow: 'gerade eben', turnOnSync: 'Aktiviere die automatische Synchronisierung, damit {{name}} und PixlPush synchron bleiben.', profilesCompleted: 'Profile vervollständigt', profileHelp: 'Leere Angaben aus {{name}} ergänzt', notImported: 'Nicht importiert', notImportedHelp: 'Keine E-Mail-Adresse oder Zuordnung zu mehreren Nutzern', totalsSince: 'Gesamtwerte seit der Verbindung mit {{name}}.', automaticSync: 'Automatische Synchronisierung', onEveryTwoMinutes: 'An · Prüfung alle 2 Minuten', offNoSync: 'Aus · es wird nichts synchronisiert, bis du sie aktivierst', changeAccount: 'Konto wechseln', replaceCredentials: 'Zugangsdaten ersetzen', disconnect: 'Trennen', disconnecting: 'Wird getrennt …', howSyncWorks: 'So funktioniert die Synchronisierung', goodToKnow: 'Gut zu wissen', newRecordsCount: 'Neue {{name}}-Datensätze werden auf das Nutzerlimit deines Plans angerechnet.', nothingDeleted: 'Auf keiner Seite wird etwas gelöscht.', integration: '{{name}}-Integration', disconnectQuestion: '{{name}} trennen?', confirmDisconnect: 'Trennen von {{name}} bestätigen', closeDisconnect: 'Bestätigung zum Trennen schließen', disconnectDescription: 'Beim Trennen werden zukünftige Synchronisierungen mit {{name}} beendet. Bereits synchronisierte Nutzer bleiben in PixlPush und Datensätze bleiben in {{name}}.', finishInstall: 'PixlPush-Installation von {{name}} abschließen: Mit dem Projekt {{project}} verbinden? Wechsle zuerst das Projekt, wenn du ein anderes verwenden möchtest.', permission: 'Nur Eigentümer, Administratoren und Entwickler können die {{name}}-Verbindung ändern.', signInUnavailable: 'Die Anmeldung mit {{name}} ist noch nicht aktiviert. Verwende vorerst die manuelle Verbindung; sie synchronisiert auf dieselbe Weise.', encrypted: 'PixlPush prüft {{subject}}, verschlüsselt {{object}} und zeigt {{object}} danach nicht erneut an.', email: 'E-Mail', thisValue: 'diesen Wert', theseValues: 'diese Werte', connectedFallback: 'Verbunden', syncIn: '{{name}} → PixlPush.', syncOut: 'PixlPush → {{name}}.',
+      },
+      hubspot: {
+        name: 'HubSpot', category: 'CRM', description: 'Zweiseitige Kontaktsynchronisierung zwischen HubSpot und diesem Projekt.', intro: 'Halte HubSpot und PixlPush synchron. HubSpot-Kontakte werden zu PixlPush-Nutzern, die du per Push, E-Mail und Journeys erreichen kannst. Neue PixlPush-Nutzer werden als Kontakte zu HubSpot hinzugefügt.', inText: 'Neue und geänderte Kontakte werden innerhalb von etwa 2 Minuten importiert. Nur leere Profilangaben werden ergänzt.', outText: 'In der App hinzugefügte, importierte oder vom SDK erfasste Nutzer werden mit Name und Land als Kontakte hinzugefügt. Bestehende Kontakte werden verknüpft, aber nicht geändert.', security: 'Der HubSpot-Zugriff wird verschlüsselt und nie erneut angezeigt. Beim Trennen wird der PixlPush-Zugriff auf HubSpot entfernt.', account: 'HubSpot-Konto {{label}}', people: 'Kontakte', auth: { oauth: 'Mit HubSpot angemeldet', token: 'Mit einem Service Key verbunden' }, counts: { imported: 'Importierte Kontakte', importedHelp: 'Zu PixlPush hinzugefügte HubSpot-Kontakte', sent: 'An HubSpot gesendete Nutzer', sentHelp: 'Als Kontakte zu PixlPush hinzugefügt' }, notes: { 0: 'Nutzer werden zuerst über die HubSpot-ID und dann über die E-Mail-Adresse zugeordnet, sodass keine Duplikate entstehen. Kontakte ohne E-Mail-Adresse werden übersprungen.', 1: 'In HubSpot abgemeldet bedeutet, dass die Person in PixlPush keine E-Mail-Einwilligung hat. Die Synchronisierung erteilt niemals eine Einwilligung.' }, signIn: 'Empfohlen. Melde dich bei HubSpot an, wähle dein HubSpot-Konto und genehmige den Zugriff. Du musst nichts kopieren oder einfügen. Die Synchronisierung startet innerhalb einer Minute.', setup: '', manualTab: 'Service Key (manuell)', manualIntro: 'Erstelle in HubSpot einen Service Key und füge ihn hier ein. Folge diesen Schritten:', help: 'HubSpot-Leitfaden', fields: { accessToken: { label: 'HubSpot-Service-Key', placeholder: 'Beginnt mit pat-…' } },
+      },
+      salesforce: {
+        name: 'Salesforce', category: 'CRM', description: 'Zweiseitige Synchronisierung von Salesforce-Kontakten und -Leads mit diesem Projekt.', intro: 'Halte Salesforce und PixlPush synchron. Salesforce-Kontakte und -Leads werden zu PixlPush-Nutzern, die du per Push, E-Mail und Journeys erreichen kannst. Neue PixlPush-Nutzer werden Salesforce als Leads hinzugefügt.', inText: 'Neue und geänderte Kontakte und Leads werden innerhalb von etwa 2 Minuten importiert. Konvertierte Leads werden übersprungen; stattdessen wird der zugehörige Kontakt importiert. Nur leere Profilangaben werden ergänzt.', outText: 'In der App hinzugefügte, importierte oder vom SDK erfasste Nutzer werden mit ihrem Namen als Leads hinzugefügt (das Unternehmen wird auf „[nicht angegeben]“ gesetzt, da Salesforce ein Unternehmen verlangt). Bestehende Kontakte und Leads werden verknüpft, aber nicht geändert.', security: 'Der Salesforce-Zugriff wird verschlüsselt und nie erneut angezeigt. Beim Trennen wird der PixlPush-Zugriff entfernt; du kannst ihn jederzeit auch in Salesforce widerrufen.', account: 'Salesforce-Organisation {{label}}', people: 'Kontakte und Leads', auth: { client_credentials: 'Mit deiner eigenen Salesforce-App verbunden', oauth: 'Bei Salesforce angemeldet' }, counts: { imported: 'Importierte Kontakte und Leads', importedHelp: 'Zu PixlPush hinzugefügte Salesforce-Kontakte und -Leads', sent: 'An Salesforce gesendete Nutzer', sentHelp: 'Als Leads hinzugefügt' }, notes: { 0: 'Nutzer werden zuerst über die Salesforce-ID und dann über die E-Mail-Adresse zugeordnet, sodass keine Duplikate entstehen. Wenn ein Kontakt und ein Lead dieselbe E-Mail-Adresse haben, wird der Kontakt verwendet.', 1: '„Email Opt Out“ in Salesforce bedeutet, dass die Person in PixlPush keine E-Mail-Einwilligung hat. Die Synchronisierung erteilt niemals eine Einwilligung.', 2: 'Der API-Zugriff erfordert die Enterprise-, Unlimited-, Developer- oder Performance Edition (oder das API-Add-on). Jeder Durchlauf verwendet nur wenige der täglichen API-Aufrufe deiner Organisation.' }, signIn: 'Empfohlen. Melde dich als Administrator bei Salesforce an und genehmige den Zugriff. Du musst nichts kopieren oder einfügen. Die Synchronisierung startet innerhalb einer Minute.', setup: 'Installiere zuerst einmalig pro Organisation die PixlPush-App in Salesforce (ein Administrator installiert sie für alle Nutzer). Kehre anschließend zurück und verbinde sie.', manualTab: 'Eigene App (manuell)', manualIntro: 'Erstelle in deiner Salesforce-Organisation eine kleine App, über die PixlPush Kontakte und Leads lesen und hinzufügen darf. Füge anschließend die Details hier ein. Das dauert etwa 5 Minuten:', help: '', fields: { myDomainUrl: { label: 'My-Domain-URL', placeholder: 'https://yourcompany.my.salesforce.com' }, clientId: { label: 'Consumer Key', placeholder: '' }, clientSecret: { label: 'Consumer Secret', placeholder: '' } },
+      },
+      pipedrive: {
+        name: 'Pipedrive', category: 'CRM', description: 'Zweiseitige Synchronisierung von Pipedrive-Kontakten mit diesem Projekt.', intro: 'Halte Pipedrive und PixlPush synchron. Pipedrive-Kontakte werden zu PixlPush-Nutzern, die du per Push, E-Mail und Journeys erreichen kannst. Neue PixlPush-Nutzer werden als Kontakte zu Pipedrive hinzugefügt.', inText: 'Neue und geänderte Kontakte werden innerhalb von etwa 2 Minuten anhand ihrer primären E-Mail-Adresse importiert. Nur leere Profilangaben werden ergänzt.', outText: 'In der App hinzugefügte, importierte oder vom SDK erfasste Nutzer werden mit Name und E-Mail-Adresse als Kontakte hinzugefügt. Bestehende Kontakte werden verknüpft, aber nicht geändert.', security: 'Der Pipedrive-Zugriff wird verschlüsselt und nie erneut angezeigt. Beim Trennen wird der PixlPush-Zugriff auf Pipedrive entfernt.', account: 'Pipedrive-Unternehmen {{label}}', people: 'Kontakte', auth: { oauth: 'Bei Pipedrive angemeldet', token: 'Mit einem API-Token verbunden' }, counts: { imported: 'Importierte Kontakte', importedHelp: 'Zu PixlPush hinzugefügte Pipedrive-Kontakte', sent: 'An Pipedrive gesendete Nutzer', sentHelp: 'Als Kontakte hinzugefügt' }, notes: { 0: 'Nutzer werden zuerst über die Pipedrive-ID und dann über die E-Mail-Adresse zugeordnet, sodass keine Duplikate entstehen. Kontakte ohne E-Mail-Adresse werden übersprungen.', 1: 'Bei Pipedrive Campaigns werden abgemeldete Personen in PixlPush nicht für E-Mail aktiviert. Die Synchronisierung erteilt niemals eine Einwilligung.', 2: 'Aufrufe werden auf das tägliche API-Limit deines Pipedrive-Unternehmens angerechnet. Wenn es erreicht ist, wartet die Synchronisierung und wird automatisch fortgesetzt.' }, signIn: 'Empfohlen. Melde dich bei Pipedrive an, wähle dein Unternehmen und klicke auf „Zulassen und installieren“. Du musst nichts kopieren oder einfügen. Die Synchronisierung startet innerhalb einer Minute.', setup: '', manualTab: 'API-Token (manuell)', manualIntro: 'Kopiere deinen persönlichen API-Token aus Pipedrive und füge ihn hier ein:', help: '', fields: { apiToken: { label: 'Pipedrive-API-Token', placeholder: '' } },
+      },
+      webhook: {
+        name: 'Webhook', category: 'Server', description: 'Verbinde deinen Server mit dem aktiven Projekt.',
+      },
+      guides: {
+        hubspot: {
+          0: { title: 'Service Keys in HubSpot öffnen', text: 'Öffne in HubSpot Development → Keys → Service keys und klicke auf Create service key. Bei manchen Konten findest du dies unter Settings → Integrations. Dafür benötigst du möglicherweise HubSpot-Administratorrechte.' },
+          1: { title: 'Benennen und Kontakte erlauben', text: 'Nenne den Schlüssel PixlPush und füge die Bereiche crm.objects.contacts.read sowie crm.objects.contacts.write hinzu. Read importiert Kontakte; write fügt deine PixlPush-Nutzer zu HubSpot hinzu.' },
+          2: { title: 'Schlüssel erstellen und kopieren', text: 'Klicke auf Create. Öffne den neuen Schlüssel, klicke auf Show und anschließend auf Copy. Er beginnt mit pat-. Bewahre ihn sicher auf.' },
+          paste: 'Hier einfügen',
+        },
+        salesforce: {
+          0: { title: 'Externe Client-App erstellen', text: 'Öffne in Salesforce Setup → Apps → App Manager (oder External Client Apps → External Client App Manager) und klicke auf New External Client App. Nenne sie PixlPush, gib deine E-Mail-Adresse ein und lasse Distribution State auf Local. Dafür benötigst du Salesforce-Administratorrechte.' },
+          1: { title: 'OAuth mit dem Client-Credentials-Flow aktivieren', text: 'Aktiviere unter API (Enable OAuth Settings) die Option Enable OAuth. Gib als Callback-URL https://login.salesforce.com/services/oauth2/success ein (sie wird nicht verwendet). Füge den Bereich Manage user data via APIs (api) hinzu, aktiviere Enable Client Credentials Flow und klicke auf Create.' },
+          2: { title: 'Festlegen, als welcher Nutzer PixlPush handelt', text: 'Öffne den Tab Policies der App und klicke auf Edit. Aktiviere unter OAuth Policies die Option Enable Client Credentials Flow und wähle einen Run-As-Nutzer (in manchen Organisationen Integration User genannt). Dieser Nutzer benötigt die Berechtigung API Enabled sowie Zugriff auf Kontakte und Leads; ein dedizierter Integrationsnutzer ist am besten. Speichere die Einstellungen.' },
+          3: { title: 'Consumer Key und Secret kopieren', text: 'Öffne im Tab Settings die OAuth Settings und klicke auf Consumer Key and Secret (oder Manage Consumer Details). Salesforce sendet dir einen Code zur Bestätigung. Kopiere beide Werte. Deine My-Domain-URL findest du unter Setup → My Domain.' },
+          paste: 'Hier einfügen',
+        },
+        pipedrive: {
+          0: { title: 'API-Token in Pipedrive öffnen', text: 'Klicke in Pipedrive auf dein Profilbild und anschließend auf Personal preferences → API. Verwende ein Konto, das alle Kontakte sehen kann, idealerweise ein Administratorkonto: PixlPush sieht genau das, was dieser Nutzer sehen darf.' },
+          paste: 'Hier einfügen',
+        },
+      },
+    },
     home: {
       morning: 'Guten Morgen',
       afternoon: 'Guten Tag',

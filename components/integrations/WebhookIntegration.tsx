@@ -46,28 +46,31 @@ import { dataSyncApi, integrationsApi } from "@/lib/projects/api";
 import { integrationStatus } from "./registry";
 import WebhookDeveloperGuide from "./WebhookDeveloperGuide";
 import WebhookMapping, { webhookSwitchSx } from "./WebhookMapping";
+import { useTranslation } from "@/components/i18n/LanguageProvider";
 
 const errorText = (error: unknown) =>
   (error as { message?: string })?.message ??
   "Something went wrong. Please try again.";
 /** Exact error from the customer's backend, like a developer console would show it. */
 function TechnicalDetails({ error }: { error: unknown }) {
+  const { language } = useTranslation();
+  const de = language === "de";
   const { code, details } = (error ?? {}) as { code?: string; details?: Record<string, unknown> };
   if (!details || typeof details !== "object" || !("upstreamError" in details || "upstreamStatus" in details)) return null;
   const rows: [string, unknown][] = [
-    ["Error code", code],
-    ["Request", details.request],
-    ["Response status", details.upstreamStatus ? `${details.upstreamStatus} ${details.upstreamStatusText ?? ""}`.trim() : null],
-    ["Response error", details.upstreamError],
+    [de ? "Fehlercode" : "Error code", code],
+    [de ? "Anfrage" : "Request", details.request],
+    [de ? "Antwortstatus" : "Response status", details.upstreamStatus ? `${details.upstreamStatus} ${details.upstreamStatusText ?? ""}`.trim() : null],
+    [de ? "Antwortfehler" : "Response error", details.upstreamError],
   ];
   const text = rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n");
   return (
     <Box component="details" sx={{ mt: 1 }}>
-      <Box component="summary" sx={{ cursor: "pointer", fontWeight: 600 }}>Technical details</Box>
+      <Box component="summary" sx={{ cursor: "pointer", fontWeight: 600 }}>{de ? "Technische Details" : "Technical details"}</Box>
       <Box component="pre" sx={{ mt: 1, p: 1.5, borderRadius: 1, bgcolor: "action.hover", fontSize: 12, whiteSpace: "pre-wrap", wordBreak: "break-all", fontFamily: "monospace" }}>
         {text}
       </Box>
-      <Button size="small" onClick={() => navigator.clipboard?.writeText(text)}>Copy</Button>
+      <Button size="small" onClick={() => navigator.clipboard?.writeText(text)}>{de ? "Kopieren" : "Copy"}</Button>
     </Box>
   );
 }
@@ -159,6 +162,37 @@ function StepItem({
 }
 
 export default function WebhookIntegration() {
+  const { language } = useTranslation();
+  const de = language === "de";
+  const w = (key: string, values: Record<string, string | number> = {}) => {
+    const english: Record<string, string> = {
+      back: "All integrations", connected: "Connected", notConnected: "Not connected", connect: "Connect", connecting: "Connecting…",
+      upgrade: "Upgrade plan", planLimit: "Plan limit reached", planLimitText: "Your plan's reachable-user limit is full. New users are imported and wait until you upgrade.",
+      permission: "Only owners, admins and developers can change this connection.", intro: "Keeps your users’ subscription and account status up to date in PixlPush, automatically, from your own server.",
+      steps: "Connect in 3 steps", step1: "Copy the AI prompt or send the instructions", step1Text: "Give the prompt to your AI coding assistant, or email the setup guide to your developer. Either way you get back a URL and a token.",
+      step2: "Connect purchase events", step2Text: "Choose one method or use both. Historical sync imports past purchases and keeps new data up to date; real-time events arrive instantly.",
+      historical: "Historical & ongoing sync", everyTwo: "Every 2 minutes", historicalText: "Import past purchases and keep new data up to date.", history: "History", pixlpush: "PixlPush", server: "Your server", realtime: "Real-time webhook", instant: "Instant", realtimeText: "Send each purchase as it happens.",
+      serverUrl: "Server URL", token: "Token", webhookToken: "Webhook token", hideWebhookToken: "Hide webhook token", revealWebhookToken: "Reveal webhook token", savedToken: "Saved token is kept — leave empty to reuse it", storedEncryptedReveal: "Stored encrypted. Use the eye to reveal the token.", storedEncrypted: "Stored encrypted after connecting.",
+      historicalStarts: "Historical import starts after connecting. Automatic sync repeats every 2 minutes while enabled.",
+      importPaused: "Import paused · last batch", importingLast: "Importing · last batch", lastSynced: "Last synced", waitingFirst: "Waiting for first sync", nextPaused: "Next sync: paused until you upgrade", nextContinues: "Next sync: continues automatically", nextContinuous: "Next sync: runs continuously until your history is imported, then every 2 minutes", paused: "Paused", syncing: "Syncing…", syncNow: "Sync now", importing: "Importing…", applying: "Applying {{count}}…", importApplying: "Importing · {{count}} to apply", automatic: "Automatic sync", disconnecting: "Disconnecting…", disconnect: "Disconnect",
+      loadingRealtime: "Loading your real-time webhook settings…", afterHistory: "Your webhook URL and push keys will be available after the first history sync.", connectHistory: "Connect your history feed below to set up the webhook URL and manage push keys.",
+      step3: "Map data", step3Text: "Choose what to sync from your server. Older events in your feed are stored too, so users are placed right away; journey participants stay staged until you switch over.", availableSync: "Available once the first sync finishes.", availableConnect: "Available after you connect your server.",
+    };
+    const german: Record<string, string> = {
+      back: "Alle Integrationen", connected: "Verbunden", notConnected: "Nicht verbunden", connect: "Verbinden", connecting: "Wird verbunden…",
+      upgrade: "Tarif upgraden", planLimit: "Tariflimit erreicht", planLimitText: "Das Limit der erreichbaren Nutzer für deinen Tarif ist ausgeschöpft. Neue Nutzer werden importiert und warten, bis du deinen Tarif upgradest.",
+      permission: "Nur Eigentümer, Administratoren und Entwickler können diese Verbindung ändern.", intro: "Hält den Abo- und Kontostatus deiner Nutzer automatisch über deinen eigenen Server in PixlPush aktuell.",
+      steps: "In 3 Schritten verbinden", step1: "KI-Prompt kopieren oder Anleitung senden", step1Text: "Gib den Prompt deinem KI-Coding-Assistenten oder sende die Einrichtungsanleitung per E-Mail an deinen Entwickler. In beiden Fällen erhältst du eine URL und ein Token.",
+      step2: "Kaufereignisse verbinden", step2Text: "Wähle eine Methode oder nutze beide. Der historische Abgleich importiert vergangene Käufe und hält neue Daten aktuell; Echtzeitereignisse treffen sofort ein.",
+      historical: "Historischer und laufender Abgleich", everyTwo: "Alle 2 Minuten", historicalText: "Vergangene Käufe importieren und neue Daten aktuell halten.", history: "Verlauf", pixlpush: "PixlPush", server: "Dein Server", realtime: "Echtzeit-Webhook", instant: "Sofort", realtimeText: "Jeden Kauf sofort übermitteln.",
+      serverUrl: "Server-URL", token: "Token", webhookToken: "Webhook-Token", hideWebhookToken: "Webhook-Token ausblenden", revealWebhookToken: "Webhook-Token anzeigen", savedToken: "Gespeichertes Token ist vorhanden – leer lassen, um es wiederzuverwenden", storedEncryptedReveal: "Verschlüsselt gespeichert. Über das Auge kannst du das Token anzeigen.", storedEncrypted: "Nach dem Verbinden verschlüsselt gespeichert.",
+      historicalStarts: "Der historische Import startet nach dem Verbinden. Der automatische Abgleich läuft bei Aktivierung alle 2 Minuten.",
+      importPaused: "Import pausiert · letzter Stapel", importingLast: "Import läuft · letzter Stapel", lastSynced: "Zuletzt abgeglichen", waitingFirst: "Warten auf den ersten Abgleich", nextPaused: "Nächster Abgleich: pausiert, bis du upgradest", nextContinues: "Nächster Abgleich: wird automatisch fortgesetzt", nextContinuous: "Nächster Abgleich: läuft kontinuierlich, bis der Verlauf importiert ist, danach alle 2 Minuten", paused: "Pausiert", syncing: "Abgleich läuft…", syncNow: "Jetzt abgleichen", importing: "Import läuft…", applying: "{{count}} werden angewendet…", importApplying: "Import läuft · {{count}} werden angewendet", automatic: "Automatischer Abgleich", disconnecting: "Verbindung wird getrennt…", disconnect: "Trennen",
+      loadingRealtime: "Einstellungen für den Echtzeit-Webhook werden geladen…", afterHistory: "Deine Webhook-URL und Push-Schlüssel sind nach dem ersten historischen Abgleich verfügbar.", connectHistory: "Verbinde unten deinen historischen Datenfeed, um die Webhook-URL einzurichten und Push-Schlüssel zu verwalten.",
+      step3: "Daten zuordnen", step3Text: "Wähle aus, was von deinem Server synchronisiert werden soll. Ältere Ereignisse in deinem Feed werden ebenfalls gespeichert, damit Nutzer sofort zugeordnet werden; Journey-Teilnehmer bleiben zurückgestellt, bis du umstellst.", availableSync: "Verfügbar nach Abschluss des ersten Abgleichs.", availableConnect: "Verfügbar, nachdem du deinen Server verbunden hast.",
+    };
+    return (de ? german : english)[key].replace(/\{\{(\w+)\}\}/g, (_, name) => String(values[name] ?? `{{${name}}}`));
+  };
   const { active } = useActiveProject();
   const { account } = useCurrentUser();
   const projectId = active?.id;
@@ -289,7 +323,7 @@ export default function WebhookIntegration() {
         startIcon={<ArrowBackRounded />}
         sx={{ alignSelf: "flex-start" }}
       >
-        All integrations
+        {w("back")}
       </Button>
       {query.isError && (
         <Alert severity="error">{errorText(query.error)}</Alert>
@@ -306,13 +340,13 @@ export default function WebhookIntegration() {
           onClose={() => setPlanToastOpen(false)}
           action={
             <Button component={NextLink} href="/dashboard/billing" color="inherit" size="small">
-              Upgrade plan
+              {w("upgrade")}
             </Button>
           }
           sx={{ width: "100%", alignItems: "center" }}
         >
-          <AlertTitle sx={{ mb: 0.25 }}>Plan limit reached</AlertTitle>
-          Your plan&apos;s reachable-user limit is full. New users are imported and wait until you upgrade.
+          <AlertTitle sx={{ mb: 0.25 }}>{w("planLimit")}</AlertTitle>
+          {w("planLimitText")}
         </Alert>
       </Snackbar>
       {error && (
@@ -323,7 +357,7 @@ export default function WebhookIntegration() {
       )}
       {!canEdit && active && (
         <Alert severity="info">
-          Only owners, admins and developers can change this connection.
+          {w("permission")}
         </Alert>
       )}
 
@@ -340,12 +374,11 @@ export default function WebhookIntegration() {
                   {status.label}
                 </SettingsStatus>
               ) : (
-                <Chip size="small" variant="outlined" label="Not connected" />
+                <Chip size="small" variant="outlined" label={w("notConnected")} />
               )}
             </Stack>
             <Typography variant="body2" color="text.secondary">
-              Keeps your users’ subscription and account status up to date in
-              PixlPush, automatically, from your own server.
+              {w("intro")}
             </Typography>
           </Box>
         </Stack>
@@ -356,19 +389,17 @@ export default function WebhookIntegration() {
       {settings && (
         <Card className="saas-card">
           <Stack gap={3}>
-            <Typography variant="h4">Connect in 3 steps</Typography>
-            <StepItem n={1} title="Copy the AI prompt or send the instructions">
+            <Typography variant="h4">{w("steps")}</Typography>
+            <StepItem n={1} title={w("step1")}>
               <Typography variant="caption" color="text.secondary">
-                Give the prompt to your AI coding assistant, or email the setup
-                guide to your developer. Either way you get back a URL and a
-                token.
+                {w("step1Text")}
               </Typography>
               <WebhookDeveloperGuide projectId={projectId} />
             </StepItem>
 
-            <StepItem n={2} title="Connect purchase events">
+            <StepItem n={2} title={w("step2")}>
               <Typography variant="caption" color="text.secondary">
-                Choose one method or use both. Historical sync imports past purchases and keeps new data up to date; real-time events arrive instantly.
+                {w("step2Text")}
               </Typography>
               <Stack gap={1.5} sx={{ mt: 1.5 }}>
                 <Card variant="outlined" sx={purchaseMethodCardSx}>
@@ -380,23 +411,23 @@ export default function WebhookIntegration() {
                         </Box>
                         <Box>
                           <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
-                            <Typography variant="body2" fontWeight={600}>Historical &amp; ongoing sync</Typography>
-                            <Chip size="small" label="Every 2 minutes" sx={purchaseTimingBadgeSx} />
+                            <Typography variant="body2" fontWeight={600}>{w("historical")}</Typography>
+                            <Chip size="small" label={w("everyTwo")} sx={purchaseTimingBadgeSx} />
                           </Stack>
-                          <Typography variant="caption" color="text.secondary">Import past purchases and keep new data up to date.</Typography>
+                          <Typography variant="caption" color="text.secondary">{w("historicalText")}</Typography>
                         </Box>
                       </Stack>
                       <Stack direction="row" alignItems="center" gap={0.75} sx={{ pl: { xs: 6.25, sm: 0 } }}>
-                        <Chip size="small" icon={<SyncRounded />} label="History" sx={purchaseFlowSourceChipSx} />
+                        <Chip size="small" icon={<SyncRounded />} label={w("history")} sx={purchaseFlowSourceChipSx} />
                         <ArrowForwardRounded fontSize="small" color="action" />
-                        <Chip size="small" icon={<LayersRounded />} label="PixlPush" sx={purchaseFlowTargetChipSx} />
+                        <Chip size="small" icon={<LayersRounded />} label={w("pixlpush")} sx={purchaseFlowTargetChipSx} />
                       </Stack>
                     </Stack>
                     {connected ? (
                       <Stack gap={1.5} sx={{ mt: 1 }}>
                         <Box component="label" sx={{ display: "block" }}>
                           <Typography variant="caption" color="text.secondary">
-                            Server URL
+                            {w("serverUrl")}
                           </Typography>
                           <InputBase
                             fullWidth
@@ -412,7 +443,7 @@ export default function WebhookIntegration() {
                         </Box>
                         <Box component="label" sx={{ display: "block" }}>
                           <Typography variant="caption" color="text.secondary">
-                            Token
+                            {w("token")}
                           </Typography>
                           <InputBase
                             fullWidth
@@ -420,7 +451,7 @@ export default function WebhookIntegration() {
                             value={showSavedToken ? savedToken : "•".repeat(32)}
                             inputProps={{
                               ...noAutofill,
-                              "aria-label": "Webhook token",
+                              "aria-label": w("webhookToken"),
                               readOnly: true,
                               spellCheck: false,
                             }}
@@ -431,7 +462,7 @@ export default function WebhookIntegration() {
                                   edge="end"
                                   size="small"
                                   disabled={!canEdit || revealingSavedToken}
-                                  aria-label={showSavedToken ? "Hide webhook token" : "Reveal webhook token"}
+                                  aria-label={showSavedToken ? w("hideWebhookToken") : w("revealWebhookToken")}
                                   onClick={() => void revealSavedToken()}
                                 >
                                   {revealingSavedToken ? (
@@ -446,7 +477,7 @@ export default function WebhookIntegration() {
                             }
                           />
                           <Typography variant="caption" color="text.secondary">
-                            Stored encrypted. Use the eye to reveal the token.
+                            {w("storedEncryptedReveal")}
                           </Typography>
                         </Box>
                       </Stack>
@@ -469,7 +500,7 @@ export default function WebhookIntegration() {
                         */}
                         <Box component="label" sx={{ display: "block" }}>
                           <Typography variant="caption" color="text.secondary">
-                            Server URL
+                            {w("serverUrl")}
                           </Typography>
                           <InputBase
                             fullWidth
@@ -485,7 +516,7 @@ export default function WebhookIntegration() {
                         </Box>
                         <Box component="label" sx={{ display: "block" }}>
                           <Typography variant="caption" color="text.secondary">
-                            Token
+                            {w("token")}
                           </Typography>
                           <InputBase
                             fullWidth
@@ -494,12 +525,12 @@ export default function WebhookIntegration() {
                             type="text"
                             key={keptToken}
                             defaultValue={keptToken}
-                            placeholder={tokenKept ? "Saved token is kept — leave empty to reuse it" : undefined}
+                            placeholder={tokenKept ? w("savedToken") : undefined}
                             disabled={!canEdit}
                             autoComplete="off"
                             inputProps={{
                               ...noAutofill,
-                              "aria-label": "Token",
+                              "aria-label": w("token"),
                               spellCheck: false,
                               style: showToken ? undefined : ({ WebkitTextSecurity: "disc" } as React.CSSProperties),
                             }}
@@ -510,7 +541,7 @@ export default function WebhookIntegration() {
                                 <IconButton
                                   edge="end"
                                   size="small"
-                                  aria-label={showToken ? "Hide token" : "Show token"}
+                                  aria-label={showToken ? (de ? "Token ausblenden" : "Hide token") : (de ? "Token anzeigen" : "Show token")}
                                   onClick={(event) => {
                                     event.preventDefault();
                                     setShowToken((on) => !on);
@@ -526,7 +557,7 @@ export default function WebhookIntegration() {
                             }
                           />
                           <Typography variant="caption" color="text.secondary">
-                            Stored encrypted after connecting.
+                            {w("storedEncrypted")}
                           </Typography>
                         </Box>
                         <Stack direction="row" gap={1}>
@@ -545,7 +576,7 @@ export default function WebhookIntegration() {
                               ) : undefined
                             }
                           >
-                            {connect.isPending ? "Connecting…" : "Connect"}
+                            {connect.isPending ? w("connecting") : w("connect")}
                           </Button>
                         </Stack>
                       </Stack>
@@ -553,7 +584,7 @@ export default function WebhookIntegration() {
                     <Stack direction="row" gap={1} alignItems="flex-start" sx={{ pt: 1.5, borderTop: "1px solid", borderColor: "divider" }}>
                       <InfoOutlined fontSize="small" color="primary" />
                       <Typography variant="caption" color="text.secondary">
-                        Historical import starts after connecting. Automatic sync repeats every 2 minutes while enabled.
+                        {w("historicalStarts")}
                       </Typography>
                     </Stack>
                     {connected && limitReached && (
@@ -562,16 +593,16 @@ export default function WebhookIntegration() {
                         variant="outlined"
                         action={
                           <Button component={NextLink} href="/dashboard/billing" variant="contained" color="warning" size="small" sx={{ whiteSpace: "nowrap" }}>
-                            Upgrade plan
+                            {w("upgrade")}
                           </Button>
                         }
                         sx={{ alignItems: "center", borderRadius: 1.5 }}
                       >
-                        <AlertTitle sx={{ mb: 0.25 }}>{syncPaused ? "Sync paused: plan limit reached" : "Plan limit reached"}</AlertTitle>
+                        <AlertTitle sx={{ mb: 0.25 }}>{syncPaused ? (de ? "Abgleich pausiert: Tariflimit erreicht" : "Sync paused: plan limit reached") : w("planLimit")}</AlertTitle>
                         {waiting > 0 ? `${waiting.toLocaleString()} users are waiting for a bigger plan. ` : ""}
                         {syncPaused
-                          ? "No more users can wait, so sync is paused. Upgrade to continue."
-                          : "Sync keeps running: new users are imported but can't be messaged. When you upgrade, the oldest become reachable automatically."}
+                          ? (de ? "Es können keine weiteren Nutzer warten. Upgrade deinen Tarif, um fortzufahren." : "No more users can wait, so sync is paused. Upgrade to continue.")
+                          : (de ? "Der Abgleich läuft weiter: Neue Nutzer werden importiert, können aber nicht angeschrieben werden. Nach dem Upgrade werden die ältesten automatisch erreichbar." : "Sync keeps running: new users are imported but can't be messaged. When you upgrade, the oldest become reachable automatically.")}
                       </Alert>
                     )}
                     {connected && (
@@ -590,18 +621,18 @@ export default function WebhookIntegration() {
                               sx={{ minWidth: 0 }}
                             >
                               <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: { sm: "nowrap" } }}>
-                                {importPaused ? "Import paused · last batch" : connected.importing ? "Importing · last batch" : "Last synced"}: {lastSyncAt
+                                {importPaused ? w("importPaused") : connected.importing ? w("importingLast") : w("lastSynced")}: {lastSyncAt
                                   ? formatUserDateTime(lastSyncAt)
-                                  : "Waiting for first sync"}
+                                  : w("waitingFirst")}
                               </Typography>
                               <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: { sm: "nowrap" } }}>
                                 {syncPaused
-                                  ? "Next sync: paused until you upgrade"
+                                  ? w("nextPaused")
                                   : importPaused
-                                  ? "Next sync: continues automatically"
+                                  ? w("nextContinues")
                                   : connected.importing && connected.syncEnabled
-                                  ? "Next sync: runs continuously until your history is imported, then every 2 minutes"
-                                  : `Next sync: ${nextSyncAt ? formatUserTime(nextSyncAt) : "Paused"}`}
+                                  ? w("nextContinuous")
+                                  : `${de ? "Nächster Abgleich" : "Next sync"}: ${nextSyncAt ? formatUserTime(nextSyncAt) : w("paused")}`}
                               </Typography>
                             </Stack>
                           </Stack>
@@ -620,12 +651,12 @@ export default function WebhookIntegration() {
                               sx={{ minWidth: 104, minHeight: 36, whiteSpace: "nowrap" }}
                             >
                               {importPaused
-                                ? busySync ? "Syncing…" : "Sync now"
+                                ? busySync ? w("syncing") : w("syncNow")
                                 : syncPaused
-                                ? "Sync now"
+                                ? w("syncNow")
                                 : connected.importing && connected.syncEnabled
-                                ? applying > 0 ? `Importing · ${applying.toLocaleString()} to apply` : "Importing…"
-                                : applying > 0 ? `Applying ${applying.toLocaleString()}…` : busySync ? "Syncing…" : "Sync now"}
+                                ? applying > 0 ? w("importApplying", { count: applying.toLocaleString() }) : w("importing")
+                                : applying > 0 ? w("applying", { count: applying.toLocaleString() }) : busySync ? w("syncing") : w("syncNow")}
                             </Button>
                             <FormControlLabel
                               sx={{
@@ -635,7 +666,7 @@ export default function WebhookIntegration() {
                                 whiteSpace: "nowrap",
                                 "& .MuiFormControlLabel-label": { lineHeight: 1.2 },
                               }}
-                              label="Automatic sync"
+                              label={w("automatic")}
                               control={
                                 <Switch
                                   size="small"
@@ -653,7 +684,7 @@ export default function WebhookIntegration() {
                               onClick={() => run(() => disconnect.mutateAsync())}
                               sx={{ minHeight: 36, whiteSpace: "nowrap" }}
                             >
-                              {disconnect.isPending ? "Disconnecting…" : "Disconnect"}
+                              {disconnect.isPending ? w("disconnecting") : w("disconnect")}
                             </Button>
                           </Stack>
                         </Stack>
@@ -676,27 +707,27 @@ export default function WebhookIntegration() {
                         </Box>
                         <Box>
                           <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
-                            <Typography variant="body2" fontWeight={600}>Real-time webhook</Typography>
-                            <Chip size="small" label="Instant" sx={purchaseTimingBadgeSx} />
+                            <Typography variant="body2" fontWeight={600}>{w("realtime")}</Typography>
+                            <Chip size="small" label={w("instant")} sx={purchaseTimingBadgeSx} />
                           </Stack>
-                          <Typography variant="caption" color="text.secondary">Send each purchase as it happens.</Typography>
+                          <Typography variant="caption" color="text.secondary">{w("realtimeText")}</Typography>
                         </Box>
                       </Stack>
                       <Stack direction="row" alignItems="center" gap={0.75} sx={{ pl: { xs: 6.25, sm: 0 } }}>
-                        <Chip size="small" icon={<StorefrontRounded />} label="Your server" sx={purchaseFlowSourceChipSx} />
+                        <Chip size="small" icon={<StorefrontRounded />} label={w("server")} sx={purchaseFlowSourceChipSx} />
                         <ArrowForwardRounded fontSize="small" color="action" />
-                        <Chip size="small" icon={<LayersRounded />} label="PixlPush" sx={purchaseFlowTargetChipSx} />
+                        <Chip size="small" icon={<LayersRounded />} label={w("pixlpush")} sx={purchaseFlowTargetChipSx} />
                       </Stack>
                     </Stack>
                     {connected?.pushUrl && source && projectId ? (
                       <WebhookPush projectId={projectId} sourceId={source.id} pushUrl={connected.pushUrl} canEdit={canControl} />
                     ) : connected && sources.isLoading ? (
-                      <Alert severity="info">Loading your real-time webhook settings…</Alert>
+                      <Alert severity="info">{w("loadingRealtime")}</Alert>
                     ) : connected ? (
-                      <Alert severity="info">Your webhook URL and push keys will be available after the first history sync.</Alert>
+                      <Alert severity="info">{w("afterHistory")}</Alert>
                     ) : (
                       <Alert severity="info" icon={<InfoOutlined />}>
-                        Connect your history feed below to set up the webhook URL and manage push keys.
+                        {w("connectHistory")}
                       </Alert>
                     )}
                   </Stack>
@@ -706,16 +737,14 @@ export default function WebhookIntegration() {
               </Stack>
             </StepItem>
 
-            <StepItem n={3} title="Map data">
+            <StepItem n={3} title={w("step3")}>
               <Typography
                 variant="caption"
                 color="text.secondary"
                 component="p"
                 sx={{ mb: 1.5 }}
               >
-                Choose what to sync from your server. Older events in your feed
-                are stored too, so users are placed right away; journey
-                participants stay staged until you switch over.
+                {w("step3Text")}
               </Typography>
               {source && projectId ? (
                 <WebhookMapping
@@ -735,8 +764,8 @@ export default function WebhookIntegration() {
               ) : (
                 <Typography variant="body2" color="text.secondary">
                   {connected
-                    ? "Available once the first sync finishes."
-                    : "Available after you connect your server."}
+                    ? w("availableSync")
+                    : w("availableConnect")}
                 </Typography>
               )}
             </StepItem>
