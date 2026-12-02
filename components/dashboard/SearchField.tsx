@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CloseRounded, SearchRounded } from '@mui/icons-material';
 import { IconButton, InputAdornment, TextField, type SxProps, type Theme } from '@mui/material';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 /**
  * The one search box of the app. `value`/`onChange` are the text as typed; `onSearch` gets the trimmed text
@@ -22,6 +23,8 @@ export default function SearchField({ value: controlled, onChange, onSearch, pla
   disabled?: boolean;
   'aria-label'?: string;
 }) {
+  const { language } = useTranslation();
+  const german = language === 'de';
   const [own, setOwn] = useState('');
   const value = controlled ?? own;
   const input = useRef<HTMLInputElement>(null);
@@ -57,7 +60,7 @@ export default function SearchField({ value: controlled, onChange, onSearch, pla
         // Always rendered, so the box does not change size when the button appears.
         endAdornment: (
           <InputAdornment position="end">
-            <IconButton size="small" edge="end" aria-label="Clear search" tabIndex={value ? 0 : -1} onMouseDown={(event) => event.preventDefault()} onClick={() => { change('', 0); input.current?.focus(); }} sx={{ visibility: value ? 'visible' : 'hidden', '& svg': { fontSize: 16 } }}>
+            <IconButton size="small" edge="end" aria-label={german ? 'Suche löschen' : 'Clear search'} tabIndex={value ? 0 : -1} onMouseDown={(event) => event.preventDefault()} onClick={() => { change('', 0); input.current?.focus(); }} sx={{ visibility: value ? 'visible' : 'hidden', '& svg': { fontSize: 16 } }}>
               <CloseRounded />
             </IconButton>
           </InputAdornment>

@@ -36,6 +36,7 @@ import { listSendingDomains } from '@/lib/sending-domains/api';
 import { supportApi } from '@/lib/support/api';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 import LanguageSwitcher from '@/components/i18n/LanguageSwitcher';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 export default function DashboardFrame({
   active,
@@ -68,6 +69,8 @@ export default function DashboardFrame({
   const [appealReference, setAppealReference] = useState('');
   const { projects, active: activeProject, isEmpty, isPending: projectsPending, selectProject } = useActiveProject();
   const { data: currentUser, isPending: userPending } = useCurrentUser();
+  const { language } = useTranslation();
+  const renderedTitle = language === 'de' && title === 'Users' ? 'Nutzer' : title;
   useEffect(() => {
     setAppealFormOpen(false);
     setAppealDetails(''); setAppealError(''); setAppealReference('');
@@ -285,7 +288,7 @@ export default function DashboardFrame({
             >
               <Box>
                 <Typography variant="h1" className="dashboard-title">
-                  {title}
+                  {renderedTitle}
                 </Typography>
                 {renderedDescription && (
                   <Typography color="text.secondary">{renderedDescription}</Typography>

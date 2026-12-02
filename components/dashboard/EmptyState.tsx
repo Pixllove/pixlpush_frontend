@@ -3,6 +3,7 @@
 import type { ReactElement } from 'react';
 import { ErrorOutlineRounded, InboxOutlined, SearchOffRounded } from '@mui/icons-material';
 import { Box, Button, Typography } from '@mui/material';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 export type EmptyStateProps = {
   icon?: ReactElement;
@@ -16,14 +17,40 @@ export type EmptyStateProps = {
 
 /** The one empty state (DESIGN.md): an icon tile, a title, one sentence and at most one action. */
 export default function EmptyState({ icon, title, description, action, size = 'default', tone = 'neutral' }: EmptyStateProps) {
+  const { language } = useTranslation();
+  const german = language === 'de';
+  const translate = (value?: string) => {
+    if (!value || !german) return value;
+    const exact: Record<string, string> = {
+      'Could not load users': 'Nutzer konnten nicht geladen werden',
+      'Could not load lifecycle segments': 'Lifecycle-Segmente konnten nicht geladen werden',
+      'Could not load audience groups': 'Zielgruppen konnten nicht geladen werden',
+      'No users yet': 'Noch keine Nutzer',
+      'No segments yet': 'Noch keine Segmente',
+      'No audience groups yet': 'Noch keine Zielgruppen',
+      'No groups yet': 'Noch keine Zielgruppen',
+      'Nothing to show yet': 'Noch nichts anzuzeigen',
+      'Check the spelling or try a different search.': 'Prüfe die Schreibweise oder versuche eine andere Suche.',
+      'Try again': 'Erneut versuchen',
+      'Clear search': 'Suche löschen',
+    };
+    if (exact[value]) return exact[value];
+    const match = value.match(/^No (users|segments|audience groups|groups) match “(.+)”$/);
+    if (match) {
+      const noun = ({ users: 'Nutzer', segments: 'Segmente', 'audience groups': 'Zielgruppen', groups: 'Zielgruppen' } as Record<string, string>)[match[1]];
+      return `Keine ${noun} entsprechen „${match[2]}“`;
+    }
+    return value;
+  };
+  const translatedAction = action ? { ...action, label: translate(action.label) ?? action.label } : action;
   const compact = size === 'compact';
   return (
     <Box role="status" className={`pp-empty${compact ? ' is-compact' : ''}${tone === 'error' ? ' is-error' : ''}`}>
       <span className="pp-empty-tile" aria-hidden>{icon ?? (tone === 'error' ? <ErrorOutlineRounded /> : <InboxOutlined />)}</span>
-      <Typography component="p" className="pp-empty-title">{title}</Typography>
-      {description && <Typography variant="body2" color="text.secondary" className="pp-empty-text">{description}</Typography>}
+      <Typography component="p" className="pp-empty-title">{translate(title)}</Typography>
+      {description && <Typography variant="body2" color="text.secondary" className="pp-empty-text">{translate(description)}</Typography>}
       {/* A list already has its primary action in the page header, so the compact action is secondary. */}
-      {action && <Button variant={compact ? 'outlined' : 'contained'} size={compact ? 'small' : 'medium'} href={action.href} onClick={action.onClick} sx={{ mt: 1 }}>{action.label}</Button>}
+      {translatedAction && <Button variant={compact ? 'outlined' : 'contained'} size={compact ? 'small' : 'medium'} href={translatedAction.href} onClick={translatedAction.onClick} sx={{ mt: 1 }}>{translatedAction.label}</Button>}
     </Box>
   );
 }
