@@ -92,12 +92,13 @@ export function getIndustry(key: string) {
 export default function IndustryLandingPage({ industry }: { industry: IndustryKey }) {
   const { t } = useTranslation();
   const content = industryContent[industry];
-  const text = (key: string, fallback: string) => industry === 'gaming' ? t(`site.industries.gaming.${key}`) : fallback;
-  const localizedContent = industry === 'gaming' ? {
+  const hasIndustryTranslations = industry === 'gaming' || industry === 'media' || industry === 'ecommerce' || industry === 'mobile' || industry === 'financial';
+  const text = (key: string, fallback: string) => hasIndustryTranslations ? t(`site.industries.${industry}.${key}`) : fallback;
+  const localizedContent = hasIndustryTranslations ? {
     ...content,
     name: text('name', content.name),
     tag: text('tag', content.tag),
-    title: <>{text('titlePrefix', 'Turn player signals into')} <em>{text('titleAccent', 'the next great session.')}</em></>,
+    title: <>{text('titlePrefix', industry === 'gaming' ? 'Turn player signals into' : industry === 'media' ? 'Make every update worth' : industry === 'ecommerce' ? 'Turn shopping signals into' : industry === 'mobile' ? 'Make every app session' : 'Make every')} <em>{text('titleAccent', industry === 'gaming' ? 'the next great session.' : industry === 'media' ? 'coming back for.' : industry === 'ecommerce' ? 'lasting customers.' : industry === 'mobile' ? 'lead somewhere.' : 'financial interaction')}</em>{industry === 'financial' ? ` ${text('titleSuffix', 'feel effortless.')}` : ''}</>,
     intro: text('intro', content.intro),
     imageAlt: text('imageAlt', content.imageAlt),
     imageLabel: text('imageLabel', content.imageLabel),
@@ -138,43 +139,43 @@ export default function IndustryLandingPage({ industry }: { industry: IndustryKe
             <Box className="game-push"><NotificationsActiveRounded /><span><b>{text('visual.squadTitle', 'Your squad is back online')}</b><small>{text('visual.squadSubtitle', '2 friends started a new run')}</small></span></Box>
             <Box className="industry-visual-caption"><span /> {text('visual.caption', 'A game world that keeps moving')}</Box>
           </> : industry === 'ecommerce' ? <>
-            <Box className="shop-announcement">A LITTLE GLOW GOES A LONG WAY <i /> FREE SHIPPING OVER $50</Box>
-            <Box className="shop-masthead"><Box className="shop-brand"><i />SOL & SKIN</Box><Box className="shop-search"><span>⌕</span>Search skincare...</Box><Box className="shop-menu"><span>BESTSELLERS</span><span>SKINCARE</span><span>OUR STORY</span></Box><Box className="shop-bag">BAG <b>2</b></Box></Box>
-            <Box className="shop-hero-copy"><span>YOUR DAILY RITUAL <i /></span><b>Skincare that<br />feels like you.</b><small>Thoughtful essentials for a softer, brighter everyday glow.</small><Box className="shop-cta">SHOP BESTSELLERS <b>↗</b></Box></Box>
+            <Box className="shop-announcement">{text('visual.announcement', 'A LITTLE GLOW GOES A LONG WAY')} <i /> {text('visual.shipping', 'FREE SHIPPING OVER $50')}</Box>
+            <Box className="shop-masthead"><Box className="shop-brand"><i />SOL & SKIN</Box><Box className="shop-search"><span>⌕</span>{text('visual.search', 'Search skincare...')}</Box><Box className="shop-menu"><span>{text('visual.bestsellers', 'BESTSELLERS')}</span><span>{text('visual.skincare', 'SKINCARE')}</span><span>{text('visual.ourStory', 'OUR STORY')}</span></Box><Box className="shop-bag">{text('visual.bag', 'BAG')} <b>2</b></Box></Box>
+            <Box className="shop-hero-copy"><span>{text('visual.dailyRitual', 'YOUR DAILY RITUAL')} <i /></span><b>{text('visual.heroTitle', 'Skincare that')}<br />{text('visual.heroTitleLine', 'feels like you.')}</b><small>{text('visual.heroDescription', 'Thoughtful essentials for a softer, brighter everyday glow.')}</small><Box className="shop-cta">{text('visual.shopBestsellers', 'SHOP BESTSELLERS')} <b>↗</b></Box></Box>
             <Box className="shop-products">
-              <Box className="shop-product shop-product-vase"><Box className="shop-serum"><i /></Box><b>Daily Glow Serum</b><small>$38 <del>$46</del></small><i className="shop-product-favorite">♡</i><span className="shop-product-tag">BESTSELLER</span></Box>
-              <Box className="shop-product shop-product-bag"><Box className="shop-cream"><i /></Box><b>Cloud Cream</b><small>$32 <del>$39</del></small><i className="shop-product-favorite">♡</i></Box>
-              <Box className="shop-product shop-product-candle"><Box className="shop-cleanser"><i /></Box><b>Soft Reset Cleanser</b><small>$26 <del>$31</del></small><i className="shop-product-favorite">♡</i></Box>
+              <Box className="shop-product shop-product-vase"><Box className="shop-serum"><i /></Box><b>{text('visual.serum', 'Daily Glow Serum')}</b><small>$38 <del>$46</del></small><i className="shop-product-favorite">♡</i><span className="shop-product-tag">{text('visual.bestseller', 'BESTSELLER')}</span></Box>
+              <Box className="shop-product shop-product-bag"><Box className="shop-cream"><i /></Box><b>{text('visual.cream', 'Cloud Cream')}</b><small>$32 <del>$39</del></small><i className="shop-product-favorite">♡</i></Box>
+              <Box className="shop-product shop-product-candle"><Box className="shop-cleanser"><i /></Box><b>{text('visual.cleanser', 'Soft Reset Cleanser')}</b><small>$26 <del>$31</del></small><i className="shop-product-favorite">♡</i></Box>
             </Box>
-            <Box className="shop-cart-note"><Box className="shop-cart-icon"><ShoppingBagRounded /></Box><span><small>YOUR ROUTINE IS WAITING</small><b>Keep your glow going</b><i>Daily Glow Serum · Cloud Cream</i></span><Box className="shop-cart-arrow">↗</Box></Box>
-            <Box className="industry-visual-caption"><span /> A thoughtful nudge, right when it helps</Box>
+            <Box className="shop-cart-note"><Box className="shop-cart-icon"><ShoppingBagRounded /></Box><span><small>{text('visual.routineWaiting', 'YOUR ROUTINE IS WAITING')}</small><b>{text('visual.keepGlow', 'Keep your glow going')}</b><i>{text('visual.cartItems', 'Daily Glow Serum · Cloud Cream')}</i></span><Box className="shop-cart-arrow">↗</Box></Box>
+            <Box className="industry-visual-caption"><span /> {text('visual.caption', 'A thoughtful nudge, right when it helps')}</Box>
           </> : industry === 'financial' ? <>
             <Box className="finance-app">
               <Box className="finance-topbar"><Box className="finance-bank-brand"><i /> MONO BANK</Box><Box className="finance-user">JD</Box></Box>
-              <Box className="finance-greeting"><small>GOOD MORNING, JAMIE</small><b>Your money,<br />in a good place.</b></Box>
-              <Box className="finance-account"><span>TOTAL BALANCE <i>•••</i></span><b>$12,840<small>.50</small></b><Box className="finance-chart"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></Box><small>↑ 8.4% <em>this month</em></small></Box>
-              <Box className="finance-actions"><span><i>↗</i>Send</span><span><i>＋</i>Add</span><span><i>⇄</i>Transfer</span><span><i>•••</i>More</span></Box>
-              <Box className="finance-transactions"><b>Recent activity <small>See all</small></b><span><i className="finance-merchant finance-merchant-one">N</i><span><b>Northstar Market</b><small>Today · Groceries</small></span><em>−$48.20</em></span><span><i className="finance-merchant finance-merchant-two">☕</i><span><b>Sunday Coffee</b><small>Today · Dining</small></span><em>−$6.80</em></span></Box>
+              <Box className="finance-greeting"><small>{text('visual.greeting', 'GOOD MORNING, JAMIE')}</small><b>{text('visual.moneyHeadline', 'Your money,')}<br />{text('visual.moneySubline', 'in a good place.')}</b></Box>
+              <Box className="finance-account"><span>{text('visual.totalBalance', 'TOTAL BALANCE')} <i>•••</i></span><b>$12,840<small>.50</small></b><Box className="finance-chart"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></Box><small>↑ 8.4% <em>{text('visual.thisMonth', 'this month')}</em></small></Box>
+              <Box className="finance-actions"><span><i>↗</i>{text('visual.send', 'Send')}</span><span><i>＋</i>{text('visual.add', 'Add')}</span><span><i>⇄</i>{text('visual.transfer', 'Transfer')}</span><span><i>•••</i>{text('visual.more', 'More')}</span></Box>
+              <Box className="finance-transactions"><b>{text('visual.recentActivity', 'Recent activity')} <small>{text('visual.seeAll', 'See all')}</small></b><span><i className="finance-merchant finance-merchant-one">N</i><span><b>Northstar Market</b><small>{text('visual.groceries', 'Today · Groceries')}</small></span><em>−$48.20</em></span><span><i className="finance-merchant finance-merchant-two">☕</i><span><b>Sunday Coffee</b><small>{text('visual.dining', 'Today · Dining')}</small></span><em>−$6.80</em></span></Box>
             </Box>
-            <Box className="finance-alert"><Box><NotificationsActiveRounded /></Box><span><small>SMART MONEY TIP</small><b>Your savings goal is almost there</b><i>You’re just $120 away this month</i></span><em>↗</em></Box>
-            <Box className="industry-visual-caption"><span /> Helpful banking, at the right moment</Box>
+            <Box className="finance-alert"><Box><NotificationsActiveRounded /></Box><span><small>{text('visual.smartMoneyTip', 'SMART MONEY TIP')}</small><b>{text('visual.savingsGoal', 'Your savings goal is almost there')}</b><i>{text('visual.savingsDistance', 'You’re just $120 away this month')}</i></span><em>↗</em></Box>
+            <Box className="industry-visual-caption"><span /> {text('visual.caption', 'Helpful banking, at the right moment')}</Box>
           </> : industry === 'media' ? <>
-            <Box className="news-masthead"><Box className="news-brand"><i />THE DAILY SIGNAL</Box><Box className="news-nav"><span>WORLD</span><span>BUSINESS</span><span>CULTURE</span><b>● LIVE</b></Box></Box>
+            <Box className="news-masthead"><Box className="news-brand"><i />THE DAILY SIGNAL</Box><Box className="news-nav"><span>{text('visual.world', 'WORLD')}</span><span>{text('visual.business', 'BUSINESS')}</span><span>{text('visual.culture', 'CULTURE')}</span><b>● {text('visual.live', 'LIVE')}</b></Box></Box>
             <Box className="news-feature">
-              <Box className="news-feature-image"><span className="news-city-sun" /><i className="news-city-block news-city-one" /><i className="news-city-block news-city-two" /><i className="news-city-block news-city-three" /><i className="news-city-block news-city-four" /><i className="news-city-block news-city-five" /><i className="news-city-block news-city-six" /><Box className="news-breaking">BREAKING</Box></Box>
-              <Box className="news-feature-copy"><span>TOP STORY <i /> 4 MIN READ</span><b>What readers need to know today</b><small>Clear, timely updates from the stories shaping the moment.</small></Box>
+              <Box className="news-feature-image"><span className="news-city-sun" /><i className="news-city-block news-city-one" /><i className="news-city-block news-city-two" /><i className="news-city-block news-city-three" /><i className="news-city-block news-city-four" /><i className="news-city-block news-city-five" /><i className="news-city-block news-city-six" /><Box className="news-breaking">{text('visual.breaking', 'BREAKING')}</Box></Box>
+              <Box className="news-feature-copy"><span>{text('visual.topStory', 'TOP STORY')} <i /> {text('visual.readTime', '4 MIN READ')}</span><b>{text('visual.featureTitle', 'What readers need to know today')}</b><small>{text('visual.featureDescription', 'Clear, timely updates from the stories shaping the moment.')}</small></Box>
             </Box>
-            <Box className="news-headlines"><span><i>01</i><b>Morning briefing</b><small>What matters today</small></span><span><i>02</i><b>Market update</b><small>Latest developments</small></span><span><i>03</i><b>Culture & ideas</b><small>Stories to explore</small></span></Box>
-            <Box className="news-push"><NotificationsActiveRounded /><span><b>Breaking: your news alert</b><small>A story you follow is developing now.</small></span><i /></Box>
-            <Box className="industry-visual-caption"><span /> Timely stories for the right audience</Box>
+            <Box className="news-headlines"><span><i>01</i><b>{text('visual.morningBriefing', 'Morning briefing')}</b><small>{text('visual.morningDescription', 'What matters today')}</small></span><span><i>02</i><b>{text('visual.marketUpdate', 'Market update')}</b><small>{text('visual.marketDescription', 'Latest developments')}</small></span><span><i>03</i><b>{text('visual.cultureIdeas', 'Culture & ideas')}</b><small>{text('visual.cultureDescription', 'Stories to explore')}</small></span></Box>
+            <Box className="news-push"><NotificationsActiveRounded /><span><b>{text('visual.alertTitle', 'Breaking: your news alert')}</b><small>{text('visual.alertDescription', 'A story you follow is developing now.')}</small></span><i /></Box>
+            <Box className="industry-visual-caption"><span /> {text('visual.caption', 'Timely stories for the right audience')}</Box>
           </> : <>
-            <Box component="img" src={content.image} alt={content.imageAlt} className="industry-image" />
+            <Box component="img" src={content.image} alt={localizedContent.imageAlt} className="industry-image" />
             <Box className="industry-image-shade" />
-            <Box className="industry-visual-label"><span className="industry-live-dot" />{content.imageLabel}</Box>
-            <Box className="industry-visual-title">{content.imageTitle}</Box>
-            <Box className="industry-notification industry-notification-one"><NotificationsActiveRounded /><span><b>{content.metric}</b><small>{content.metricLabel}</small></span><i /></Box>
-            <Box className="industry-notification industry-notification-two"><EmailRounded /><span><b>Journey ready</b><small>Push + email, connected</small></span><i /></Box>
-            <Box className="industry-visual-caption"><span /> Built around real customer behavior</Box>
+            <Box className="industry-visual-label"><span className="industry-live-dot" />{localizedContent.imageLabel}</Box>
+            <Box className="industry-visual-title">{localizedContent.imageTitle}</Box>
+            <Box className="industry-notification industry-notification-one"><NotificationsActiveRounded /><span><b>{localizedContent.metric}</b><small>{localizedContent.metricLabel}</small></span><i /></Box>
+            <Box className="industry-notification industry-notification-two"><EmailRounded /><span><b>{text('visual.journeyReady', 'Journey ready')}</b><small>{text('visual.pushEmailConnected', 'Push + email, connected')}</small></span><i /></Box>
+            <Box className="industry-visual-caption"><span /> {text('visual.caption', 'Built around real customer behavior')}</Box>
           </>}
         </Box>
       </Container>
