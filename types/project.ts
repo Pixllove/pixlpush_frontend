@@ -514,6 +514,8 @@ export type IntegrationSettings = {
       syncPaused?: boolean;
       /** The plan's reachable-user limit is full. */
       limitReached?: boolean;
+      /** Webhook: users in the project now (the counts above are CRM-only). */
+      users?: number;
       reachableUsers?: number;
       /** null = unlimited. */
       reachableLimit?: number | null;

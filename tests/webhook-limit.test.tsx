@@ -54,7 +54,7 @@ describe('Webhook reachable-user limit', () => {
   });
 
   it('importing: live badge, progress bar and counts', async () => {
-    state.data = connected({ state: 'active', importing: true, applying: 600, syncPaused: false, limitReached: false, reachableUsers: 10, reachableLimit: 2000, counts: { created: 1240, updated: 312, skipped: 4, pushed: 0 } });
+    state.data = connected({ state: 'active', importing: true, applying: 600, syncPaused: false, limitReached: false, reachableUsers: 10, reachableLimit: 2000, users: 1240, counts: { created: 0, updated: 0, skipped: 0, pushed: 0 } });
     renderIt();
     expect(await screen.findByText('Importing history')).toBeInTheDocument();
     expect(screen.getByText('600 events being applied')).toBeInTheDocument();

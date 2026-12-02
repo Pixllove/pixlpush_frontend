@@ -160,10 +160,9 @@ export default function WebhookSyncStatus({
       {live && <LinearProgress sx={{ mt: 1.5, height: 4, borderRadius: 2 }} aria-label="Sync in progress" />}
 
       {/* Numbers since connecting */}
-      <Box sx={{ mt: 1.5, display: "grid", gap: 1, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" } }}>
-        <Metric label="Users imported" value={c.counts.created.toLocaleString()} hint="since connecting" />
-        <Metric label="Users updated" value={c.counts.updated.toLocaleString()} hint="since connecting" />
-        <Metric label="Skipped" value={c.counts.skipped.toLocaleString()} hint="last full pass" />
+      <Box sx={{ mt: 1.5, display: "grid", gap: 1, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 1fr))" } }}>
+        <Metric label="Users" value={(c.users ?? 0).toLocaleString()} hint="in this project" />
+        <Metric label="Events waiting" value={applying.toLocaleString()} hint={applying ? "being applied now" : "nothing waiting"} />
         <Metric label="Reachable users" value={limit === null ? reachable.toLocaleString() : `${reachable.toLocaleString()} / ${limit.toLocaleString()}`} hint={limit === null ? "no plan limit" : undefined}>
           {limit !== null && (
             <LinearProgress
