@@ -25,10 +25,11 @@ import type { SendingDomain } from '@/types/sending-domain';
 import { domainFromEmail } from '@/components/dashboard/sending-domains/AddDomainDialog';
 import DomainAnalysisDialog from '@/components/dashboard/sending-domains/DomainAnalysisDialog';
 import DnsSetupDialog from '@/components/dashboard/sending-domains/DnsSetupDialog';
-import { channelOptions, onboardingHeadingByKind, onboardingPromptByKind } from './onboardingStepConfig';
+import { channelOptions, onboardingHeadingByKind, onboardingHeadingByKindDe, onboardingPromptByKind, onboardingPromptByKindDe, onboardingTitleByKindDe } from './onboardingStepConfig';
 import OnboardingCommonStep, { type WebsiteCheckState } from './OnboardingCommonStep';
 import OnboardingStepExperience, { SdkRequestDialog } from './OnboardingStepExperience';
 import { analyticsErrorCategory, trackNamedWebsiteEvent, trackWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 /** Progress saved before push was split into web and mobile stores 'push': expand it to the selected product types. */
 function splitLegacyPush(channels: string[], platforms: ProjectPlatform[]) {
@@ -49,6 +50,8 @@ function remapCompletedSteps(state: OnboardingState, platforms: ProjectPlatform[
 }
 
 export default function OnboardingWizard() {
+  const { language } = useTranslation();
+  const de = language === 'de';
   const router = useRouter();
   const searchParams = useSearchParams();
   const createdProjectEntry = searchParams.get('source') === 'project-created';
@@ -580,9 +583,10 @@ export default function OnboardingWizard() {
   // Continue is navigation, not a completion action. Incomplete steps remain
   // incomplete and can be finished later from the onboarding guide.
   const canContinue = true;
-  const heading = onboardingHeadingByKind[activeStep.kind];
-  const questionEyebrow = `STEP ${String(currentStep).padStart(2, '0')} · ${activeStep.title.toUpperCase()}`;
-  const prompt = onboardingPromptByKind[activeStep.kind];
+  const heading = de ? onboardingHeadingByKindDe[activeStep.kind] : onboardingHeadingByKind[activeStep.kind];
+  const displayStepTitle = de ? onboardingTitleByKindDe[activeStep.kind] : activeStep.title;
+  const questionEyebrow = `${de ? 'SCHRITT' : 'STEP'} ${String(currentStep).padStart(2, '0')} · ${displayStepTitle.toUpperCase()}`;
+  const prompt = de ? onboardingPromptByKindDe[activeStep.kind] : onboardingPromptByKind[activeStep.kind];
 
   return (
     <Box className="onboarding-shell">
@@ -590,7 +594,7 @@ export default function OnboardingWizard() {
         <Box className="onboarding-progress-area" style={{ '--onboarding-step-count': stepCount } as CSSProperties}>
           <Stack direction="row" justifyContent="space-between" alignItems="end" mb={1.5}>
             <Box />
-            <Typography variant="body2" color="text.secondary">{completedCount} of {stepCount} complete</Typography>
+            <Typography variant="body2" color="text.secondary">{de ? `${completedCount} von ${stepCount} abgeschlossen` : `${completedCount} of ${stepCount} complete`}</Typography>
           </Stack>
           <LinearProgress
             variant="determinate"
@@ -600,12 +604,12 @@ export default function OnboardingWizard() {
             className="onboarding-progress"
           />
           <div className="onboarding-stepper" style={{ gridTemplateColumns: `repeat(${stepCount}, minmax(0, 1fr))` }}>
-            {steps.map(({ title }, index) => {
+            {steps.map(({ title, kind }, index) => {
               const number = index + 1;
               const done = completedSteps.includes(number);
               const locked = false;
               return <button key={`${number}-${title}`} className={`onboarding-step${done ? ' is-done' : ''}${currentStep === number ? ' is-current' : ''}`} onClick={() => !locked && goToStep(number)} disabled={locked}>
-                <span className="onboarding-step-number">{done ? <CheckRounded fontSize="small" /> : number}</span><span>{title}</span>
+                <span className="onboarding-step-number">{done ? <CheckRounded fontSize="small" /> : number}</span><span>{de ? onboardingTitleByKindDe[kind] : title}</span>
               </button>;
             })}
           </div>
@@ -613,7 +617,7 @@ export default function OnboardingWizard() {
 
         <div className="onboarding-workspace">
           <Paper elevation={0} className="onboarding-chat">
-            <div className="onboarding-chat-head"><span className="max-avatar"><Image src="/assets/agent-avatar-max-v4.webp" alt="Max" width={52} height={52} /></span><span><strong>Max</strong><small>PIXLPUSH ONBOARDING GUIDE</small></span><Typography className="onboarding-chat-step-label">{questionEyebrow}</Typography></div>
+            <div className="onboarding-chat-head"><span className="max-avatar"><Image src="/assets/agent-avatar-max-v4.webp" alt="Max" width={52} height={52} /></span><span><strong>Max</strong><small>{de ? 'PIXLPUSH-EINRICHTUNGSLEITFADEN' : 'PIXLPUSH ONBOARDING GUIDE'}</small></span><Typography className="onboarding-chat-step-label">{questionEyebrow}</Typography></div>
               <div key={currentStep} className={`onboarding-chat-body onboarding-step-panel ${stepDirection}`}>
               {!isSdkStep && prompt && <div className="max-message"><AutoAwesomeRounded fontSize="small" /><p>{prompt}</p></div>}
               <div className="onboarding-question"><Typography variant="h4" className="onboarding-question-title">{heading}</Typography>
@@ -685,9 +689,9 @@ export default function OnboardingWizard() {
                 />}
               </div>
             </div>
-            <div className="onboarding-chat-footer">{saveError && !/Website URL must point to a public website/i.test(saveError) && <Alert severity="error" sx={{ mb: 1.5 }}>{saveError}</Alert>}<Typography variant="caption">Your progress is saved to this project. You can return from the Onboarding Guide on any device.</Typography><div className="onboarding-footer-actions">{currentStep > 1 && <Button variant="contained" className="onboarding-back-button" onClick={previous} startIcon={<ArrowBackRounded />} disabled={productsSaving}>Back</Button>}<Button variant="contained" disabled={!canContinue || productsSaving} onClick={() => void next()} endIcon={<ArrowForwardRounded />}>{productsSaving ? 'Saving…' : currentStep === stepCount ? 'Finish setup' : 'Continue'}</Button></div></div>
+            <div className="onboarding-chat-footer">{saveError && !/Website URL must point to a public website/i.test(saveError) && <Alert severity="error" sx={{ mb: 1.5 }}>{saveError}</Alert>}<Typography variant="caption">{de ? 'Dein Fortschritt wird in diesem Projekt gespeichert. Du kannst den Einrichtungsleitfaden auf jedem Gerät wieder öffnen.' : 'Your progress is saved to this project. You can return from the Onboarding Guide on any device.'}</Typography><div className="onboarding-footer-actions">{currentStep > 1 && <Button variant="contained" className="onboarding-back-button" onClick={previous} startIcon={<ArrowBackRounded />} disabled={productsSaving}>{de ? 'Zurück' : 'Back'}</Button>}<Button variant="contained" disabled={!canContinue || productsSaving} onClick={() => void next()} endIcon={<ArrowForwardRounded />}>{productsSaving ? (de ? 'Wird gespeichert …' : 'Saving…') : currentStep === stepCount ? (de ? 'Einrichtung abschließen' : 'Finish setup') : (de ? 'Weiter' : 'Continue')}</Button></div></div>
           </Paper>
-          <aside className="onboarding-side-note"><div className="onboarding-orbit"><span><Image className="onboarding-orbit-logo" src="/assets/favicon.webp" alt="PixlPush" width={52} height={52} /></span><i/><b/></div><Typography variant="h6">A little setup now.<br/>A clearer picture later.</Typography><Typography color="text.secondary">Max will keep your place so you can pause and pick up whenever you’re ready.</Typography><Button onClick={() => void skip()} variant="outlined" className="onboarding-side-skip">Skip setup <ArrowForwardRounded fontSize="small" /></Button></aside>
+          <aside className="onboarding-side-note"><div className="onboarding-orbit"><span><Image className="onboarding-orbit-logo" src="/assets/favicon.webp" alt="PixlPush" width={52} height={52} /></span><i/><b/></div><Typography variant="h6">{de ? <>Jetzt ein wenig einrichten.<br/>Später den Überblick behalten.</> : <>A little setup now.<br/>A clearer picture later.</>}</Typography><Typography color="text.secondary">{de ? 'Max merkt sich deinen Fortschritt, damit du jederzeit pausieren und später weitermachen kannst.' : 'Max will keep your place so you can pause and pick up whenever you’re ready.'}</Typography><Button onClick={() => void skip()} variant="outlined" className="onboarding-side-skip">{de ? 'Einrichtung überspringen' : 'Skip setup'} <ArrowForwardRounded fontSize="small" /></Button></aside>
         </div>
         <FirebaseConnectDialog open={firebaseDialogOpen} onClose={() => setFirebaseDialogOpen(false)} projectId={projectId} existing={firebaseQuery.data} onConnected={() => {
           void queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'firebase'] });

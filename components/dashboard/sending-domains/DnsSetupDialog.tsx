@@ -185,7 +185,7 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
 
             {waiting && (
               <Alert severity="info">
-                {domain.providerName ?? 'Your DNS provider'} is publishing the records. We check again every few seconds; this can take a few minutes.
+                {language === 'de' ? `${domain.providerName ?? 'Dein DNS-Anbieter'} veröffentlicht die Einträge. Wir prüfen alle paar Sekunden erneut; das kann einige Minuten dauern.` : `${domain.providerName ?? 'Your DNS provider'} is publishing the records. We check again every few seconds; this can take a few minutes.`}
               </Alert>
             )}
             {!waiting && domain.status !== 'verified' && domain.providerName && dnsUrl && (
@@ -225,7 +225,7 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
             {providerDkim && !providerDkim.verified && (
               <Stack gap={1}>
                 <Typography fontSize="var(--fs-13)" color="text.secondary">
-                  DKIM is enabled at your email provider, not here. We look for the key under the usual selectors. If your provider uses a different one, enter it.
+                  {language === 'de' ? 'DKIM ist bei deinem E-Mail-Anbieter aktiviert, nicht hier. Wir suchen den Schlüssel unter den üblichen Selektoren. Wenn dein Anbieter einen anderen verwendet, gib ihn ein.' : 'DKIM is enabled at your email provider, not here. We look for the key under the usual selectors. If your provider uses a different one, enter it.'}
                 </Typography>
                 <Stack direction="row" gap={1} alignItems="flex-start">
                   <TextField
@@ -247,7 +247,7 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
               <Stack gap={0.75} sx={{ pt: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
                 <Typography fontWeight={600}>{language === 'de' ? 'Warte, bis die Einträge aktiv werden' : 'Wait for the records to become active'}</Typography>
                 <Typography color="text.secondary" fontSize="var(--fs-13)">
-                  It can take up to 24 hours, but usually takes only a couple of hours. We will let you know when your domain is ready.
+                  {language === 'de' ? 'Es kann bis zu 24 Stunden dauern, normalerweise jedoch nur einige Stunden. Wir informieren dich, sobald deine Domain bereit ist.' : 'It can take up to 24 hours, but usually takes only a couple of hours. We will let you know when your domain is ready.'}
                 </Typography>
                 <Stack direction="row" alignItems="center" gap={1} sx={{ bgcolor: '#eef0f3', color: 'text.secondary', px: 1.25, py: 0.85, borderRadius: 0.5, fontSize: "var(--fs-13)" }}>
                   <AccessTimeRounded sx={{ fontSize: 16 }} />

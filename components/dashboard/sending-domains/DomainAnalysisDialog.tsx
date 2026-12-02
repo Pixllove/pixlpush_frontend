@@ -95,7 +95,7 @@ export default function DomainAnalysisDialog({ projectId, domain, onClose, onCha
   return (
     <Dialog className="domain-connect-dialog" open onClose={busy || phase.kind === 'redirecting' ? undefined : closeDialog} fullWidth maxWidth="xs">
       <DialogTitle className="domain-connect-dialog-title">
-        <IconButton className="domain-connect-close" aria-label="Close" onClick={closeDialog} disabled={busy || phase.kind === 'redirecting'}>
+        <IconButton className="domain-connect-close" aria-label={language === 'de' ? 'Schließen' : 'Close'} onClick={closeDialog} disabled={busy || phase.kind === 'redirecting'}>
           <CloseRounded />
         </IconButton>
         {phase.kind !== 'analyzing' && <>

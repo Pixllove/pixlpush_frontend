@@ -50,8 +50,8 @@ export default function DnsRecordCard({ record }: { record: DnsRecord }) {
     <Card variant="outlined" sx={{ p: 2 }} data-testid={`dns-record-${record.id}`}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1} sx={{ mb: 1.5 }}>
         <Stack direction="row" gap={1} alignItems="center">
-          {!isVerified && <CancelRounded sx={{ color: 'error.main', fontSize: 20 }} aria-label="Record needs attention" />}
-          <Typography fontWeight={600}>{record.type} DNS record</Typography>
+          {!isVerified && <CancelRounded sx={{ color: 'error.main', fontSize: 20 }} aria-label={language === 'de' ? 'Eintrag erfordert Aufmerksamkeit' : 'Record needs attention'} />}
+          <Typography fontWeight={600}>{record.type} {language === 'de' ? 'DNS-Eintrag' : 'DNS record'}</Typography>
           {!record.required && <Typography color="text.secondary" fontSize="var(--fs-12)">{language === 'de' ? 'Optional' : 'Optional'}</Typography>}
         </Stack>
         <Chip size="small" label={isVerified ? (language === 'de' ? 'Bestanden' : 'Passed') : language === 'de' ? ({ pending: 'Ausstehend', propagating: 'Wird verbreitet', failed: 'Fehlgeschlagen' } as Record<string, string>)[record.status ?? 'pending'] ?? status.label : status.label} color={isVerified ? 'success' : status.tone} variant={isVerified || status.tone !== 'default' ? 'filled' : 'outlined'} />
@@ -65,8 +65,8 @@ export default function DnsRecordCard({ record }: { record: DnsRecord }) {
         </Box>
       )}
       <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.2}>
-        <CopyField label="Name" value={record.name} />
-        <CopyField label="Value" value={record.value} />
+        <CopyField label={language === 'de' ? 'Name' : 'Name'} value={record.name} />
+        <CopyField label={language === 'de' ? 'Wert' : 'Value'} value={record.value} />
       </Stack>
       {record.errorMessage && !isVerified && (
         <Typography color={record.status === 'propagating' ? 'warning.main' : 'error.main'} fontSize="var(--fs-12)" sx={{ mt: 1 }}>
