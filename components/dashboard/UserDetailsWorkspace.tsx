@@ -291,7 +291,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
                   activePush
                     ? `Available (${activePush.provider.toUpperCase()}${isServerDevice(activePush.installation?.installationId) ? ", from your server" : ""})`
                     : storedPush
-                      ? `Stored (${storedPush.provider.toUpperCase()}, from your server) · not sendable until the user agrees or the SDK registers`
+                      ? `Stored (${storedPush.provider.toUpperCase()}, from your server) · not sendable yet: your server has not sent push_consent: true for this user, and the SDK has not registered the device`
                       : "Not available"
                 }
               />
@@ -772,7 +772,7 @@ function DetailItem({
 }) {
   return (
     <Grid item xs={12} sm={4}>
-      <Box className="user-detail-item">
+      <Box className="user-detail-item" sx={{ minWidth: 0 }}>
         <Stack direction="row" gap={0.7} alignItems="center">
           <Icon sx={{ fontSize: 13, color: "#6678ee" }} />
           <Typography color="text.secondary" fontSize="var(--fs-12)">
@@ -782,7 +782,8 @@ function DetailItem({
         {badge ? (
           <Chip label={value} size="small" className="active-chip" />
         ) : (
-          <Typography fontSize="var(--fs-12)" fontWeight={500}>
+          // Long ids (PixlPush ID, push tokens) wrap inside their column instead of running into the next one.
+          <Typography fontSize="var(--fs-12)" fontWeight={500} sx={{ overflowWrap: "anywhere" }}>
             {value}
           </Typography>
         )}
