@@ -565,6 +565,11 @@ const de = {
         sessions_by_devices: { title: 'Sessions nach Geräten', description: 'Vergleiche Desktop-, Mobil- und Tablet-Nutzung.' },
       },
     },
+    roadmap: {
+      title: 'Ideen & Roadmap', description: 'Teile Feedback und folge der Produktentwicklung des PixlPush-Teams.', eyebrow: 'PRODUKTENTWICKLUNG', panelTitle: 'Ideen & Roadmap', panelDescription: 'Sieh, was PixlPush als Nächstes prüft, plant und entwickelt.', giveSuggestion: 'Vorschlag einreichen', managedNotice: 'Die Roadmap wird von PixlPush verwaltet. Veröffentlichte Ideen können hier nur gelesen werden. Sende dem Team einen Vorschlag zur Prüfung.',
+      stages: { under_consideration: 'In Prüfung', future: 'Zukünftig', planned: 'Geplant', in_progress: 'In Bearbeitung', done: 'Erledigt', unlikely_to_build: 'Wahrscheinlich nicht geplant' }, empty: 'Hier gibt es noch keine veröffentlichten Ideen.', requestSingular: '{{count}} Anfrage', requestPlural: '{{count}} Anfragen',
+      loadError: 'Die Roadmap für dieses Projekt konnte nicht geladen werden.', submitError: 'Dein Vorschlag konnte nicht gesendet werden. Bitte versuche es erneut.', suggestFeature: 'Funktion vorschlagen', modalDescription: 'Dein Vorschlag wird zur Genehmigung an das PixlPush-Team gesendet, bevor er auf der Roadmap erscheint.', featureTitle: 'Titel der Funktion', whyHelp: 'Warum wäre das hilfreich?', areaOptional: 'Produktbereich (optional)', cancel: 'Abbrechen', sendSuggestion: 'Vorschlag senden', submitting: 'Wird gesendet …',
+    },
     team: {
       title: 'Team & Zugriff',
       description: 'Lade Teammitglieder ein und verwalte projektbezogene Rollen und Berechtigungen.',

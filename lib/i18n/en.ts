@@ -565,6 +565,11 @@ const en = {
         sessions_by_devices: { title: 'Sessions by devices', description: 'Compare desktop, mobile and tablet usage.' },
       },
     },
+    roadmap: {
+      title: 'Ideas & Roadmap', description: 'Share feedback and follow the product direction set by the PixlPush team.', eyebrow: 'PRODUCT DISCOVERY', panelTitle: 'Ideas & Roadmap', panelDescription: 'See what PixlPush is considering, planning, and building next.', giveSuggestion: 'Give suggestion', managedNotice: 'The roadmap is managed by PixlPush. Published ideas are read-only here; send a suggestion for the team to review.',
+      stages: { under_consideration: 'Under consideration', future: 'Future', planned: 'Planned', in_progress: 'In progress', done: 'Done', unlikely_to_build: 'Unlikely to build' }, empty: 'No published ideas here yet.', requestSingular: '{{count}} request', requestPlural: '{{count}} requests',
+      loadError: 'Unable to load the roadmap for this Project.', submitError: 'Unable to submit your suggestion. Please try again.', suggestFeature: 'Suggest a feature', modalDescription: 'Your suggestion will go to the PixlPush team for approval before it appears on the roadmap.', featureTitle: 'Feature title', whyHelp: 'Why would this help?', areaOptional: 'Product area (optional)', cancel: 'Cancel', sendSuggestion: 'Send suggestion', submitting: 'Submitting…',
+    },
     team: {
       title: 'Team & Access',
       description: 'Invite teammates and manage Project-scoped roles and permissions.',
