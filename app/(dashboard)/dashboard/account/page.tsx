@@ -1,16 +1,6 @@
-import DashboardFrame from '@/components/dashboard/DashboardFrame';
-import AccountProfile from '@/components/auth/AccountProfile';
+import AccountProfilePageContent from '@/components/auth/AccountProfilePage';
 
 export const metadata = { title: 'My profile — PixlPush' };
-
 export default function AccountProfilePage() {
-  return (
-    <DashboardFrame
-      active="Profile"
-      title="My profile"
-      description="Manage your PixlPush account details and security."
-    >
-      <AccountProfile section="profile" />
-    </DashboardFrame>
-  );
+  return <AccountProfilePageContent />;
 }
