@@ -6,6 +6,7 @@ import { Alert, Box, Button, Card, Chip, Stack, Typography } from '@mui/material
 import { authRequest } from '@/lib/auth/client';
 import type { ApiError } from '@/types/auth';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 const SECRET_ROLES = ['owner', 'admin'];
 
@@ -23,6 +24,7 @@ const userHash = createHmac('sha256', process.env.PIXLPUSH_IDENTITY_SECRET)
  * customer's server signs each externalUserId and the SDK sends that hash.
  */
 export default function IdentityVerificationCard({ projectId, role }: { projectId: string; role: string }) {
+  const { t } = useTranslation();
   const path = `/${encodeURIComponent(projectId)}/sdk-keys/identity-verification`;
   const canChange = SECRET_ROLES.includes(role);
   const [enabled, setEnabled] = useState<boolean>();
@@ -76,22 +78,21 @@ export default function IdentityVerificationCard({ projectId, role }: { projectI
       <Stack direction="row" alignItems="center" gap={1} justifyContent="space-between" flexWrap="wrap">
         <Stack direction="row" alignItems="center" gap={1}>
           <VerifiedUserRounded fontSize="small" />
-          <Typography variant="h3">Identity verification</Typography>
+          <Typography variant="h3">{t('dashboard.settings.identityVerification')}</Typography>
         </Stack>
-        {enabled !== undefined && <Chip size="small" color={enabled ? 'success' : 'default'} label={enabled ? 'On' : 'Off'} />}
+        {enabled !== undefined && <Chip size="small" color={enabled ? 'success' : 'default'} label={enabled ? t('dashboard.settings.on') : t('dashboard.settings.off')} />}
       </Stack>
       <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 0.5 }}>
-        Your SDK key is public: it ships inside your app. Turn this on so only your server can say which user a device belongs to.
-        Without it, anyone with the key could identify as another user and receive their messages.
+        {t('dashboard.settings.identityDescription')}
       </Typography>
 
       {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
 
       {secret && (
         <Alert severity="warning" sx={{ mt: 2 }}>
-          <Typography fontWeight={600}>Store this secret on your server now. It is shown only once.</Typography>
+          <Typography fontWeight={600}>{t('dashboard.settings.secretShownOnce')}</Typography>
           <Box component="code" sx={{ display: 'block', wordBreak: 'break-all', my: 1 }}>{secret}</Box>
-          <Button size="small" startIcon={<ContentCopyRounded />} onClick={copy}>{copied ? 'Copied' : 'Copy secret'}</Button>
+          <Button size="small" startIcon={<ContentCopyRounded />} onClick={copy}>{copied ? t('dashboard.settings.copied') : t('dashboard.settings.copySecret')}</Button>
         </Alert>
       )}
 
@@ -103,19 +104,19 @@ export default function IdentityVerificationCard({ projectId, role }: { projectI
             variant="contained"
             disabled={busy || enabled === undefined}
             onClick={() => run('POST', enabled
-              ? 'Rotate the secret? Apps sending hashes made with the old secret fail to identify until your server uses the new one.'
+              ? 'Rotate the identity secret? Apps sending hashes made with the old secret fail until your server uses the new one.'
               : 'Turn on identity verification? Identify calls without a valid userHash will be rejected, so update your app and server first.')}
           >
-            {enabled ? 'Rotate secret' : 'Turn on'}
+            {enabled ? 'Rotate secret' : t('dashboard.settings.enableIdentity')}
           </Button>
           {enabled && (
             <Button color="error" disabled={busy} onClick={() => run('DELETE', 'Turn off identity verification? Anyone with the SDK key can then identify as any user.')}>
-              Turn off
+              {t('dashboard.settings.turnOffIdentity')}
             </Button>
           )}
         </Stack>
       ) : (
-        <Alert severity="info" sx={{ mt: 2 }}>Only owners and admins can change this setting.</Alert>
+        <Alert severity="info" sx={{ mt: 2 }}>{t('dashboard.settings.onlyOwnersAdmins')}</Alert>
       )}
     </Card>
   );

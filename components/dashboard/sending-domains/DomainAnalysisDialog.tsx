@@ -8,6 +8,7 @@ import { domainErrorMessage } from '@/lib/sending-domains/errors';
 import type { DomainAnalysis, SendingDomain } from '@/types/sending-domain';
 import { redirectToProvider, rememberConnection } from './connection';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 interface Props {
   projectId: string;
@@ -25,6 +26,7 @@ export const safeDnsUrl = (url: string | null | undefined) => (url?.startsWith('
 
 /** Starts the setup, detects the domain's DNS host and offers automatic or manual connection. */
 export default function DomainAnalysisDialog({ projectId, domain, onClose, onChanged, onManual }: Props) {
+  const { language } = useTranslation();
   const [phase, setPhase] = useState<Phase>({ kind: 'intro' });
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -85,7 +87,7 @@ export default function DomainAnalysisDialog({ projectId, domain, onClose, onCha
     }
   };
 
-  const manualButton = (label = 'Authenticate manually') => (
+  const manualButton = (label = language === 'de' ? 'Manuell authentifizieren' : 'Authenticate manually') => (
     <Button variant="outlined" onClick={connectManually} disabled={busy}>{label}</Button>
   );
   const host = phase.kind === 'result' ? phase.analysis.providerName : null;
@@ -104,7 +106,7 @@ export default function DomainAnalysisDialog({ projectId, domain, onClose, onCha
             <Typography component="span">{domain.domain}</Typography>
           </Stack>
           <Typography component="div" className="domain-connect-heading">
-            Connect your {host ? <><span className="domain-connect-brand">{host}</span> </> : ''}domain to PixlPush
+            {language === 'de' ? 'Verbinde deine ' : 'Connect your '}{host ? <><span className="domain-connect-brand">{host}</span> </> : ''}{language === 'de' ? 'Domain mit PixlPush' : 'domain to PixlPush'}
           </Typography>
         </>}
       </DialogTitle>
@@ -115,9 +117,9 @@ export default function DomainAnalysisDialog({ projectId, domain, onClose, onCha
           {phase.kind === 'intro' && (
             <Stack gap={1.5}>
               <Typography color="text.secondary" textAlign="center">
-                You’re a few steps away from setting up your domain. We look up where its DNS is hosted and connect it for you where we can.
+                {language === 'de' ? 'Du bist nur wenige Schritte von der Einrichtung deiner Domain entfernt. Wir prüfen, wo dein DNS gehostet wird, und verbinden es, wenn möglich, automatisch.' : 'You’re a few steps away from setting up your domain. We look up where its DNS is hosted and connect it for you where we can.'}
               </Typography>
-              <Button variant="contained" size="large" onClick={analyze}>Continue</Button>
+              <Button variant="contained" size="large" onClick={analyze}>{language === 'de' ? 'Weiter' : 'Continue'}</Button>
               {manualButton()}
             </Stack>
           )}
@@ -125,16 +127,16 @@ export default function DomainAnalysisDialog({ projectId, domain, onClose, onCha
           {phase.kind === 'analyzing' && (
             <Stack alignItems="center" gap={1.25} sx={{ py: 2.5 }} role="status">
               <AnalysisPulse />
-              <Typography fontSize="var(--fs-24)" fontWeight={500} sx={{ mt: 1 }}>Analyzing…</Typography>
+              <Typography fontSize="var(--fs-24)" fontWeight={500} sx={{ mt: 1 }}>{language === 'de' ? 'Analyse läuft …' : 'Analyzing…'}</Typography>
               <Typography fontSize="var(--fs-24)" fontWeight={500}>{domain.domain}</Typography>
-              <Typography color="text.secondary" fontSize="var(--fs-13)">This usually takes a few seconds</Typography>
+              <Typography color="text.secondary" fontSize="var(--fs-13)">{language === 'de' ? 'Das dauert normalerweise nur wenige Sekunden.' : 'This usually takes a few seconds'}</Typography>
             </Stack>
           )}
 
           {phase.kind === 'error' && (
             <Stack gap={1.5}>
               <Alert severity="error">{phase.message}</Alert>
-              <Button variant="contained" onClick={analyze}>Retry</Button>
+              <Button variant="contained" onClick={analyze}>{language === 'de' ? 'Erneut versuchen' : 'Retry'}</Button>
               {manualButton()}
             </Stack>
           )}
@@ -142,8 +144,8 @@ export default function DomainAnalysisDialog({ projectId, domain, onClose, onCha
           {phase.kind === 'redirecting' && (
             <Stack alignItems="center" gap={1.5} sx={{ py: 3 }} role="status">
               <CircularProgress size={28} />
-              <Typography>Automatic connection pending</Typography>
-              <Typography color="text.secondary" fontSize="var(--fs-12)">Redirecting you to your provider to approve the DNS changes…</Typography>
+              <Typography>{language === 'de' ? 'Automatische Verbindung ausstehend' : 'Automatic connection pending'}</Typography>
+              <Typography color="text.secondary" fontSize="var(--fs-12)">{language === 'de' ? 'Du wirst zu deinem Anbieter weitergeleitet, um die DNS-Änderungen zu bestätigen …' : 'Redirecting you to your provider to approve the DNS changes…'}</Typography>
             </Stack>
           )}
 
@@ -198,15 +200,16 @@ function Result({
   manualButton: (label?: string) => JSX.Element;
   onRetry: () => void;
 }) {
+  const { language } = useTranslation();
   const name = analysis.providerName;
   if (name && analysis.automaticConnectionAvailable && analysis.provider) {
     return (
       <Stack gap={1.5}>
         <Typography color="text.secondary" textAlign="center">
-          Automatic connection available. You approve the DNS changes at {name}; we never see your password.
+          {language === 'de' ? <>Automatische Verbindung verfügbar. Du bestätigst die DNS-Änderungen bei {name}; wir sehen dein Passwort nie.</> : <>Automatic connection available. You approve the DNS changes at {name}; we never see your password.</>}
         </Typography>
-        <Button fullWidth variant="contained" size="large" onClick={() => onAuto(analysis.provider!)} disabled={busy}>Continue with {name}</Button>
-        <Button fullWidth variant="text" className="domain-connect-secondary" endIcon={<ArrowForwardRounded fontSize="small" />} onClick={onManual} disabled={busy}>Connect a different way</Button>
+        <Button fullWidth variant="contained" size="large" onClick={() => onAuto(analysis.provider!)} disabled={busy}>{language === 'de' ? 'Mit ' : 'Continue with '}{name}</Button>
+        <Button fullWidth variant="text" className="domain-connect-secondary" endIcon={<ArrowForwardRounded fontSize="small" />} onClick={onManual} disabled={busy}>{language === 'de' ? 'Anders verbinden' : 'Connect a different way'}</Button>
       </Stack>
     );
   }
@@ -214,11 +217,11 @@ function Result({
     <Stack gap={1.5}>
       <Alert severity="info">
         {name
-          ? `Your DNS is hosted at ${name}. Automatic connection is not available there yet, so add the records yourself.`
-          : 'We could not detect where your DNS is hosted. Add the records yourself at your DNS provider.'}
+          ? language === 'de' ? `Dein DNS wird bei ${name} gehostet. Eine automatische Verbindung ist dort noch nicht verfügbar, füge die Einträge daher selbst hinzu.` : `Your DNS is hosted at ${name}. Automatic connection is not available there yet, so add the records yourself.`
+          : language === 'de' ? 'Wir konnten nicht feststellen, wo dein DNS gehostet wird. Füge die Einträge bei deinem DNS-Anbieter selbst hinzu.' : 'We could not detect where your DNS is hosted. Add the records yourself at your DNS provider.'}
       </Alert>
-      {manualButton('Connect a different way')}
-      <Button onClick={onRetry} disabled={busy}>Retry</Button>
+      {manualButton(language === 'de' ? 'Anders verbinden' : 'Connect a different way')}
+      <Button onClick={onRetry} disabled={busy}>{language === 'de' ? 'Erneut versuchen' : 'Retry'}</Button>
     </Stack>
   );
 }

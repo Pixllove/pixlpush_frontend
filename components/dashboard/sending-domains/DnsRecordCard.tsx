@@ -6,8 +6,10 @@ import { Box, Card, Chip, IconButton, Stack, Tooltip, Typography } from '@mui/ma
 import type { DnsRecord } from '@/types/sending-domain';
 import { RECORD_STATUS } from './labels';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 function CopyField({ label, value }: { label: string; value: string }) {
+  const { language } = useTranslation();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -24,11 +26,11 @@ function CopyField({ label, value }: { label: string; value: string }) {
       <Typography color="text.secondary" fontSize="var(--fs-12)" fontWeight={500} sx={{ mb: 0.5 }}>{label}</Typography>
       <Stack direction="row" alignItems="center" gap={1} sx={{ bgcolor: '#303033', color: '#fff', borderRadius: 0.5, minHeight: 44, px: 1.25 }}>
         <Typography component="code" fontSize="var(--fs-13)" sx={{ wordBreak: 'break-all', fontFamily: 'var(--pp-mono)', flex: 1 }}>{value}</Typography>
-        <Tooltip title={copied ? 'Copied' : `Copy ${label.toLowerCase()}`}>
-          <IconButton size="small" sx={{ color: '#fff' }} aria-label={`Copy ${label.toLowerCase()}`} onClick={copy}><ContentCopyRounded fontSize="small" /></IconButton>
+        <Tooltip title={copied ? (language === 'de' ? 'Kopiert' : 'Copied') : `${language === 'de' ? 'Kopieren' : 'Copy'} ${label.toLowerCase()}`}>
+          <IconButton size="small" sx={{ color: '#fff' }} aria-label={`${language === 'de' ? 'Kopieren' : 'Copy'} ${label.toLowerCase()}`} onClick={copy}><ContentCopyRounded fontSize="small" /></IconButton>
         </Tooltip>
       </Stack>
-      {copied && <Typography role="status" fontSize="var(--fs-12)" color="success.main">Copied</Typography>}
+      {copied && <Typography role="status" fontSize="var(--fs-12)" color="success.main">{language === 'de' ? 'Kopiert' : 'Copied'}</Typography>}
     </Box>
   );
 }
@@ -41,6 +43,7 @@ function problemMessage(record: DnsRecord) {
 
 /** One DNS record the customer has to publish, with its last check result. */
 export default function DnsRecordCard({ record }: { record: DnsRecord }) {
+  const { language } = useTranslation();
   const isVerified = record.status === 'verified';
   const status = RECORD_STATUS[record.status ?? (isVerified ? 'verified' : 'pending')];
   return (
@@ -49,15 +52,15 @@ export default function DnsRecordCard({ record }: { record: DnsRecord }) {
         <Stack direction="row" gap={1} alignItems="center">
           {!isVerified && <CancelRounded sx={{ color: 'error.main', fontSize: 20 }} aria-label="Record needs attention" />}
           <Typography fontWeight={600}>{record.type} DNS record</Typography>
-          {!record.required && <Typography color="text.secondary" fontSize="var(--fs-12)">Optional</Typography>}
+          {!record.required && <Typography color="text.secondary" fontSize="var(--fs-12)">{language === 'de' ? 'Optional' : 'Optional'}</Typography>}
         </Stack>
-        <Chip size="small" label={isVerified ? 'Passed' : status.label} color={isVerified ? 'success' : status.tone} variant={isVerified || status.tone !== 'default' ? 'filled' : 'outlined'} />
+        <Chip size="small" label={isVerified ? (language === 'de' ? 'Bestanden' : 'Passed') : language === 'de' ? ({ pending: 'Ausstehend', propagating: 'Wird verbreitet', failed: 'Fehlgeschlagen' } as Record<string, string>)[record.status ?? 'pending'] ?? status.label : status.label} color={isVerified ? 'success' : status.tone} variant={isVerified || status.tone !== 'default' ? 'filled' : 'outlined'} />
       </Stack>
       {record.required && !isVerified && (
         <Box sx={{ mb: 1.5, px: 1.25, py: 0.75, borderRadius: 0.5, bgcolor: '#fff1f1', border: '1px solid #ffd5d5', color: '#b42318' }}>
           <Stack direction="row" alignItems="center" gap={0.75}>
             <ErrorOutlineRounded sx={{ fontSize: 15 }} />
-            <Typography fontSize="var(--fs-12)">{record.status === 'propagating' ? 'DNS changes can take a little time to appear.' : problemMessage(record)}</Typography>
+            <Typography fontSize="var(--fs-12)">{language === 'de' ? (record.status === 'propagating' ? 'DNS-Änderungen können etwas Zeit benötigen.' : record.purpose === 'DKIM' ? 'Der DKIM-Eintrag wurde nicht gefunden. Bitte prüfe, ob er hinzugefügt wurde.' : record.purpose === 'DMARC' ? 'Der DMARC-Eintrag wurde nicht gefunden. Du kannst ihn für zusätzlichen Schutz hinzufügen.' : 'Dieser DNS-Eintrag fehlt oder stimmt nicht überein.') : (record.status === 'propagating' ? 'DNS changes can take a little time to appear.' : problemMessage(record))}</Typography>
           </Stack>
         </Box>
       )}
