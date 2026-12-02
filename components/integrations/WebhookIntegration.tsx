@@ -185,23 +185,23 @@ export default function WebhookIntegration() {
   }, []);
   const overdueMs = connected?.syncEnabled && connected.nextSyncAt ? now - new Date(connected.nextSyncAt).getTime() : -1;
   const applying = connected?.applying ?? 0;
-  // Plan limit: toast while the plan is full and more users start waiting (not on every poll). Profiles
-  // rejected under an earlier, smaller plan are re-queued on their own, so they never mean "full".
-  const planLimited = connected?.planLimited ?? 0;
+  // Plan limit: the webhook stops importing. One toast per pause (keyed by pausedAt), never on every poll.
   const limitReached = Boolean(connected?.limitReached);
-  const waiting = (connected?.waiting ?? 0) + planLimited;
-  const [planToastAt, setPlanToastAt] = useState(0);
+  const syncPaused = Boolean(connected?.syncPaused);
+  const pausedAt = syncPaused ? connected?.pausedAt ?? "" : "";
+  const reachableUsers = connected?.reachableUsers ?? 0;
+  const reachableLimit = connected?.reachableLimit ?? null;
+  const [planToastFor, setPlanToastFor] = useState("");
   const [planToastOpen, setPlanToastOpen] = useState(false);
   useEffect(() => {
-    if (!limitReached) {
-      setPlanToastAt(0);
+    if (!pausedAt) {
       setPlanToastOpen(false);
-    } else if (waiting > planToastAt) {
-      setPlanToastAt(waiting);
+    } else if (pausedAt !== planToastFor) {
+      setPlanToastFor(pausedAt);
       setPlanToastOpen(true);
     }
-  }, [limitReached, waiting, planToastAt]);
-  const syncPaused = Boolean(connected?.syncPaused);
+  }, [pausedAt, planToastFor]);
+  const limitText = reachableLimit === null ? "" : `${reachableUsers.toLocaleString()} of ${reachableLimit.toLocaleString()} reachable users`;
   // The import stopped on an error (shown below the button) and nothing is running: not "Importing".
   const importPaused = Boolean(connected?.importing && connected.syncEnabled && connected.lastError && !connected.fetching && applying === 0);
   const busySync = !syncPaused && (importPaused ? syncNow.isPending : syncNow.isPending || Boolean(connected?.fetching) || applying > 0 || Boolean(connected?.importing && connected.syncEnabled) || (overdueMs >= 0 && overdueMs < 90_000));
@@ -311,8 +311,8 @@ export default function WebhookIntegration() {
           }
           sx={{ width: "100%", alignItems: "center" }}
         >
-          <AlertTitle sx={{ mb: 0.25 }}>Plan limit reached</AlertTitle>
-          Your plan&apos;s reachable-user limit is full. New users are imported and wait until you upgrade.
+          <AlertTitle sx={{ mb: 0.25 }}>Webhook sync paused: plan limit reached</AlertTitle>
+          {limitText ? `${limitText}. ` : ""}No more users are imported. Upgrade your plan and syncing resumes automatically.
         </Alert>
       </Snackbar>
       {error && (
@@ -556,7 +556,7 @@ export default function WebhookIntegration() {
                         Historical import starts after connecting. Automatic sync repeats every 2 minutes while enabled.
                       </Typography>
                     </Stack>
-                    {connected && limitReached && (
+                    {connected && (limitReached || syncPaused) && (
                       <Alert
                         severity="warning"
                         variant="outlined"
@@ -567,11 +567,11 @@ export default function WebhookIntegration() {
                         }
                         sx={{ alignItems: "center", borderRadius: 1.5 }}
                       >
-                        <AlertTitle sx={{ mb: 0.25 }}>{syncPaused ? "Sync paused: plan limit reached" : "Plan limit reached"}</AlertTitle>
-                        {waiting > 0 ? `${waiting.toLocaleString()} users are waiting for a bigger plan. ` : ""}
+                        <AlertTitle sx={{ mb: 0.25 }}>{syncPaused ? "Webhook sync paused: reachable-user limit reached" : "Reachable-user limit reached"}</AlertTitle>
+                        {limitText ? `${limitText}. ` : ""}
                         {syncPaused
-                          ? "No more users can wait, so sync is paused. Upgrade to continue."
-                          : "Sync keeps running: new users are imported but can't be messaged. When you upgrade, the oldest become reachable automatically."}
+                          ? "PixlPush stopped importing users from your webhook. Your existing users are unchanged. Upgrade your plan to raise the limit: syncing resumes automatically where it stopped."
+                          : "Webhook sync stops as soon as it would add another user. Upgrade your plan to keep importing."}
                       </Alert>
                     )}
                     {connected && (
