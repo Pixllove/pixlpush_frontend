@@ -39,8 +39,10 @@ describe('Webhook reachable-user limit', () => {
     expect(screen.getByText(/syncing resumes automatically where it stopped/)).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Upgrade plan' }).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Webhook sync paused: plan limit reached')).toHaveLength(1); // the toast
-    expect(screen.getByText('Next sync: paused until you upgrade')).toBeInTheDocument();
-    expect(screen.queryByText(/Syncing…|Importing…/)).toBeNull();
+    expect(screen.getByText('Limit reached')).toBeInTheDocument();
+    expect(screen.getByText(/Resumes after you upgrade/)).toBeInTheDocument();
+    expect(screen.queryByText(/Syncing…|Importing history/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sync now' })).toBeDisabled();
 
     // A re-render for the same pause (polling) does not raise another toast.
     view.rerender(
@@ -51,10 +53,29 @@ describe('Webhook reachable-user limit', () => {
     expect(screen.getAllByText('Webhook sync paused: plan limit reached')).toHaveLength(1);
   });
 
+  it('importing: live badge, progress bar and counts', async () => {
+    state.data = connected({ state: 'active', importing: true, applying: 600, syncPaused: false, limitReached: false, reachableUsers: 10, reachableLimit: 2000, counts: { created: 1240, updated: 312, skipped: 4, pushed: 0 } });
+    renderIt();
+    expect(await screen.findByText('Importing history')).toBeInTheDocument();
+    expect(screen.getByText('600 events being applied')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Sync in progress' })).toBeInTheDocument();
+    expect(screen.getByText('1,240')).toBeInTheDocument();
+    expect(screen.getByText('10 / 2,000')).toBeInTheDocument();
+  });
+
+  it('a failed run: needs attention with the reason and a retry', async () => {
+    state.data = connected({ state: 'failed', lastError: 'Your backend answered 500: database down.', syncPaused: false, limitReached: false });
+    renderIt();
+    expect(await screen.findByText('Needs attention')).toBeInTheDocument();
+    expect(screen.getByText('Your backend answered 500: database down.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry now' })).toBeEnabled();
+  });
+
   it('below the limit: no limit warning', async () => {
     state.data = connected({ state: 'completed', syncPaused: false, limitReached: false, reachableUsers: 10, reachableLimit: 2000 });
     renderIt();
-    expect(await screen.findByText(/Last synced/)).toBeInTheDocument();
+    expect(await screen.findByText('Up to date')).toBeInTheDocument();
+    expect(screen.getByText(/Last synced/)).toBeInTheDocument();
     expect(screen.queryByText(/reachable-user limit reached/)).toBeNull();
   });
 });

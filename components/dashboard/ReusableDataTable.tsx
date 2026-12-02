@@ -9,7 +9,7 @@ import EmptyState, { type EmptyStateProps } from './EmptyState';
 const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const ROW = 45;
 
-export type DataTableColumn<T> = { key: keyof T | string; label: string; render?: (row: T) => ReactNode; align?: 'left' | 'right' | 'center' };
+export type DataTableColumn<T> = { key: keyof T | string; label: ReactNode; render?: (row: T) => ReactNode; align?: 'left' | 'right' | 'center' };
 
 type ReusableDataTableProps<T extends { id: string }> = {
   columns: DataTableColumn<T>[];

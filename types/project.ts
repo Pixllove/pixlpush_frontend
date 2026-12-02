@@ -231,8 +231,14 @@ export interface AuditLogQuery {
   limit?: number;
 }
 
+export type UserSource = "sdk" | "webhook" | "import";
+
 export interface EndUser {
   id: string;
+  /** Where the user came from; a user can have several. */
+  sources?: UserSource[];
+  /** Only users that exist purely because of a CSV import can be deleted. */
+  deletable?: boolean;
   externalUserId: string | null;
   email: string | null;
   name: string | null;

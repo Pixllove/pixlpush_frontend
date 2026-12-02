@@ -215,32 +215,20 @@ export default function UserImportDialog({
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  // No confirm or success text: the row's status and the users list update right away.
   const deleteImportedUsers = async (record: UserImport) => {
-    if (
-      !projectId ||
-      !window.confirm(
-        record.status === "completed"
-          ? `Permanently delete the users created by "${record.fileName}"? Their events and activity are deleted too. Users this import only updated are kept.`
-          : `Delete the unfinished import "${record.fileName}"? No users were imported from it.`,
-      )
-    )
-      return;
+    if (!projectId) return;
     setDeletingId(record.id);
     setNotice("");
     try {
-      const { deletedUsers } = await userImportApi.deleteUsers(
-        projectId,
-        record.id,
-      );
-      setNotice(
-        `${deletedUsers} user${deletedUsers === 1 ? "" : "s"} deleted from "${record.fileName}".`,
-      );
-      queryClient.invalidateQueries({ queryKey: ["projects", "users"] });
+      await userImportApi.deleteUsers(projectId, record.id);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["projects", "users"] }),
+        queryClient.invalidateQueries({ queryKey: ["projects", "audience-groups"] }),
+      ]);
       loadHistory();
     } catch (e) {
-      setNotice(
-        (e as ApiError).message ?? "Could not delete the imported users.",
-      );
+      setNotice((e as ApiError).message ?? "Could not delete the imported users.");
     } finally {
       setDeletingId(null);
     }

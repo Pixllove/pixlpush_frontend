@@ -895,6 +895,9 @@ export const usersApi = {
       BASE,
     );
   },
+  /** Deletes imported users; the server skips any the SDK or webhook also know. */
+  deleteImported: (projectId: string, userIds: string[]) =>
+    authRequest<{ deleted: number; skipped: number }>(at(projectId, "/users/delete"), { userIds }, BASE, "POST"),
   get: (projectId: string, userId: string) =>
     authRequest<UserProfile>(
       at(projectId, `/users/${encodeURIComponent(userId)}`),

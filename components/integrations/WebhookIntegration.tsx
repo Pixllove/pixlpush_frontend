@@ -38,6 +38,7 @@ import {
 } from "@mui/material";
 import DataSyncMigrations from "@/components/dashboard/DataSyncMigrations";
 import WebhookPush from "./WebhookPush";
+import WebhookSyncStatus from "./WebhookSyncStatus";
 import SettingsStatus from "@/components/dashboard/SettingsStatus";
 import { useCurrentUser } from "@/hooks/auth/use-current-user";
 import { useActiveProject } from "@/hooks/projects/use-active-project";
@@ -575,107 +576,24 @@ export default function WebhookIntegration() {
                       </Alert>
                     )}
                     {connected && (
-                      <Box sx={{ p: 1.5, bgcolor: "#ece3fb", border: "1px solid rgba(91, 33, 182, 0.12)", borderRadius: 1.5 }}>
-                        <Stack
-                          direction={{ xs: "column", xl: "row" }}
-                          gap={1.5}
-                          justifyContent="space-between"
-                          alignItems={{ xl: "center" }}
-                        >
-                          <Stack direction="row" gap={1} alignItems="center" sx={{ minWidth: 0, flex: 1 }}>
-                            <Stack
-                              direction={{ xs: "column", sm: "row" }}
-                              gap={{ xs: 0.25, sm: 1.5 }}
-                              flexWrap="wrap"
-                              sx={{ minWidth: 0 }}
-                            >
-                              <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: { sm: "nowrap" } }}>
-                                {importPaused ? "Import paused · last batch" : connected.importing ? "Importing · last batch" : "Last synced"}: {lastSyncAt
-                                  ? formatUserDateTime(lastSyncAt)
-                                  : "Waiting for first sync"}
-                              </Typography>
-                              <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: { sm: "nowrap" } }}>
-                                {syncPaused
-                                  ? "Next sync: paused until you upgrade"
-                                  : importPaused
-                                  ? "Next sync: continues automatically"
-                                  : connected.importing && connected.syncEnabled
-                                  ? "Next sync: runs continuously until your history is imported, then every 2 minutes"
-                                  : `Next sync: ${nextSyncAt ? formatUserTime(nextSyncAt) : "Paused"}`}
-                              </Typography>
-                            </Stack>
-                          </Stack>
-                          <Stack
-                            direction={{ xs: "column", sm: "row" }}
-                            gap={1.5}
-                            alignItems={{ sm: "center" }}
-                            sx={{ flexShrink: 0 }}
-                          >
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              disabled={!canEdit || !connected.syncEnabled || busySync}
-                              onClick={() => (syncPaused ? setPlanToastOpen(true) : run(() => syncNow.mutateAsync()))}
-                              startIcon={busySync ? <CircularProgress size={16} color="inherit" /> : undefined}
-                              sx={{ minWidth: 104, minHeight: 36, whiteSpace: "nowrap" }}
-                            >
-                              {importPaused
-                                ? busySync ? "Syncing…" : "Sync now"
-                                : syncPaused
-                                ? "Sync now"
-                                : connected.importing && connected.syncEnabled
-                                ? applying > 0 ? `Importing · ${applying.toLocaleString()} to apply` : "Importing…"
-                                : applying > 0 ? `Applying ${applying.toLocaleString()}…` : busySync ? "Syncing…" : "Sync now"}
-                            </Button>
-                            <Button
-                              size="small"
-                              variant="text"
-                              disabled={!canEdit || !connected.syncEnabled || busySync || syncPaused || resyncAll.isPending}
-                              onClick={() => {
-                                if (window.confirm("Re-import all users and webhook history from the beginning? Existing records are retained; this can take a long time.")) {
-                                  run(() => resyncAll.mutateAsync());
-                                }
-                              }}
-                              sx={{ minHeight: 36, whiteSpace: "nowrap" }}
-                            >
-                              {resyncAll.isPending ? "Queuing…" : "Re-import all"}
-                            </Button>
-                            <FormControlLabel
-                              sx={{
-                                ml: 0,
-                                mr: 0,
-                                gap: 1,
-                                whiteSpace: "nowrap",
-                                "& .MuiFormControlLabel-label": { lineHeight: 1.2 },
-                              }}
-                              label="Automatic sync"
-                              control={
-                                <Switch
-                                  size="small"
-                                  sx={webhookSwitchSx}
-                                  checked={connected.syncEnabled}
-                                  disabled={!canEdit || setSyncEnabled.isPending}
-                                  onChange={(_, on) => run(() => setSyncEnabled.mutateAsync(on))}
-                                />
-                              }
-                            />
-                            <Button
-                              size="small"
-                              color="error"
-                              disabled={!canEdit || disconnect.isPending}
-                              onClick={() => run(() => disconnect.mutateAsync())}
-                              sx={{ minHeight: 36, whiteSpace: "nowrap" }}
-                            >
-                              {disconnect.isPending ? "Disconnecting…" : "Disconnect"}
-                            </Button>
-                          </Stack>
-                        </Stack>
-                        {connected.lastError && (
-                          <Alert severity="warning" sx={{ mt: 1 }}>
-                            {connected.lastError}
-                          </Alert>
-                        )}
-                      </Box>
+                      <WebhookSyncStatus
+                        connected={connected}
+                        now={now}
+                        busy={busySync}
+                        canEdit={canEdit}
+                        syncNowPending={syncNow.isPending}
+                        reimportPending={resyncAll.isPending}
+                        togglePending={setSyncEnabled.isPending}
+                        disconnectPending={disconnect.isPending}
+                        onSyncNow={() => run(() => syncNow.mutateAsync())}
+                        onReimport={() => {
+                          if (window.confirm("Re-import all users and webhook history from the beginning? Existing records are retained; this can take a long time.")) {
+                            run(() => resyncAll.mutateAsync());
+                          }
+                        }}
+                        onToggle={(on) => run(() => setSyncEnabled.mutateAsync(on))}
+                        onDisconnect={() => run(() => disconnect.mutateAsync())}
+                      />
                     )}
                   </Stack>
                 </Card>
