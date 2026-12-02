@@ -128,6 +128,7 @@ export const integrationsApi = {
   setSyncEnabled: (projectId: string, provider: ConnectionProvider, syncEnabled: boolean) =>
     authRequest<IntegrationSettings>(at(projectId, `/integrations/${provider}`), { syncEnabled }, BASE, "PATCH"),
   syncNow: (projectId: string, provider: ConnectionProvider) => authRequest<IntegrationSettings>(at(projectId, `/integrations/${provider}/sync`), {}, BASE),
+  resyncAll: (projectId: string, provider: ConnectionProvider) => authRequest<IntegrationSettings>(at(projectId, `/integrations/${provider}/sync`), { fullResync: true }, BASE),
   disconnect: (projectId: string, provider: ConnectionProvider) => authRequest<IntegrationSettings>(at(projectId, `/integrations/${provider}`), {}, BASE, "DELETE"),
   /** "Connect with <CRM>": the consent page to send the browser to. */
   oauthStart: (projectId: string, provider: ConnectionProvider) => authRequest<{ url: string }>(at(projectId, `/integrations/${provider}/oauth/start`), {}, BASE),

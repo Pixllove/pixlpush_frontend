@@ -165,7 +165,7 @@ export default function WebhookIntegration() {
   // TEMPORARY: every project member can use the webhook (matches the backend for now).
   const canEdit = Boolean(active);
   const canControl = Boolean(active);
-  const { query, connect, setSyncEnabled, syncNow, disconnect } =
+  const { query, connect, setSyncEnabled, syncNow, resyncAll, disconnect } =
     useIntegration(projectId, "webhook");
   const settings = query.data;
   const connected = settings?.connected ? settings : undefined;
@@ -626,6 +626,19 @@ export default function WebhookIntegration() {
                                 : connected.importing && connected.syncEnabled
                                 ? applying > 0 ? `Importing · ${applying.toLocaleString()} to apply` : "Importing…"
                                 : applying > 0 ? `Applying ${applying.toLocaleString()}…` : busySync ? "Syncing…" : "Sync now"}
+                            </Button>
+                            <Button
+                              size="small"
+                              variant="text"
+                              disabled={!canEdit || !connected.syncEnabled || busySync || syncPaused || resyncAll.isPending}
+                              onClick={() => {
+                                if (window.confirm("Re-import all users and webhook history from the beginning? Existing records are retained; this can take a long time.")) {
+                                  run(() => resyncAll.mutateAsync());
+                                }
+                              }}
+                              sx={{ minHeight: 36, whiteSpace: "nowrap" }}
+                            >
+                              {resyncAll.isPending ? "Queuing…" : "Re-import all"}
                             </Button>
                             <FormControlLabel
                               sx={{
