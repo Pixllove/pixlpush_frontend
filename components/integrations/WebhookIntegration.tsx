@@ -166,7 +166,7 @@ export default function WebhookIntegration() {
   // TEMPORARY: every project member can use the webhook (matches the backend for now).
   const canEdit = Boolean(active);
   const canControl = Boolean(active);
-  const { query, connect, setSyncEnabled, syncNow, resyncAll, disconnect } =
+  const { query, connect, setSyncEnabled, syncNow, disconnect } =
     useIntegration(projectId, "webhook");
   const settings = query.data;
   const connected = settings?.connected ? settings : undefined;
@@ -582,15 +582,9 @@ export default function WebhookIntegration() {
                         busy={busySync}
                         canEdit={canEdit}
                         syncNowPending={syncNow.isPending}
-                        reimportPending={resyncAll.isPending}
                         togglePending={setSyncEnabled.isPending}
                         disconnectPending={disconnect.isPending}
                         onSyncNow={() => run(() => syncNow.mutateAsync())}
-                        onReimport={() => {
-                          if (window.confirm("Re-import all users and webhook history from the beginning? Existing records are retained; this can take a long time.")) {
-                            run(() => resyncAll.mutateAsync());
-                          }
-                        }}
                         onToggle={(on) => run(() => setSyncEnabled.mutateAsync(on))}
                         onDisconnect={() => run(() => disconnect.mutateAsync())}
                       />

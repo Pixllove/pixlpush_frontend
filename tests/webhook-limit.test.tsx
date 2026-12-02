@@ -69,6 +69,7 @@ describe('Webhook reachable-user limit', () => {
     expect(await screen.findByText('Needs attention')).toBeInTheDocument();
     expect(screen.getByText('Your backend answered 500: database down.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry now' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /Re-import/ })).toBeNull();
   });
 
   it('below the limit: no limit warning', async () => {

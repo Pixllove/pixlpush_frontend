@@ -64,11 +64,9 @@ export default function WebhookSyncStatus({
   busy,
   canEdit,
   syncNowPending,
-  reimportPending,
   togglePending,
   disconnectPending,
   onSyncNow,
-  onReimport,
   onToggle,
   onDisconnect,
 }: {
@@ -77,11 +75,9 @@ export default function WebhookSyncStatus({
   busy: boolean;
   canEdit: boolean;
   syncNowPending: boolean;
-  reimportPending: boolean;
   togglePending: boolean;
   disconnectPending: boolean;
   onSyncNow: () => void;
-  onReimport: () => void;
   onToggle: (on: boolean) => void;
   onDisconnect: () => void;
 }) {
@@ -151,9 +147,11 @@ export default function WebhookSyncStatus({
           >
             {phase === "error" ? "Retry now" : live ? "Syncing…" : "Sync now"}
           </Button>
+          {/* Re-import all is turned off for now (the API refuses it too). To restore, add back the
+              onReimport / reimportPending props and:
           <Button size="small" variant="outlined" disabled={!canEdit || !c.syncEnabled || live || phase === "limit" || reimportPending} onClick={onReimport}>
             {reimportPending ? "Queuing…" : "Re-import all"}
-          </Button>
+          </Button> */}
         </Stack>
       </Stack>
 
