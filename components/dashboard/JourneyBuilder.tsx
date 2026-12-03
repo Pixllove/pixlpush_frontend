@@ -62,6 +62,8 @@ import Link from "next/link";
 import { useActiveProject } from "@/hooks/projects/use-active-project";
 import { formatUserDateTime } from "@/lib/timezone";
 import { analyticsErrorCategory, trackEditorAction } from "@/lib/analytics/events";
+import { useTranslation } from "@/components/i18n/LanguageProvider";
+import { journeyText } from "./journeyI18n";
 import ImportedHistory from "./ImportedHistory";
 import {
   ENTRANCE,
@@ -171,10 +173,13 @@ const branchOptions = blockOptions.filter(([type]) => type !== "ab_test");
 const AB_LETTERS = "ABCDE";
 
 export default function JourneyBuilder() {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   const router = useRouter();
   const params = useSearchParams();
   const template = params.get("template");
-  const [name, setName] = useState(template || "New Journey");
+  const [name, setName] = useState(template || (german ? "Neue Journey" : "New Journey"));
   const [status, setStatus] = useState<BuilderStatus>("Draft");
   // ?id=… edits a saved journey; a new one gets its id on the first save.
   const [journeyId, setJourneyId] = useState(params.get("id"));
@@ -383,8 +388,8 @@ export default function JourneyBuilder() {
   }, [loaded.data]);
   useEffect(() => {
     if (loaded.error)
-      notify(journeyError(loaded.error, "This journey could not be loaded."));
-  }, [loaded.error]);
+      notify(journeyError(loaded.error, german ? "Diese Journey konnte nicht geladen werden." : "This journey could not be loaded."));
+  }, [loaded.error, german]);
 
   /** One backend action at a time; a failure is shown in the toast and leaves the canvas as it is. */
   const run = async (action: string, work: () => Promise<void>) => {
@@ -434,26 +439,26 @@ export default function JourneyBuilder() {
   const saveDraft = () =>
     run("save_draft", async () => {
       await save();
-      notify("Journey draft saved");
+      notify(jt("Journey draft saved"));
     });
   const setLive = () =>
     run("activate", async () => {
       const id = await save();
       await journeysApi.action(projectId!, id, "activate");
       setStatus("Running");
-      notify("Journey is now live");
+      notify(jt("Journey is now live"));
     });
   const pause = () =>
     run("pause", async () => {
       await journeysApi.action(projectId!, journeyId!, "pause");
       setStatus("Paused");
-      notify("Journey paused");
+      notify(jt("Journey paused"));
     });
   const resume = () =>
     run("resume", async () => {
       await journeysApi.action(projectId!, journeyId!, "resume");
       setStatus("Running");
-      notify("Journey resumed");
+      notify(jt("Journey resumed"));
     });
   /** Stop a live journey; delete hides drafts or already stopped journeys. */
   const stopOrDelete = () =>
@@ -571,21 +576,21 @@ export default function JourneyBuilder() {
       await journeysApi.applyAbWinner(projectId!, journeyId!, testId, variantId);
       setSelected(null);
       await loaded.refetch();
-      notify("Winner kept: the A/B test is now a single step");
+      notify(german ? "Variante behalten: Der A/B-Test ist jetzt ein einzelner Schritt." : "Winner kept: the A/B test is now a single step");
     });
   const entranceDescription = entranceConfig.allUsers
-    ? "All users"
+    ? jt("All users")
     : entranceConfig.event
-      ? `Event: ${entranceConfig.event}`
+      ? `${german ? "Ereignis" : "Event"}: ${entranceConfig.event}`
     : entranceConfig.lifecycle
-      ? `Lifecycle segment: ${nameOf(choices.segments, entranceConfig.lifecycle)}`
+      ? `${jt("Lifecycle segment")}: ${nameOf(choices.segments, entranceConfig.lifecycle)}`
       : entranceConfig.audience
-        ? `Audience group: ${nameOf(choices.groups, entranceConfig.audience)}`
-        : "Select a lifecycle segment, audience group, or all users";
+        ? `${jt("Audience group")}: ${nameOf(choices.groups, entranceConfig.audience)}`
+        : (german ? "Lifecycle-Segment, Zielgruppe oder alle Nutzer auswählen" : "Select a lifecycle segment, audience group, or all users");
   const conditionDescription = (block: Block) =>
     block.type === "event"
       ? settings[block.id]?.event
-        ? `Tracked event: ${settings[block.id].event}`
+        ? `${german ? "Erfasstes Ereignis" : "Tracked event"}: ${settings[block.id].event}`
         : block.description
       : conditionValues[block.id]?.[0] || block.description;
   const readableEmailBody = (template: Option) =>
@@ -600,19 +605,19 @@ export default function JourneyBuilder() {
   const describe = (block: Block): Block => {
     if (block.type === "ab_test") {
       const max = abMaxVariants(settings[block.id]);
-      return { ...block, description: `Send each user one of ${max} messages. You pick the winner with Apply.` };
+      return { ...block, description: german ? `Jeder Nutzer erhält eine von ${max} Nachrichten. Mit „Anwenden“ wählst du die beste Variante.` : `Send each user one of ${max} messages. You pick the winner with Apply.` };
     }
     if (block.type === "wait") {
       const rawAmount = settings[block.id]?.amount ?? "3";
       const amount = Math.floor(Number(rawAmount));
       const unit = settings[block.id]?.unit || "days";
       if (!Number.isFinite(amount) || amount < 1) {
-        return { ...block, description: "Set how long users should wait before the next step." };
+        return { ...block, description: german ? "Lege fest, wie lange Nutzer vor dem nächsten Schritt warten sollen." : "Set how long users should wait before the next step." };
       }
       const durationUnit = amount === 1 ? unit.slice(0, -1) : unit;
       return {
         ...block,
-        description: `Pause for ${amount} ${durationUnit} before the next step.`,
+        description: german ? `Vor dem nächsten Schritt ${amount} ${durationUnit === "days" ? "Tag(e)" : durationUnit === "hours" ? "Stunde(n)" : "Minute(n)"} pausieren.` : `Pause for ${amount} ${durationUnit} before the next step.`,
       };
     }
     const template = (
@@ -627,8 +632,8 @@ export default function JourneyBuilder() {
       ...block,
       description:
         block.type === "notification" || block.type === "web_notification"
-          ? `Title: ${template.title ?? template.name}\nBody: ${template.body ?? ""}`
-          : `Reusable email: ${template.name}\nSubject: ${settings[block.id]?.subject || template.subject || template.name}\nBody:\n${readableEmailBody(template) || "No email body added yet."}`,
+          ? `${german ? "Titel" : "Title"}: ${template.title ?? template.name}\n${german ? "Text" : "Body"}: ${template.body ?? ""}`
+          : `${german ? "Wiederverwendbare E-Mail" : "Reusable email"}: ${template.name}\n${german ? "Betreff" : "Subject"}: ${settings[block.id]?.subject || template.subject || template.name}\n${german ? "Text" : "Body"}:\n${readableEmailBody(template) || (german ? "Noch kein E-Mail-Text hinzugefügt." : "No email body added yet.")}`,
     };
   };
   return (
@@ -654,20 +659,20 @@ export default function JourneyBuilder() {
               onClick={() => router.push("/dashboard/journeys")}
               className="journey-builder-back-button"
             >
-              Back to journeys
+              {jt("Back to journeys")}
             </Button>
             <Stack direction="row" alignItems="center" gap={1}>
               <TextField
                 size="small"
                 value={name}
-                placeholder="New Journey"
+                placeholder={jt("New Journey")}
                 onChange={(event) => setName(event.target.value)}
-                aria-label="Journey name"
+                aria-label={german ? "Journey-Name" : "Journey name"}
                 sx={{ width: { xs: 180, md: 240 } }}
               />
             </Stack>
             <Box className={`journey-status ${status.toLowerCase()}`}>
-              {status}
+              {jt(status)}
             </Box>
           </Stack>
           <Stack direction="row" gap={1} flexWrap="wrap">
@@ -677,7 +682,7 @@ export default function JourneyBuilder() {
               disabled={busy || status === "Stopped"}
               onClick={saveDraft}
             >
-              Save draft
+              {jt("Save draft")}
             </Button>
             {status === "Draft" && (
               <Button
@@ -687,7 +692,7 @@ export default function JourneyBuilder() {
                 disabled={busy}
                 onClick={setLive}
               >
-                Save & set live
+                {jt("Save & set live")}
               </Button>
             )}
             {status === "Running" && (
@@ -698,7 +703,7 @@ export default function JourneyBuilder() {
                   disabled={busy}
                   onClick={pause}
                 >
-                  Pause
+                  {jt("Pause")}
                 </Button>
                 <Button
                   startIcon={<StopCircleRounded />}
@@ -706,7 +711,7 @@ export default function JourneyBuilder() {
                   variant="contained"
                   onClick={() => setStopOpen(true)}
                 >
-                  Stop journey
+                  {jt("Stop journey")}
                 </Button>
               </>
             )}{" "}
@@ -719,7 +724,7 @@ export default function JourneyBuilder() {
                   disabled={busy}
                   onClick={resume}
                 >
-                  Resume
+                  {jt("Resume")}
                 </Button>
                 <Button
                   startIcon={<StopCircleRounded />}
@@ -728,7 +733,7 @@ export default function JourneyBuilder() {
                   disabled={busy}
                   onClick={() => setStopOpen(true)}
                 >
-                  Stop journey
+                  {jt("Stop journey")}
                 </Button>
               </>
             )}
@@ -738,7 +743,7 @@ export default function JourneyBuilder() {
               variant="outlined"
               onClick={() => setStopOpen(true)}
             >
-              Delete
+              {jt("Delete")}
             </Button>
           </Stack>
         </Stack>
@@ -754,9 +759,9 @@ export default function JourneyBuilder() {
               aria-live="polite"
             >
               <CircularProgress size={34} />
-              <Typography fontWeight={600}>Loading your journey</Typography>
+              <Typography fontWeight={600}>{jt("Loading your journey")}</Typography>
               <Typography color="text.secondary" fontSize="var(--fs-13)">
-                Fetching the steps and reusable message content…
+                {jt("Fetching the steps and reusable message content…")}
               </Typography>
             </Box>
           ) : (
@@ -875,13 +880,13 @@ export default function JourneyBuilder() {
         fullWidth
       >
         <DialogTitle>
-          {status === "Running" || status === "Paused" ? "Stop this journey?" : "Delete this journey?"}
+          {status === "Running" || status === "Paused" ? jt("Stop this journey?") : jt("Delete this journey?")}
         </DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
             {status === "Running" || status === "Paused"
-              ? "This stops the journey for everyone. Its details and history remain available to platform admins."
-              : "This journey will be hidden from your workspace. Platform admins will retain its details and history."}
+              ? jt("This stops the journey for everyone. Its details and history remain available to platform admins.")
+              : jt("This journey will be hidden from your workspace. Platform admins will retain its details and history.")}
           </Typography>
         </DialogContent>
         <DialogActions>
@@ -891,7 +896,7 @@ export default function JourneyBuilder() {
               trackEditorAction("journey", "stop_or_delete", "cancelled");
             }}
           >
-            Cancel
+            {jt("Cancel")}
           </Button>
           <Button
             color="error"
@@ -899,7 +904,7 @@ export default function JourneyBuilder() {
             disabled={busy}
             onClick={stopOrDelete}
           >
-            {status === "Running" || status === "Paused" ? "Stop journey" : "Delete journey"}
+            {status === "Running" || status === "Paused" ? jt("Stop journey") : jt("Delete journey")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -934,10 +939,13 @@ function PlusConnector({
   options?: typeof blockOptions;
   label?: string;
 }) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   return (
     <Box className="journey-plus-wrap">
       <Box className="journey-plus-line">
-        <Button onClick={(event) => onOpen(target, event.currentTarget)} aria-label={label}>
+        <Button onClick={(event) => onOpen(target, event.currentTarget)} aria-label={jt(label)}>
           <AddRounded />
         </Button>
       </Box>
@@ -979,6 +987,9 @@ function AbTestVariants({
   isTarget: (target: AddTarget) => boolean;
   addBlock: (type: BlockType, title: string, description: string) => void;
 }) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   const count = variants.length;
   const target: AddTarget = { scope: "branch", conditionId: testId, branch: "variants" };
   // centre of each variant column, in the 0–100 width of the connector drawings
@@ -1001,25 +1012,25 @@ function AbTestVariants({
       <Box className="journey-ab-add-wrap">
         {count < max ? (
           <>
-            <Button className="journey-ab-add" size="small" startIcon={<AddRounded />} aria-label="Add variant" onClick={(event) => onOpenAdd(target, event.currentTarget)}>
-              Add variant
+            <Button className="journey-ab-add" size="small" startIcon={<AddRounded />} aria-label={jt("Add variant")} onClick={(event) => onOpenAdd(target, event.currentTarget)}>
+              {jt("Add variant")}
             </Button>
             {isTarget(target) && anchorEl && <AddStepPopover anchorEl={anchorEl} options={options} onChoose={addBlock} onClose={onCloseAdd} />}
           </>
         ) : (
           // the number the builder chose is reached; it can be raised in the test's settings
-          <Box className="journey-ab-full">{count} of {max} variants</Box>
+          <Box className="journey-ab-full">{count} {jt("of")} {max} {jt("variants")}</Box>
         )}
       </Box>
       {count === 0 ? (
         <Typography className="journey-ab-empty" color="text.secondary" fontSize="var(--fs-13)">
-          Add 2 to 5 variants. They are all the same kind of message; each user gets one of them.
+          {jt("Add 2 to 5 variants. They are all the same kind of message; each user gets one of them.")}
         </Typography>
       ) : (
         <Stack direction={{ xs: "column", md: "row" }} gap={0} className="journey-branch-columns">
           {variants.map((variant, index) => (
-            <Box key={variant.id} className="journey-branch-column">
-              <Box className="journey-branch-label">Variant {AB_LETTERS[index]}</Box>
+              <Box key={variant.id} className="journey-branch-column">
+              <Box className="journey-branch-label">{jt("Variant")} {AB_LETTERS[index]}</Box>
               <Box className="journey-branch-step">
                 <JourneyBlock
                   block={describe(variant)}
@@ -1045,46 +1056,48 @@ function AbTestVariants({
 }
 /** Each variant's sends, clicks and click rate; the leader can be kept, after a confirmation. */
 function AbResults({ variants, canApply, onApply }: { variants: Block[]; canApply: boolean; onApply: (variantId: string) => void }) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   const { rows, winner } = abResults(variants);
   const [confirm, setConfirm] = useState<(typeof rows)[number] | null>(null);
   return (
     <Box className="journey-ab-results">
-      <Typography fontWeight={600} sx={{ mb: 1 }}>Results</Typography>
+      <Typography fontWeight={600} sx={{ mb: 1 }}>{jt("Results")}</Typography>
       {rows.length === 0 ? (
-        <Typography color="text.secondary" fontSize="var(--fs-13)">Add at least 2 variants to start the test.</Typography>
+        <Typography color="text.secondary" fontSize="var(--fs-13)">{jt("Add at least 2 variants to start the test.")}</Typography>
       ) : (
         <Stack gap={1}>
           {rows.map((row) => (
             <Stack key={row.id} direction="row" alignItems="center" gap={1.5} className={`journey-ab-row ${row.id === winner ? "leader" : ""}`}>
               <Typography fontWeight={700} sx={{ width: 24 }}>{row.letter}</Typography>
               <Box sx={{ flex: 1 }}>
-                <Typography fontSize="var(--fs-13)">{row.sent.toLocaleString()} sent · {row.clicks.toLocaleString()} clicks</Typography>
+                <Typography fontSize="var(--fs-13)">{row.sent.toLocaleString()} {german ? "gesendet" : "sent"} · {row.clicks.toLocaleString()} {german ? "Klicks" : "clicks"}</Typography>
               </Box>
               <Typography fontWeight={700}>{row.rate}%</Typography>
               {row.id === winner && canApply && (
                 <Button size="small" variant="contained" color="success" onClick={() => setConfirm(row)}>
-                  Apply
+                  {jt("Apply")}
                 </Button>
               )}
             </Stack>
           ))}
           <Typography color="text.secondary" fontSize="var(--fs-12)">
             {winner
-              ? "Click rate = clicks ÷ sent. Apply keeps the best variant and removes the test."
-              : "Apply appears on the best variant once someone has clicked."}
+              ? jt("Click rate = clicks ÷ sent. Apply keeps the best variant and removes the test.")
+              : jt("Apply appears on the best variant once someone has clicked.")}
           </Typography>
         </Stack>
       )}
       <Dialog open={Boolean(confirm)} onClose={() => setConfirm(null)} maxWidth="xs" fullWidth>
-        <DialogTitle>Keep variant {confirm?.letter}?</DialogTitle>
+        <DialogTitle>{jt("Keep variant")} {confirm?.letter}?</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
-            Variant {confirm?.letter} becomes a normal step of this journey and keeps its results. The A/B test and the other
-            variants are removed. This cannot be undone.
+            {german ? `Variante ${confirm?.letter} wird zu einem normalen Schritt dieser Journey und behält ihre Ergebnisse. Der A/B-Test und die anderen Varianten werden entfernt. Dies kann nicht rückgängig gemacht werden.` : `Variant ${confirm?.letter} becomes a normal step of this journey and keeps its results. The A/B test and the other variants are removed. This cannot be undone.`}
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setConfirm(null)}>Cancel</Button>
+          <Button onClick={() => setConfirm(null)}>{jt("Cancel")}</Button>
           <Button
             variant="contained"
             color="success"
@@ -1093,7 +1106,7 @@ function AbResults({ variants, canApply, onApply }: { variants: Block[]; canAppl
               setConfirm(null);
             }}
           >
-            Keep {confirm?.letter}
+            {jt("Keep")} {confirm?.letter}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1125,6 +1138,8 @@ function ConditionBranches({
   isTarget: (target: AddTarget) => boolean;
   addBlock: (type: BlockType, title: string, description: string) => void;
 }) {
+  const { language } = useTranslation();
+  const german = language === "de";
   return (
     <Box className="journey-branches">
       <svg
@@ -1144,7 +1159,7 @@ function ConditionBranches({
         {(["yes", "no"] as const).map((branch) => (
           <Box key={branch} className="journey-branch-column">
             <Box className={`journey-branch-label ${branch}`}>
-              {branch === "yes" ? "Yes" : "No"}
+              {branch === "yes" ? (german ? "Ja" : "Yes") : (german ? "Nein" : "No")}
             </Box>
             {branches[branch].map((block, index) => (
               <Box key={block.id} className="journey-branch-step">
@@ -1208,6 +1223,9 @@ function JourneyBlock({
   /** A/B variant cards: message counters only, so several fit side by side. */
   compact?: boolean;
 }) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   const entrance = block.type === "entrance";
   const exit = block.type === "exit";
   const Icon = entrance
@@ -1242,19 +1260,19 @@ function JourneyBlock({
         </Box>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography fontWeight={600} noWrap={compact} title={compact ? block.title : undefined}>
-            {block.title}
+            {jt(block.title)}
           </Typography>
           <Typography
             color="text.secondary"
             fontSize="var(--fs-12)"
             sx={{ whiteSpace: "pre-line" }}
           >
-            {block.description}
+            {jt(block.description)}
           </Typography>
         </Box>
         <Stack direction="row">
           {!compact && (
-            <IconButton size="small" aria-label="Journey step actions">
+            <IconButton size="small" aria-label={german ? "Aktionen für Journey-Schritt" : "Journey step actions"}>
               <MoreVertRounded />
             </IconButton>
           )}
@@ -1262,7 +1280,7 @@ function JourneyBlock({
             <IconButton
               size="small"
               color="error"
-              aria-label="Delete journey step"
+              aria-label={german ? "Journey-Schritt löschen" : "Delete journey step"}
               onClick={(event) => {
                 event.stopPropagation();
                 onRemove(block.id);
@@ -1320,10 +1338,10 @@ const CHIP: Record<string, { color: string; background: string }> = {
   grey: { color: "#455a64", background: "#eceff1" },
 };
 /** One sentence under the title, so nobody has to guess what the number counts. */
-function metricHelp(metric: JourneyUsersMetric, type: BlockType) {
+function metricHelp(metric: JourneyUsersMetric, type: BlockType, german = false) {
   const push = type === "notification" || type === "web_notification";
   const what = push ? "notification" : "email";
-  return {
+  const copy = {
     entered: "Everyone who has started this journey.",
     unreachable: "In the audience, but we have no way to reach them yet (no push permission and no email).",
     waiting: "People paused on this step right now. They move on when the wait is over.",
@@ -1335,27 +1353,44 @@ function metricHelp(metric: JourneyUsersMetric, type: BlockType) {
     paused: `${push ? "Notifications" : "Emails"} that were held back and not sent, for example because the user turned them off.`,
     deleted: `${push ? "Notifications" : "Emails"} sent to users who have since been deleted.`,
   }[metric];
+  if (!german) return copy;
+  const germanCopy: Partial<Record<JourneyUsersMetric, string>> = {
+    entered: "Alle, die diese Journey gestartet haben.",
+    unreachable: "In der Zielgruppe, aber derzeit nicht erreichbar (keine Push-Berechtigung und keine E-Mail).",
+    waiting: "Personen, die gerade an diesem Schritt pausieren. Nach Ablauf der Wartezeit geht es weiter.",
+    completed: "Personen, die diesen Schritt bereits passiert haben.",
+    exitedEarly: "Personen, die die Journey an diesem Schritt vor dem Ende verlassen haben.",
+    sent: `Personen, an die diese ${push ? "Benachrichtigung" : "E-Mail"} gesendet wurde.`,
+    opened: `Personen, die diese ${push ? "Benachrichtigung" : "E-Mail"} geöffnet haben.`,
+    clicked: push ? "Personen, die auf diese Benachrichtigung getippt haben." : "Personen, die auf einen Link in dieser E-Mail geklickt haben.",
+    paused: `${push ? "Benachrichtigungen" : "E-Mails"}, die zurückgehalten und nicht gesendet wurden, etwa weil der Nutzer sie deaktiviert hat.`,
+    deleted: `${push ? "Benachrichtigungen" : "E-Mails"}, die an inzwischen gelöschte Nutzer gesendet wurden.`,
+  };
+  return germanCopy[metric] ?? copy;
 }
 /** The few facts that matter for this list, in plain words. */
-function rowSummary({ user, journey, message }: JourneyMetricUser) {
+function rowSummary({ user, journey, message }: JourneyMetricUser, german = false) {
   const facts: (string | null)[] = [];
   if (message) {
-    facts.push(message.sentAt && `Sent ${when(message.sentAt)}`);
-    facts.push(message.openedAt && `${message.clickedAt !== undefined ? "Opened" : "Tapped"} ${when(message.openedAt)}`);
-    facts.push(message.clickedAt ? `Clicked ${when(message.clickedAt)}` : null);
-    facts.push(message.bouncedAt ? `Bounced ${when(message.bouncedAt)}` : null);
+    facts.push(message.sentAt && `${german ? "Gesendet" : "Sent"} ${when(message.sentAt)}`);
+    facts.push(message.openedAt && `${message.clickedAt !== undefined ? (german ? "Geöffnet" : "Opened") : (german ? "Angetippt" : "Tapped")} ${when(message.openedAt)}`);
+    facts.push(message.clickedAt ? `${german ? "Geklickt" : "Clicked"} ${when(message.clickedAt)}` : null);
+    facts.push(message.bouncedAt ? `${german ? "Abgewiesen" : "Bounced"} ${when(message.bouncedAt)}` : null);
   } else if (journey) {
-    facts.push(`Joined ${when(journey.enteredAt)}`);
-    facts.push(journey.completedAt && `Finished ${when(journey.completedAt)}`);
-    facts.push(journey.exitedAt && `Left ${when(journey.exitedAt)}${journey.exitReason ? ` (${journey.exitReason.replace(/_/g, " ")})` : ""}`);
+    facts.push(`${german ? "Beigetreten" : "Joined"} ${when(journey.enteredAt)}`);
+    facts.push(journey.completedAt && `${german ? "Abgeschlossen" : "Finished"} ${when(journey.completedAt)}`);
+    facts.push(journey.exitedAt && `${german ? "Verlassen" : "Left"} ${when(journey.exitedAt)}${journey.exitReason ? ` (${journey.exitReason.replace(/_/g, " ")})` : ""}`);
   } else {
-    facts.push(user.lastActiveAt ? `Last active ${when(user.lastActiveAt)}` : "Never active");
+    facts.push(user.lastActiveAt ? `${german ? "Zuletzt aktiv" : "Last active"} ${when(user.lastActiveAt)}` : (german ? "Nie aktiv" : "Never active"));
   }
   const location = [user.region, user.country].filter(Boolean).join(", ");
   if (location) facts.push(location);
   return facts.filter(Boolean).join(" · ");
 }
 function MetricUsersPanel({ blockId, blockTitle, type, label, onClose }: OpenMetric & { onClose: () => void }) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   const metric = METRIC_KEYS[label];
   const journeyId = useSearchParams().get("id");
   const projectId = useActiveProject().active?.id;
@@ -1405,19 +1440,19 @@ function MetricUsersPanel({ blockId, blockTitle, type, label, onClose }: OpenMet
             <Typography fontSize="var(--fs-12)" color="#4775de" fontWeight={500} letterSpacing=".08em">
               {blockTitle.toUpperCase()}
             </Typography>
-            <Typography variant="h3">{label}</Typography>
+            <Typography variant="h3">{jt(label)}</Typography>
           </Box>
-          <IconButton onClick={onClose} aria-label="Close">
+          <IconButton onClick={onClose} aria-label={german ? "Schließen" : "Close"}>
             <CloseRounded />
           </IconButton>
         </Stack>
         <Typography fontSize="var(--fs-12)" color="text.secondary" sx={{ mt: 0.5 }}>
-          {metricHelp(metric, type)}
+          {metricHelp(metric, type, german)}
         </Typography>
         <TextField
           size="small"
           fullWidth
-          placeholder="Search by name, email or user ID"
+          placeholder={german ? "Nach Name, E-Mail oder Nutzer-ID suchen" : "Search by name, email or user ID"}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           sx={{ mt: 1.5 }}
@@ -1431,10 +1466,10 @@ function MetricUsersPanel({ blockId, blockTitle, type, label, onClose }: OpenMet
         />
         <Typography fontSize="var(--fs-12)" color="text.secondary" sx={{ mt: 1 }}>
           {users.isLoading
-            ? "Loading…"
+            ? jt("Loading…")
             : search
-              ? `${number(total)} ${total === 1 ? "match" : "matches"}`
-              : `${number(total)} ${total === 1 ? "person" : "people"}${total > rows.length ? ` · showing ${number(rows.length)}` : ""}`}
+              ? `${number(total)} ${total === 1 ? (german ? "Treffer" : "match") : (german ? "Treffer" : "matches")}`
+              : `${number(total)} ${total === 1 ? (german ? "Person" : "person") : (german ? "Personen" : "people")}${total > rows.length ? ` · ${german ? "angezeigt" : "showing"} ${number(rows.length)}` : ""}`}
         </Typography>
       </Box>
       <Box sx={{ flex: 1, overflowY: "auto", px: 1 }}>
@@ -1448,7 +1483,7 @@ function MetricUsersPanel({ blockId, blockTitle, type, label, onClose }: OpenMet
           </Typography>
         ) : !rows.length ? (
           <Typography color="text.secondary" sx={{ p: 2 }}>
-            {search ? `No one matches “${search}”.` : "No one here yet."}
+            {search ? (german ? `Niemand entspricht „${search}“.` : `No one matches “${search}”.`) : jt("No one here yet.")}
           </Typography>
         ) : (
           <>
@@ -1463,7 +1498,7 @@ function MetricUsersPanel({ blockId, blockTitle, type, label, onClose }: OpenMet
                   href={`/dashboard/users/${encodeURIComponent(user.id)}?tab=users`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  title="Open this user's profile in a new tab"
+                  title={german ? "Profil dieses Nutzers in einem neuen Tab öffnen" : "Open this user's profile in a new tab"}
                   style={{ color: "inherit", textDecoration: "none", display: "block" }}
                 >
                   <Box
@@ -1484,7 +1519,7 @@ function MetricUsersPanel({ blockId, blockTitle, type, label, onClose }: OpenMet
                           component="span"
                           sx={{ ...CHIP[tone ?? "grey"], fontSize: "var(--fs-12)", fontWeight: 600, px: 1, py: 0.25, borderRadius: 10, whiteSpace: "nowrap" }}
                         >
-                          {statusText}
+                          {statusText && jt(statusText)}
                         </Box>
                       )}
                     </Stack>
@@ -1494,7 +1529,7 @@ function MetricUsersPanel({ blockId, blockTitle, type, label, onClose }: OpenMet
                       </Typography>
                     )}
                     <Typography fontSize="var(--fs-12)" color="text.secondary" noWrap>
-                      {rowSummary(row)}
+                      {rowSummary(row, german)}
                     </Typography>
                   </Box>
                 </Link>
@@ -1505,11 +1540,11 @@ function MetricUsersPanel({ blockId, blockTitle, type, label, onClose }: OpenMet
                 <CircularProgress size={20} />
               ) : users.hasNextPage ? (
                 <Button size="small" onClick={() => users.fetchNextPage()}>
-                  Show more
+                  {jt("Show more")}
                 </Button>
               ) : rows.length > limit ? (
                 <Typography fontSize="var(--fs-12)" color="text.secondary">
-                  That&apos;s everyone.
+                  {jt("That's everyone.")}
                 </Typography>
               ) : null}
             </Box>
@@ -1532,6 +1567,9 @@ function BlockMetrics({
   stats?: BlockStats;
   compact?: boolean;
 }) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   const openMetric = useContext(MetricPanelContext);
   const setOpen = (label: string) => openMetric({ blockId, blockTitle, type, label });
   // Every counter comes from GET /journeys/:id; a journey that has not been saved yet shows zeros.
@@ -1610,7 +1648,7 @@ function BlockMetrics({
   if (type === "ab_test")
     return (
       <Stack direction="row" justifyContent="flex-end" className="journey-branch-ready">
-        <span>Split evenly · each user always gets the same variant · click for results</span>
+        <span>{jt("Split evenly · each user always gets the same variant · click for results")}</span>
       </Stack>
     );
   if (type === "condition" || type === "event")
@@ -1620,7 +1658,7 @@ function BlockMetrics({
         justifyContent="flex-end"
         className="journey-branch-ready"
       >
-        <span>✓ Branching ready</span>
+        <span>{jt("✓ Branching ready")}</span>
       </Stack>
     );
   const renderMetrics = (metrics: Metric[]) => (
@@ -1641,7 +1679,7 @@ function BlockMetrics({
               ? {
                   role: "button",
                   tabIndex: 0,
-                  title: `View ${label.toLowerCase()}`,
+                  title: `${german ? "Anzeigen" : "View"} ${jt(label).toLowerCase()}`,
                   onClick: (event: React.MouseEvent) => {
                     event.stopPropagation();
                     setOpen(label);
@@ -1656,7 +1694,7 @@ function BlockMetrics({
                 }
               : {})}
           >
-            {label}{" "}
+            {jt(label)}{" "}
             <b className={`journey-count ${color}`}>{count[label] ?? 0}</b>
           </span>
         );
@@ -1669,19 +1707,19 @@ function BlockMetrics({
   if (!messages.length)
     return (
       <Box className="journey-metrics-section">
-        <Typography className="journey-metrics-heading">Users</Typography>
+        <Typography className="journey-metrics-heading">{jt("Users")}</Typography>
         {renderMetrics(users)}
       </Box>
     );
   return (
     <Stack className="journey-metrics-section" gap={1}>
       <Box>
-        <Typography className="journey-metrics-heading">Messages</Typography>
+        <Typography className="journey-metrics-heading">{jt("Messages")}</Typography>
         {renderMetrics(messages)}
       </Box>
       <Divider />
       <Box>
-        <Typography className="journey-metrics-heading">Users</Typography>
+        <Typography className="journey-metrics-heading">{jt("Users")}</Typography>
         {renderMetrics(users)}
       </Box>
     </Stack>
@@ -1698,6 +1736,9 @@ function AddStepPopover({
   onChoose: (type: BlockType, title: string, description: string) => void;
   onClose: () => void;
 }) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   const list = options || blockOptions;
   const groups = (
     [
@@ -1716,17 +1757,17 @@ function AddStepPopover({
       ]}
       sx={{ zIndex: 1400 }}
     >
-      <Box className="journey-add-popover" role="dialog" aria-label="Add a step">
+      <Box className="journey-add-popover" role="dialog" aria-label={jt("Add a step")}>
         <Stack direction="row" justifyContent="space-between" alignItems="center">
-          <Typography fontWeight={600}>Add a step</Typography>
-          <IconButton size="small" onClick={onClose} aria-label="Close add step menu">
+          <Typography fontWeight={600}>{jt("Add a step")}</Typography>
+          <IconButton size="small" onClick={onClose} aria-label={jt("Close add step menu")}>
             <CloseRounded fontSize="small" />
           </IconButton>
         </Stack>
         <Box className="journey-add-popover-list">
         {groups.map(([label, items]) => (
           <Box key={label}>
-            <Typography className="journey-add-group-label">{label}</Typography>
+            <Typography className="journey-add-group-label">{jt(label)}</Typography>
             <Stack gap={0.4}>
               {items.map(([type, title, description, Icon]) => (
                 <Button
@@ -1739,8 +1780,8 @@ function AddStepPopover({
                   </Box>
                   {/* name + one short hint, kept compact so the whole menu fits without scrolling */}
                   <Box sx={{ minWidth: 0 }}>
-                    <Typography className="journey-add-popover-title">{title}</Typography>
-                    <Typography className="journey-add-popover-hint">{MENU_HINTS[type]}</Typography>
+                    <Typography className="journey-add-popover-title">{jt(title)}</Typography>
+                    <Typography className="journey-add-popover-hint">{jt(MENU_HINTS[type])}</Typography>
                   </Box>
                 </Button>
               ))}
@@ -1778,6 +1819,9 @@ function SettingsPanel({
   /** Set when the block is an A/B test or one of its variants: the test's results. */
   abTest?: { variants: Block[]; canApply: boolean; onApply: (variantId: string) => void };
 }) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   return (
     <Box className="journey-settings-panel">
       <Stack
@@ -1793,11 +1837,11 @@ function SettingsPanel({
             fontWeight={500}
             letterSpacing=".08em"
           >
-            SETTINGS
+            {jt("Settings")}
           </Typography>
-          <Typography variant="h3">{block.title}</Typography>
+          <Typography variant="h3">{jt(block.title)}</Typography>
         </Box>
-          <IconButton onClick={onClose} aria-label="Close journey settings">
+          <IconButton onClick={onClose} aria-label={jt("Close journey settings")}>
           <CloseRounded />
         </IconButton>
       </Stack>
@@ -1850,9 +1894,9 @@ function SettingsPanel({
         )}
       </Box>
       <Box className="journey-settings-footer">
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose}>{jt("Cancel")}</Button>
         <Button color="success" variant="contained" onClick={onClose}>
-          Save
+          {german ? "Speichern" : "Save"}
         </Button>
       </Box>
     </Box>
@@ -1899,19 +1943,22 @@ function EntranceSettings({
   choices: Choices;
   onChange: (config: EntranceConfig) => void;
 }) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   return (
     <Stack gap={1.8}>
       <Box>
         <Typography className="journey-field-label">
-          Entrance trigger (OR)
+          {jt("Entrance trigger (OR)")}
         </Typography>
         <Typography color="text.secondary" fontSize="var(--fs-12)">
-          Choose how subscribers should enter this journey.
+          {jt("Choose how subscribers should enter this journey.")}
         </Typography>
       </Box>
       <Stack gap={0.7}>
         <Typography className="journey-settings-label">
-          Tracked event
+          {jt("Tracked event")}
         </Typography>
         <Select
           fullWidth
@@ -1928,7 +1975,7 @@ function EntranceSettings({
             })
           }
         >
-          <MenuItem value="">Select tracked event</MenuItem>
+          <MenuItem value="">{jt("Select tracked event")}</MenuItem>
           {choices.events.map((item) => (
             <MenuItem key={item.id} value={item.id}>
               {item.name}
@@ -1936,10 +1983,10 @@ function EntranceSettings({
           ))}
         </Select>
       </Stack>
-      <Typography className="journey-or">OR</Typography>
+      <Typography className="journey-or">{german ? "ODER" : "OR"}</Typography>
       <Stack gap={0.7}>
         <Typography className="journey-settings-label">
-          Lifecycle segment
+          {jt("Lifecycle segment")}
         </Typography>
         <Select
           fullWidth
@@ -1956,7 +2003,7 @@ function EntranceSettings({
             })
           }
         >
-          <MenuItem value="">Select lifecycle segment</MenuItem>
+          <MenuItem value="">{jt("Select lifecycle segment")}</MenuItem>
           {choices.segments.map((item) => (
             <MenuItem key={item.id} value={item.id}>
               {item.name}
@@ -1964,10 +2011,10 @@ function EntranceSettings({
           ))}
         </Select>
       </Stack>
-      <Typography className="journey-or">OR</Typography>
+      <Typography className="journey-or">{german ? "ODER" : "OR"}</Typography>
       <Stack gap={0.7}>
         <Typography className="journey-settings-label">
-          Audience group
+          {jt("Audience group")}
         </Typography>
         <Select
           fullWidth
@@ -1984,7 +2031,7 @@ function EntranceSettings({
             })
           }
         >
-          <MenuItem value="">Select audience group</MenuItem>
+          <MenuItem value="">{jt("Select audience group")}</MenuItem>
           {choices.groups.map((item) => (
             <MenuItem key={item.id} value={item.id}>
               {item.name}
@@ -1992,7 +2039,7 @@ function EntranceSettings({
           ))}
         </Select>
       </Stack>
-      <Typography className="journey-or">OR</Typography>
+      <Typography className="journey-or">{german ? "ODER" : "OR"}</Typography>
       <FormControlLabel
         className="journey-all-users"
         control={
@@ -2009,7 +2056,7 @@ function EntranceSettings({
             }
           />
         }
-        label="All users"
+        label={jt("All users")}
       />
     </Stack>
   );
@@ -2024,31 +2071,34 @@ function EmailSettings({
   templates,
   onDesignEmail,
 }: SettingProps & { templates: Option[]; onDesignEmail: () => void }) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   return (
     <Stack gap={1.4}>
-      <Typography className="journey-field-label">Email content</Typography>
+      <Typography className="journey-field-label">{jt("Email content")}</Typography>
       <Button
         variant="contained"
         startIcon={<SettingsRounded />}
         onClick={onDesignEmail}
       >
-        Design email
+        {jt("Design email")}
       </Button>
       <PanelSelect
-        placeholder="Select any reusable email"
+        placeholder={jt("Select any reusable email")}
         value={values.template || ""}
         onChange={pick(set, "template")}
       >
         {templates.map((item) => (
           <MenuItem key={item.id} value={item.id}>
-            {item.deletedAt ? `${item.name} (deleted; existing journey)` : item.name}
+            {item.deletedAt ? `${item.name} (${german ? "gelöscht; bestehende Journey" : "deleted; existing journey"})` : item.name}
           </MenuItem>
         ))}
       </PanelSelect>
       <Divider sx={{ my: 0.5 }} />
-      <Typography className="journey-field-label">Optional local send window</Typography>
-      <Stack direction="row" gap={1}><TextField fullWidth label="Start" type="time" value={values.sendWindowStart ?? ""} onChange={pick(set, "sendWindowStart")} InputLabelProps={{ shrink: true }} /><TextField fullWidth label="End" type="time" value={values.sendWindowEnd ?? ""} onChange={pick(set, "sendWindowEnd")} InputLabelProps={{ shrink: true }} /></Stack>
-      <Typography color="text.secondary" fontSize="var(--fs-12)">Delivery pauses outside this window using each subscriber’s profile time zone.</Typography>
+      <Typography className="journey-field-label">{jt("Optional local send window")}</Typography>
+      <Stack direction="row" gap={1}><TextField fullWidth label={jt("Start")} type="time" value={values.sendWindowStart ?? ""} onChange={pick(set, "sendWindowStart")} InputLabelProps={{ shrink: true }} /><TextField fullWidth label={jt("End")} type="time" value={values.sendWindowEnd ?? ""} onChange={pick(set, "sendWindowEnd")} InputLabelProps={{ shrink: true }} /></Stack>
+      <Typography color="text.secondary" fontSize="var(--fs-12)">{jt("Delivery pauses outside this window using each subscriber’s profile time zone.")}</Typography>
       {/* Hidden for now: language, email name, subject, sender name, sender email and preheader.
 <PanelSelect label="Language" placeholder="User spoken language" value={values.language || ''} onChange={pick(set, 'language')}><MenuItem value="en">English</MenuItem><MenuItem value="all">All languages</MenuItem></PanelSelect><TextField fullWidth label="Email name" value={values.emailName ?? ''} onChange={pick(set, 'emailName')} /><TextField fullWidth label="Subject" value={values.subject ?? ''} onChange={pick(set, 'subject')} InputProps={{ endAdornment: <Button size="small">Suggest</Button> }} /><TextField fullWidth label="Who is it from?" value={values.fromName ?? 'Pixllove'} onChange={pick(set, 'fromName')} /><TextField fullWidth label="Sender email" value={values.senderEmail ?? 'info@pixllove.com'} onChange={pick(set, 'senderEmail')} /><TextField fullWidth label="Preheader" placeholder="Short preview text" value={values.preheader ?? ''} onChange={pick(set, 'preheader')} />
 */}
@@ -2060,85 +2110,94 @@ function NotificationSettings({
   set,
   templates,
 }: SettingProps & { templates: Option[] }) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   return (
     <Stack gap={1.4}>
       <PanelSelect
-        label="Reusable notification"
-        placeholder="Select a reusable notification"
+        label={jt("Reusable notification")}
+        placeholder={jt("Select a reusable notification")}
         value={values.template || ""}
         onChange={pick(set, "template")}
       >
         {templates.map((item) => (
           <MenuItem key={item.id} value={item.id}>
-            {item.deletedAt ? `${item.name} (deleted; existing journey)` : item.name}
+            {item.deletedAt ? `${item.name} (${german ? "gelöscht; bestehende Journey" : "deleted; existing journey"})` : item.name}
           </MenuItem>
         ))}
       </PanelSelect>
       <Divider sx={{ my: 0.5 }} />
-      <Typography className="journey-field-label">Optional local send window</Typography>
-      <Stack direction="row" gap={1}><TextField fullWidth label="Start" type="time" value={values.sendWindowStart ?? ""} onChange={pick(set, "sendWindowStart")} InputLabelProps={{ shrink: true }} /><TextField fullWidth label="End" type="time" value={values.sendWindowEnd ?? ""} onChange={pick(set, "sendWindowEnd")} InputLabelProps={{ shrink: true }} /></Stack>
-      <Typography color="text.secondary" fontSize="var(--fs-12)">Delivery pauses outside this window using each subscriber’s profile time zone.</Typography>
+      <Typography className="journey-field-label">{jt("Optional local send window")}</Typography>
+      <Stack direction="row" gap={1}><TextField fullWidth label={jt("Start")} type="time" value={values.sendWindowStart ?? ""} onChange={pick(set, "sendWindowStart")} InputLabelProps={{ shrink: true }} /><TextField fullWidth label={jt("End")} type="time" value={values.sendWindowEnd ?? ""} onChange={pick(set, "sendWindowEnd")} InputLabelProps={{ shrink: true }} /></Stack>
+      <Typography color="text.secondary" fontSize="var(--fs-12)">{jt("Delivery pauses outside this window using each subscriber’s profile time zone.")}</Typography>
     </Stack>
   );
 }
 function EventSettings({ values, set, events }: SettingProps & { events: Option[] }) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   return (
     <Stack gap={1.4}>
       <PanelSelect
-        label="Event"
-        placeholder={events.length ? "Select a tracked event" : "No tracked events yet"}
+        label={jt("Event")}
+        placeholder={events.length ? jt("Select a tracked event") : jt("No tracked events yet")}
         value={values.event ?? ""}
         onChange={pick(set, "event")}
       >
         {values.event && !events.some((event) => event.name === values.event) && (
-          <MenuItem value={values.event}>{values.event} (not recently tracked)</MenuItem>
+          <MenuItem value={values.event}>{values.event} ({german ? "nicht kürzlich erfasst" : "not recently tracked"})</MenuItem>
         )}
         {events.map((event) => (
           <MenuItem key={event.id} value={event.name}>
             <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2, width: "100%" }}>
               <Typography component="span">{event.name}</Typography>
-              <Typography component="span" color="text.secondary" fontSize="var(--fs-11)">{event.sources?.join(" · ")}</Typography>
+              <Typography component="span" color="text.secondary" fontSize="var(--fs-11)">{event.sources?.map((source) => german ? source.replace("Web SDK", "Web-SDK").replace("Mobile SDK", "Mobile-SDK") : source).join(" · ")}</Typography>
             </Box>
           </MenuItem>
         ))}
       </PanelSelect>
       <Typography color="text.secondary" fontSize="var(--fs-12)">
-        Subscribers who performed this event after entering the journey continue on the Yes path.
+        {jt("Subscribers who performed this event after entering the journey continue on the Yes path.")}
       </Typography>
     </Stack>
   );
 }
-const unitItems = [
+const unitItems = (german: boolean) => [
   <MenuItem key="minutes" value="minutes">
-    minute(s)
+    {german ? "Minute(n)" : "minute(s)"}
   </MenuItem>,
   <MenuItem key="hours" value="hours">
-    hour(s)
+    {german ? "Stunde(n)" : "hour(s)"}
   </MenuItem>,
   <MenuItem key="days" value="days">
-    day(s)
+    {german ? "Tag(e)" : "day(s)"}
   </MenuItem>,
 ];
 function WaitSettings({ values, set }: SettingProps) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   return (
     <Stack gap={1.4}>
       <Stack direction="row" gap={1}>
         <TextField
           fullWidth
-          label="Wait"
+          label={jt("Wait")}
           type="number"
           value={values.amount ?? "3"}
           onChange={pick(set, "amount")}
         />
         <TextField
           select
-          label="Unit"
+          label={jt("Unit")}
           fullWidth
           size="small"
           value={values.unit || "days"}
           onChange={pick(set, "unit")}
         >
-          {unitItems}
+          {unitItems(german)}
         </TextField>
       </Stack>
     </Stack>
@@ -2146,23 +2205,26 @@ function WaitSettings({ values, set }: SettingProps) {
 }
 /** How many variants the builder allows for this test. */
 function AbTestSettings({ values, set }: SettingProps) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   return (
     <Stack gap={1.6}>
       <Typography color="text.secondary" fontSize="var(--fs-13)">
-        Each user gets one variant, the same one every time, split evenly. Add variants with “Add variant” under the test.
+        {jt("Each user gets one variant, the same one every time, split evenly. Add variants with “Add variant” under the test.")}
       </Typography>
       <TextField
         select
         fullWidth
         size="small"
-        label="Number of variants"
-        helperText="“Add variant” stops at this number."
+        label={jt("Number of variants")}
+        helperText={jt("“Add variant” stops at this number.")}
         value={String(abMaxVariants(values))}
         onChange={pick(set, "maxVariants")}
       >
         {[2, 3, 4, 5].map((n) => (
           <MenuItem key={n} value={String(n)}>
-            {n} variants ({AB_LETTERS.slice(0, n).split("").join(", ")})
+            {n} {jt("variants")} ({AB_LETTERS.slice(0, n).split("").join(", ")})
           </MenuItem>
         ))}
       </TextField>
@@ -2170,45 +2232,51 @@ function AbTestSettings({ values, set }: SettingProps) {
   );
 }
 function SpecificTimeSettings({ values, set }: SettingProps) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   return (
     <Stack gap={1.4}>
       <TextField
         fullWidth
-        label="Send time"
+        label={jt("Send time")}
         type="time"
         value={values.time ?? "09:00"}
         onChange={pick(set, "time")}
-        helperText="Uses each subscriber’s profile time zone."
+        helperText={jt("Uses each subscriber’s profile time zone.")}
       />
     </Stack>
   );
 }
 function RepeatSettings({ values, set }: SettingProps) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   return (
     <Stack gap={1.4}>
       <Stack direction="row" gap={1}>
         <TextField
           fullWidth
-          label="Repeat count"
+          label={jt("Repeat count")}
           type="number"
           value={values.count ?? "5"}
           onChange={pick(set, "count")}
         />
         <TextField
           fullWidth
-          label="Interval"
+          label={jt("Interval")}
           type="number"
           value={values.interval ?? "1"}
           onChange={pick(set, "interval")}
         />
       </Stack>
       <PanelSelect
-        label="Unit"
-        placeholder="day(s)"
+        label={jt("Unit")}
+        placeholder={jt("day(s)")}
         value={values.unit || ""}
         onChange={pick(set, "unit")}
       >
-        {unitItems}
+        {unitItems(german)}
       </PanelSelect>
     </Stack>
   );
@@ -2226,6 +2294,9 @@ function ConditionSettings({
   matchMode: "any" | "all";
   setMatchMode: (mode: "any" | "all") => void;
 }) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   const options = conditionOptions(sourceType);
   const rules = values.length ? values.map((rule) => normalizeConditionRule(rule, sourceType)) : [options[0]];
   const choice = (mode: "any" | "all", title: string, description: string) => (
@@ -2257,29 +2328,28 @@ function ConditionSettings({
     <Stack gap={1.4}>
       <Box>
         <Typography className="journey-field-label">
-          Create a condition
+          {jt("Create a condition")}
         </Typography>
         <Typography color="text.secondary" fontSize="var(--fs-12)">
-          Add up to 5 conditions. Define whether any or all of them must be
-          applicable, for the condition to be met.
+          {jt("Add up to 5 conditions. Define whether any or all of them must be applicable, for the condition to be met.")}
         </Typography>
       </Box>
       <Stack gap={1}>
         {choice(
           "any",
-          "Any rule",
-          "Select one or a few conditions where ANY rule can match the criteria.",
+          jt("Any rule"),
+          jt("Select one or a few conditions where ANY rule can match the criteria."),
         )}
         {choice(
           "all",
-          "All rules",
-          "Select one or a few conditions where ALL rules must match the criteria.",
+          jt("All rules"),
+          jt("Select one or a few conditions where ALL rules must match the criteria."),
         )}
       </Stack>
       {rules.map((rule, index) => (
         <Box key={index} className="journey-condition-rule">
           <Typography fontWeight={500} fontSize="var(--fs-12)">
-            Condition {index + 1}
+            {jt("Condition")} {index + 1}
           </Typography>
           <PanelSelect
             value={rule}
@@ -2288,11 +2358,11 @@ function ConditionSettings({
               next[index] = String(event.target.value);
               onChange(next);
             }}
-            placeholder={options[0]}
+            placeholder={jt(options[0])}
           >
             {options.map((option) => (
               <MenuItem key={option} value={option}>
-                {option}
+                {jt(option)}
               </MenuItem>
             ))}
           </PanelSelect>
@@ -2304,18 +2374,19 @@ function ConditionSettings({
           onClick={() => onChange([...rules, options[0]])}
           sx={{ alignSelf: "flex-start", background: "#303846" }}
         >
-          + Add another condition
+          {jt("+ Add another condition")}
         </Button>
       )}
       <Box className="journey-condition-note">
-        <b>Important!</b> Conditions are checked immediately. Add a delay before
-        the condition to give subscribers time to receive and interact with the
-        message before deciding the next step.
+        <b>{jt("Important!")}</b> {jt("Conditions are checked immediately. Add a delay before the condition to give subscribers time to receive and interact with the message before deciding the next step.")}
       </Box>
     </Stack>
   );
 }
 function ExitSettings({ values, set }: SettingProps) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const jt = (value: string) => journeyText(value, german);
   const rules = [
     "Segment change",
     "Audience group change",
@@ -2333,19 +2404,19 @@ function ExitSettings({ values, set }: SettingProps) {
   return (
     <Stack gap={1.2}>
       <Box className="journey-exit-help">
-        Users leave the journey when they finish the path or match an exit rule.
+        {jt("Users leave the journey when they finish the path or match an exit rule.")}
       </Box>
-      <Typography className="journey-field-label">Exit when</Typography>
+      <Typography className="journey-field-label">{jt("Exit when")}</Typography>
       {rules.map((rule, index) => (
         <PanelSelect
           key={rule}
           label={rule}
-          placeholder={index % 3 === 0 ? "Yes" : "No"}
+          placeholder={index % 3 === 0 ? (german ? "Ja" : "Yes") : (german ? "Nein" : "No")}
           value={values[rule] || ""}
           onChange={pick(set, rule)}
         >
-          <MenuItem value="yes">Yes</MenuItem>
-          <MenuItem value="no">No</MenuItem>
+          <MenuItem value="yes">{german ? "Ja" : "Yes"}</MenuItem>
+          <MenuItem value="no">{german ? "Nein" : "No"}</MenuItem>
         </PanelSelect>
       ))}
     </Stack>

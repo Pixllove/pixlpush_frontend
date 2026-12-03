@@ -85,7 +85,7 @@ export default function DashboardFrame({
   const { language } = useTranslation();
   const german = language === "de";
   const renderedTitle = german
-    ? ({ Users: "Nutzer", Forms: "Formulare", Email: "E-Mail", "Push Notifications": "Push-Benachrichtigungen" }[title] ?? title)
+    ? ({ Users: "Nutzer", Forms: "Formulare", Email: "E-Mail", "Push Notifications": "Push-Benachrichtigungen", "Journey Automations": "Journey-Automatisierungen" }[title] ?? title)
     : title;
   useEffect(() => {
     setAppealFormOpen(false);
@@ -229,6 +229,8 @@ export default function DashboardFrame({
           ? "Erstelle, verwalte und verwende E-Mail-Inhalte für zukünftige Kampagnen und Journey-Automatisierungen."
           : german && description === "Send timely messages to the right users across their devices."
             ? "Sende zeitnahe Nachrichten an die richtigen Nutzer auf ihren Geräten."
+          : german && description === "Build behavior-aware journeys that keep users moving forward."
+            ? "Erstelle verhaltensbasierte Journeys, die Nutzer Schritt für Schritt weiterführen."
           : description).replace("PixlTrace", projectName)
       : description;
   return (
