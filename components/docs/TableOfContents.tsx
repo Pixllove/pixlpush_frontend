@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { Box, Stack, Typography } from "@mui/material";
 import { tokens } from "@/lib/theme";
+import { docsText, useDocsLanguage } from "./docs-i18n";
 
 export default function TableOfContents({ items }: { items: { id: string; label: string }[] }) {
+  const german = useDocsLanguage();
   const [active, setActive] = useState(items[0]?.id);
 
   useEffect(() => {
@@ -20,13 +22,13 @@ export default function TableOfContents({ items }: { items: { id: string; label:
     return () => observer.disconnect();
   }, [items]);
 
-  return <Box component="nav" aria-label="On this page">
-    <Typography component="h2" sx={{ color: tokens.textMuted, fontSize: "var(--fs-11)", fontWeight: 600, letterSpacing: "var(--ls-overline)", textTransform: "uppercase" }}>On this page</Typography>
+  return <Box component="nav" aria-label={docsText("On this page", german)}>
+    <Typography component="h2" sx={{ color: tokens.textMuted, fontSize: "var(--fs-11)", fontWeight: 600, letterSpacing: "var(--ls-overline)", textTransform: "uppercase" }}>{docsText("On this page", german)}</Typography>
     <Stack component="ul" sx={{ m: 0, mt: 1.25, p: 0, listStyle: "none", borderLeft: `1px solid ${tokens.border}` }}>
       {items.map((item) => {
         const current = active === item.id;
         return <li key={item.id}><Box component="a" href={`#${item.id}`} onClick={() => setActive(item.id)} aria-current={current ? "location" : undefined}
-          sx={{ display: "block", ml: "-1px", py: .75, px: 1.5, borderLeft: "2px solid", borderColor: current ? tokens.accent : "transparent", color: current ? tokens.accent : tokens.textSecondary, fontWeight: current ? 600 : 400, fontSize: "var(--fs-13)", lineHeight: 1.4, textDecoration: "none", transition: "color var(--pp-ease), border-color var(--pp-ease)", "&:hover": { color: tokens.text }, "&:focus-visible": { outline: `2px solid ${tokens.accent}`, outlineOffset: -2 } }}>{item.label}</Box></li>;
+          sx={{ display: "block", ml: "-1px", py: .75, px: 1.5, borderLeft: "2px solid", borderColor: current ? tokens.accent : "transparent", color: current ? tokens.accent : tokens.textSecondary, fontWeight: current ? 600 : 400, fontSize: "var(--fs-13)", lineHeight: 1.4, textDecoration: "none", transition: "color var(--pp-ease), border-color var(--pp-ease)", "&:hover": { color: tokens.text }, "&:focus-visible": { outline: `2px solid ${tokens.accent}`, outlineOffset: -2 } }}>{docsText(item.label, german)}</Box></li>;
       })}
     </Stack>
   </Box>;

@@ -12,6 +12,7 @@ import { abbreviationTracker, expandAbbreviation } from '@emmetio/codemirror6-pl
 import { syntax, tokenize, type Token } from '@/components/docs/CodeBlock';
 import SidePanel from '@/components/dashboard/SidePanel';
 import { CodeFrame } from './FormRenderer';
+import { useFormText } from './i18n';
 
 /*
  * A small HTML editor for the Custom code block: a native textarea over a highlighted copy of the
@@ -142,6 +143,7 @@ function Surface({ value, onChange, minHeight, label, onRun, onFormat }: { value
 }
 
 function Toolbar({ value, expanded, onExpand, onFormat, formatError }: { value: string; expanded?: boolean; onExpand: () => void; onFormat: () => void; formatError: string }) {
+  const { ft } = useFormText();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -157,28 +159,30 @@ function Toolbar({ value, expanded, onExpand, onFormat, formatError }: { value: 
       <CodeRounded sx={{ fontSize: 16, color: syntax.accent }} />
       <Typography component="span" className="pp-code-bar-title">custom.html</Typography>
       <Box sx={{ flex: 1 }} />
-      <Tooltip title={formatError || 'Format code · Shift+Alt+F'}>
-        <IconButton size="small" aria-label="Format code" onClick={onFormat} sx={{ color: formatError ? '#ff8a80' : 'inherit' }}><AutoFixHighRounded /></IconButton>
+      <Tooltip title={formatError || `${ft('Format code')} · Shift+Alt+F`}>
+        <IconButton size="small" aria-label={ft('Format code')} onClick={onFormat} sx={{ color: formatError ? '#ff8a80' : 'inherit' }}><AutoFixHighRounded /></IconButton>
       </Tooltip>
-      <Tooltip title={copied ? 'Copied' : 'Copy code'}><IconButton size="small" aria-label="Copy code" onClick={copy} sx={{ color: 'inherit' }}>{copied ? <CheckRounded /> : <ContentCopyRounded />}</IconButton></Tooltip>
-      <Tooltip title={expanded ? 'Close full editor' : 'Open full editor with live preview'}>
-        <IconButton size="small" aria-label={expanded ? 'Close full editor' : 'Open full editor'} onClick={onExpand} sx={{ color: 'inherit' }}>{expanded ? <CloseFullscreenRounded /> : <OpenInFullRounded />}</IconButton>
+      <Tooltip title={copied ? ft('Copied') : ft('Copy code')}><IconButton size="small" aria-label={ft('Copy code')} onClick={copy} sx={{ color: 'inherit' }}>{copied ? <CheckRounded /> : <ContentCopyRounded />}</IconButton></Tooltip>
+      <Tooltip title={expanded ? ft('Close full editor') : ft('Open full editor with live preview')}>
+        <IconButton size="small" aria-label={expanded ? ft('Close full editor') : ft('Open full editor')} onClick={onExpand} sx={{ color: 'inherit' }}>{expanded ? <CloseFullscreenRounded /> : <OpenInFullRounded />}</IconButton>
       </Tooltip>
     </Stack>
   );
 }
 
 function StatusBar({ value, compact }: { value: string; compact?: boolean }) {
+  const { ft } = useFormText();
   return (
     <Stack direction="row" justifyContent="space-between" className="pp-code-status" sx={{ background: syntax.header, color: syntax.muted }}>
       <span>{value.split('\n').length} ln · {value.length.toLocaleString()} / 10,000</span>
-      {!compact && <span className="pp-code-hint">Type div → Enter · Emmet div.card + Tab · Shift+Alt+F format</span>}
+      {!compact && <span className="pp-code-hint">{ft('Type div → Enter · Emmet div.card + Tab · Shift+Alt+F format')}</span>}
     </Stack>
   );
 }
 
 /** Custom HTML editor with a compact inspector view and a focused, live-preview workspace. */
 export default function CodeEditor({ value: saved, onChange: save }: { value: string; onChange: (value: string) => void }) {
+  const { ft } = useFormText();
   const [expanded, setExpanded] = useState(false);
   const [previewRun, setPreviewRun] = useState(0);
   const [orientation, setOrientation] = useState<'split' | 'stacked'>('split');
@@ -218,7 +222,7 @@ export default function CodeEditor({ value: saved, onChange: save }: { value: st
     <>
       <Box className="pp-code-editor" sx={{ borderColor: syntax.line }} onBlur={flush}>
         <Toolbar value={value} onFormat={format} formatError={formatError} onExpand={() => setExpanded(true)} />
-        <Box className="pp-code-scroll is-compact"><Surface value={value} onChange={onChange} minHeight="96px" label="Custom HTML code" onFormat={format} /></Box>
+        <Box className="pp-code-scroll is-compact"><Surface value={value} onChange={onChange} minHeight="96px" label={ft('Custom HTML code')} onFormat={format} /></Box>
         <StatusBar value={value} compact />
       </Box>
       <Button
@@ -229,34 +233,34 @@ export default function CodeEditor({ value: saved, onChange: save }: { value: st
         startIcon={<OpenInFullRounded />}
         onClick={() => { flush(); setExpanded(true); }}
       >
-        Open code editor
+        {ft('Open code editor')}
       </Button>
-      <Typography className="pp-form-hint" sx={{ mt: 1, textAlign: 'center' }}>Opens a bigger editor with a live preview, so you can see your changes as you type.</Typography>
+      <Typography className="pp-form-hint" sx={{ mt: 1, textAlign: 'center' }}>{ft('Opens a bigger editor with a live preview, so you can see your changes as you type.')}</Typography>
       <Box className="pp-code-help">
-        <Typography className="pp-code-help-title">How it works</Typography>
-        <Typography className="pp-form-hint">1. Click <strong>Open code editor</strong> above.</Typography>
-        <Typography className="pp-form-hint">2. Paste the HTML you were given, or write your own. Buttons, links, forms and scripts all work.</Typography>
-        <Typography className="pp-form-hint">3. Close the editor. Your changes save automatically.</Typography>
-        <Typography className="pp-form-hint">Your code runs separately from your website, so it can&apos;t break the rest of the page.</Typography>
+        <Typography className="pp-code-help-title">{ft('How it works')}</Typography>
+        <Typography className="pp-form-hint">{ft('1. Click Open code editor above.')}</Typography>
+        <Typography className="pp-form-hint">{ft('2. Paste the HTML you were given, or write your own. Buttons, links, forms and scripts all work.')}</Typography>
+        <Typography className="pp-form-hint">{ft('3. Close the editor. Your changes save automatically.')}</Typography>
+        <Typography className="pp-form-hint">{ft("Your code runs separately from your website, so it can't break the rest of the page.")}</Typography>
       </Box>
 
       <SidePanel
         open={expanded}
         onClose={() => { flush(); setExpanded(false); }}
-        eyebrow="Custom HTML editor"
-        title="Custom code"
-        label="Custom code editor"
-        closeLabel="Close code editor"
+        eyebrow={ft('Custom HTML editor')}
+        title={ft('Custom code')}
+        label={ft('Custom code editor')}
+        closeLabel={ft('Close code editor')}
         width={{ xs: '100%', sm: 'min(96vw, 1480px)' }}
         zIndex={1400}
         className="pp-code-dialog"
       >
-        <Typography className="pp-code-dialog-subtitle">Edit your HTML and see how it appears in the form.</Typography>
+        <Typography className="pp-code-dialog-subtitle">{ft('Edit your HTML and see how it appears in the form.')}</Typography>
         <Box className={`pp-code-dialog-grid${orientation === 'stacked' ? ' is-stacked' : ''}`}>
           <Box className="pp-code-workspace-pane">
             <Box className="pp-code-pane-heading">
-              <Typography className="pp-code-pane-title"><CodeRounded /> Code</Typography>
-              <Stack direction="row" alignItems="center" gap={1}>
+              <Typography className="pp-code-pane-title"><CodeRounded /> {ft('Code')}</Typography>
+                <Stack direction="row" alignItems="center" gap={1}>
                 <Typography className="pp-code-pane-note">HTML · CSS · JavaScript</Typography>
                 <Tooltip title={orientation === 'split' ? 'Stack preview below code' : 'Show code and preview side by side'}>
                   <IconButton
@@ -272,17 +276,17 @@ export default function CodeEditor({ value: saved, onChange: save }: { value: st
             </Box>
             <Box className="pp-code-editor is-large" sx={{ borderColor: syntax.line }}>
               <Toolbar value={value} onFormat={format} formatError={formatError} expanded onExpand={() => { flush(); setExpanded(false); }} />
-              <Box className="pp-code-scroll"><Surface value={value} onChange={onChange} minHeight="100%" label="Custom HTML code" onRun={runPreview} onFormat={format} /></Box>
+              <Box className="pp-code-scroll"><Surface value={value} onChange={onChange} minHeight="100%" label={ft('Custom HTML code')} onRun={runPreview} onFormat={format} /></Box>
               <StatusBar value={value} />
             </Box>
           </Box>
           <Box className="pp-code-preview">
             <Box className="pp-code-pane-heading">
-              <Typography className="pp-code-pane-title"><VisibilityRounded /> Live preview</Typography>
+              <Typography className="pp-code-pane-title"><VisibilityRounded /> {ft('Live preview')}</Typography>
               <Stack direction="row" alignItems="center" gap={1}>
-                <Typography className="pp-code-pane-note">Updates as you type</Typography>
-                <Tooltip title="Run the current code in the preview · Ctrl/⌘ + Alt + R">
-                  <Button className="pp-code-run-button" variant="contained" size="small" startIcon={<PlayArrowRounded />} onClick={runPreview}>Run preview</Button>
+                <Typography className="pp-code-pane-note">{ft('Updates as you type')}</Typography>
+                <Tooltip title={`${ft('Run the current code in the preview')} · Ctrl/⌘ + Alt + R`}>
+                  <Button className="pp-code-run-button" variant="contained" size="small" startIcon={<PlayArrowRounded />} onClick={runPreview}>{ft('Run preview')}</Button>
                 </Tooltip>
               </Stack>
             </Box>
@@ -290,8 +294,8 @@ export default function CodeEditor({ value: saved, onChange: save }: { value: st
               {value.trim() ? <CodeFrame key={previewRun} html={value} editor={false} /> : (
                 <Box className="pp-code-preview-empty">
                   <CodeRounded />
-                  <Typography fontWeight={600}>Your preview will appear here</Typography>
-                  <Typography>Paste or write some HTML to see it in your form.</Typography>
+                  <Typography fontWeight={600}>{ft('Your preview will appear here')}</Typography>
+                  <Typography>{ft('Paste or write some HTML to see it in your form.')}</Typography>
                 </Box>
               )}
             </Box>

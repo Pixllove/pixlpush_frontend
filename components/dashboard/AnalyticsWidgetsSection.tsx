@@ -72,6 +72,23 @@ import { accountGreetingName } from "@/lib/auth/display-name";
 import { analyticsErrorCategory, trackWebsiteEvent } from "@/lib/analytics/events";
 import SegmentedTabs from "./SegmentedTabs";
 import { Sparkline, TrendChart } from "./analytics/Charts";
+import { useTranslation } from "@/components/i18n/LanguageProvider";
+
+type Translate = (key: string, variables?: Record<string, string | number>) => string;
+const analyticsText = (t: Translate, key: string, fallback?: string, variables?: Record<string, string | number>) => {
+  const fullKey = `dashboard.analytics.${key}`;
+  const value = t(fullKey, variables);
+  return value === fullKey ? (fallback ?? key) : value;
+};
+const widgetText = (t: Translate, id: AnalyticsWidgetId, field: "title" | "description", fallback: string) => analyticsText(t, `widgets.${id}.${field}`, fallback);
+const metricLabelKey: Record<string, string> = {
+  "Reachable users": "reachableUsers",
+  "Email sends": "emailSends",
+  "Push sends": "pushSends",
+  "Email open rate": "emailOpenRate",
+  "Push click rate": "pushClickRate",
+  "Events received": "eventsReceived",
+};
 type RangeDays = AnalyticsRange;
 type Kpi = { label: string; value: string; delta: string; direction: "up" | "down" | "flat"; spark: number[] };
 type AnalyticsView = {
@@ -130,15 +147,18 @@ function Bars({ heights, peak }: { heights: number[]; peak?: number }) {
 
 /** A label, a value and a track filled to `share` (the value itself when it is already a percentage). */
 function Meters({ rows }: { rows: Array<[name: string, value: string, share?: string]> }) {
-  return <Box className="analytics-meters">{rows.length ? rows.map(([name, value, share = value]) => <Box key={name}><Stack direction="row" justifyContent="space-between" gap={2}><span>{name}</span><b>{value}</b></Stack><Box className="analytics-meter-track"><i style={{ width: share }} /></Box></Box>) : <Typography color="text.secondary">No data for this period.</Typography>}</Box>;
+  const { t } = useTranslation();
+  return <Box className="analytics-meters">{rows.length ? rows.map(([name, value, share = value]) => <Box key={name}><Stack direction="row" justifyContent="space-between" gap={2}><span>{name}</span><b>{value}</b></Stack><Box className="analytics-meter-track"><i style={{ width: share }} /></Box></Box>) : <Typography color="text.secondary">{analyticsText(t, "noData")}</Typography>}</Box>;
 }
 
 function Rows({ rows }: { rows: Array<[name: string, value: string]> }) {
-  return <Box className="analytics-widget-body analytics-rows">{rows.length ? rows.map(([name, value]) => <Stack direction="row" justifyContent="space-between" gap={2} key={name}><span>{name}</span><b>{value}</b></Stack>) : <Typography color="text.secondary">No data for this period.</Typography>}</Box>;
+  const { t } = useTranslation();
+  return <Box className="analytics-widget-body analytics-rows">{rows.length ? rows.map(([name, value]) => <Stack direction="row" justifyContent="space-between" gap={2} key={name}><span>{name}</span><b>{value}</b></Stack>) : <Typography color="text.secondary">{analyticsText(t, "noData")}</Typography>}</Box>;
 }
 
 /** The ring's segments are drawn by `variant` in the design layer, in the same series order as `rows`. */
 function Donut({ variant, total, caption, rows, shares }: { variant: "channels" | "devices"; total: string; caption: string; rows: Array<[name: string, value: string, series: 1 | 2 | 3]>; shares: number[] }) {
+  const { t } = useTranslation();
   const safeShares = shares.map((share) => Number.isFinite(share) && share > 0 ? share : 0);
   const sum = safeShares.reduce((value, share) => value + share, 0);
   let start = 0;
@@ -149,7 +169,7 @@ function Donut({ variant, total, caption, rows, shares }: { variant: "channels" 
     return stop;
   });
   const gradient = stops.length && sum ? `conic-gradient(${stops.join(", ")}, var(--pp-subtle) ${start}% 100%)` : "var(--pp-subtle)";
-  return <Box className="analytics-widget-body analytics-donut-row"><Box className={`analytics-donut is-${variant}`} style={{ background: gradient }}><span>{total}<small>{caption}</small></span></Box><Stack gap={1}>{rows.length ? rows.map(([name, value, series]) => <Stack direction="row" justifyContent="space-between" gap={3} key={name}><span className={`pp-legend pp-series-${series}`}>{name}</span><b>{value}</b></Stack>) : <Typography color="text.secondary">No data for this period.</Typography>}</Stack></Box>;
+  return <Box className="analytics-widget-body analytics-donut-row"><Box className={`analytics-donut is-${variant}`} style={{ background: gradient }}><span>{total}<small>{caption}</small></span></Box><Stack gap={1}>{rows.length ? rows.map(([name, value, series]) => <Stack direction="row" justifyContent="space-between" gap={3} key={name}><span className={`pp-legend pp-series-${series}`}>{name}</span><b>{value}</b></Stack>) : <Typography color="text.secondary">{analyticsText(t, "noData")}</Typography>}</Stack></Box>;
 }
 
 function PickerLine() {
@@ -157,25 +177,27 @@ function PickerLine() {
 }
 
 function PickerLocations() {
-  const rows: Array<[string, string, string]> = [["🇺🇸 United States", "54%", "54%"], ["🇬🇧 United Kingdom", "21%", "21%"], ["🇮🇳 India", "15%", "15%"], ["🇮🇩 Indonesia", "10%", "10%"]];
+  const { t } = useTranslation();
+  const rows: Array<[string, string, string]> = [[`🇺🇸 ${analyticsText(t, "countries.unitedStates", "United States")}`, "54%", "54%"], [`🇬🇧 ${analyticsText(t, "countries.unitedKingdom", "United Kingdom")}`, "21%", "21%"], [`🇮🇳 ${analyticsText(t, "countries.india", "India")}`, "15%", "15%"], [`🇮🇩 ${analyticsText(t, "countries.indonesia", "Indonesia")}`, "10%", "10%"]];
   return <Box className="analytics-widget-body analytics-country-layout"><WorldMap rows={[{ label: "United States", count: 54 }, { label: "United Kingdom", count: 21 }, { label: "India", count: 15 }, { label: "Indonesia", count: 10 }]} /><Box className="analytics-picker-location-list">{rows.map(([label, value, share]) => <Box key={label}><Stack direction="row" justifyContent="space-between" gap={1}><span>{label}</span><b>{value}</b></Stack><Box className="analytics-meter-track"><i style={{ width: share }} /></Box></Box>)}</Box></Box>;
 }
 
 function PickerPreview({ config }: { config: WidgetConfig }) {
+  const { t } = useTranslation();
   switch (config.id) {
-    case "reachable_audience": return <Box className="analytics-widget-body"><Headline value="42,320" trend="Users contactable by email or push" /><Meters rows={[["Email only", "18,420", "44%"], ["Push only", "12,860", "30%"], ["Both channels", "11,040", "26%"]]} /></Box>;
-    case "channel_performance": return <Donut variant="channels" total="86.5%" caption="delivered" rows={[["Email", "64.2%", 1], ["Push", "22.3%", 2]]} shares={[64.2, 22.3]} />;
-    case "retention_pulse": return <Box className="analytics-widget-body"><Headline value="+8.7%" trend="↗ 8.7% vs last period" /><Bars heights={[25, 32, 29, 42, 37, 51, 48, 61]} /></Box>;
-    case "lifecycle_health": return <Box className="analytics-widget-body"><Headline value="4 stages" trend="Users by lifecycle stage" /><Meters rows={[["New", "8,240", "32%"], ["Activated", "6,180", "24%"], ["Engaged", "7,450", "29%"], ["At risk", "3,120", "12%"]]} /></Box>;
-    case "top_campaigns": return <Rows rows={[["Spring reactivation", "42.8%"], ["Product education", "36.4%"], ["Weekly digest", "29.1%"]]} />;
+    case "reachable_audience": return <Box className="analytics-widget-body"><Headline value="42,320" trend={analyticsText(t, "usersContactable")} /><Meters rows={[[analyticsText(t, "emailOnly"), "18,420", "44%"], [analyticsText(t, "pushOnly"), "12,860", "30%"], [analyticsText(t, "bothChannels"), "11,040", "26%"]]} /></Box>;
+    case "channel_performance": return <Donut variant="channels" total="86.5%" caption={analyticsText(t, "deliveredLower")} rows={[["Email", "64.2%", 1], ["Push", "22.3%", 2]]} shares={[64.2, 22.3]} />;
+    case "retention_pulse": return <Box className="analytics-widget-body"><Headline value="+8.7%" trend={`↗ 8.7% ${analyticsText(t, "lastPeriod")}`} /><Bars heights={[25, 32, 29, 42, 37, 51, 48, 61]} /></Box>;
+    case "lifecycle_health": return <Box className="analytics-widget-body"><Headline value={`4 ${analyticsText(t, "stages")}`} trend={analyticsText(t, "usersByLifecycle")} /><Meters rows={[["New", "8,240", "32%"], ["Activated", "6,180", "24%"], ["Engaged", "7,450", "29%"], ["At risk", "3,120", "12%"]]} /></Box>;
+    case "top_campaigns": return <Rows rows={[[analyticsText(t, "sampleCampaigns.spring", "Spring reactivation"), "42.8%"], [analyticsText(t, "sampleCampaigns.education", "Product education"), "36.4%"], [analyticsText(t, "sampleCampaigns.digest", "Weekly digest"), "29.1%"]]} />;
     case "live_activity": return <Rows rows={[["purchase_completed", "1,284"], ["session_started", "982"], ["onboarding_done", "641"]]} />;
-    case "churn_risk": return <Box className="analytics-widget-body"><Headline value="5,215" trend="Users inactive for 14+ days" warn /><Bars heights={[28, 32, 36, 35, 45, 49, 55, 62]} /></Box>;
-    case "journey_performance": return <Box className="analytics-widget-body"><Headline value="68.4%" trend="↗ 12.4% vs last period" /><Bars heights={[34, 42, 38, 55, 47, 64, 60, 78]} /></Box>;
-    case "sessions_overview": return <Box className="analytics-widget-body"><Headline value="388" trend="↗ 12% vs last period" aside={<Chip size="small" label="Last 7 days" />} /><PickerLine /></Box>;
-    case "most_active_users": return <Box className="analytics-widget-body"><Headline value="1,684" trend="↗ 12% active users" /><Bars heights={[38, 49, 26, 42, 55, 82, 46]} peak={5} /></Box>;
+    case "churn_risk": return <Box className="analytics-widget-body"><Headline value="5,215" trend={analyticsText(t, "inactive14Days")} warn /><Bars heights={[28, 32, 36, 35, 45, 49, 55, 62]} /></Box>;
+    case "journey_performance": return <Box className="analytics-widget-body"><Headline value="68.4%" trend={`↗ 12.4% ${analyticsText(t, "lastPeriod")}`} /><Bars heights={[34, 42, 38, 55, 47, 64, 60, 78]} /></Box>;
+    case "sessions_overview": return <Box className="analytics-widget-body"><Headline value="388" trend={`↗ 12% ${analyticsText(t, "activeUsers")}`} aside={<Chip size="small" label={analyticsText(t, "lastDays", "Last 7 days", { days: 7 })} />} /><PickerLine /></Box>;
+    case "most_active_users": return <Box className="analytics-widget-body"><Headline value="1,684" trend={`↗ 12% ${analyticsText(t, "activeUsers")}`} /><Bars heights={[38, 49, 26, 42, 55, 82, 46]} peak={5} /></Box>;
     case "top_locations": return <PickerLocations />;
-    case "sessions_by_devices": return <Donut variant="devices" total="5,388" caption="sessions" rows={[["Desktop", "4,089", 1], ["Mobile", "1,149", 2], ["Tablet", "150", 3]]} shares={[4089, 1149, 150]} />;
-    default: return <Box className="analytics-widget-body"><Headline value={config.preview} trend="Preview" /><Bars heights={[24, 34, 28, 42, 36, 50, 44, 58]} /></Box>;
+    case "sessions_by_devices": return <Donut variant="devices" total="5,388" caption={analyticsText(t, "sessions")} rows={[["Desktop", "4,089", 1], ["Mobile", "1,149", 2], ["Tablet", "150", 3]]} shares={[4089, 1149, 150]} />;
+    default: return <Box className="analytics-widget-body"><Headline value={config.preview} trend={analyticsText(t, "preview", "Preview")} /><Bars heights={[24, 34, 28, 42, 36, 50, 44, 58]} /></Box>;
   }
 }
 
@@ -198,12 +220,13 @@ const countryCoordinates: Record<string, { lon: number; lat: number }> = {
  * marker is placed from its longitude and latitude on the same grid and grows with its share.
  */
 function WorldMap({ rows }: { rows: Array<Record<string, unknown>> }) {
+  const { t } = useTranslation();
   const markers = rows.map((row) => {
     const label = textData(row.label);
     const position = countryCoordinates[label];
     return position ? { label, count: numberData(row.count), ...position } : null;
   }).filter((marker): marker is { label: string; count: number; lon: number; lat: number } => Boolean(marker));
-  return <Box className="analytics-country-map" role="img" aria-label={`World map of users by country: ${rows.map((row) => `${textData(row.label)} ${whole.format(numberData(row.count))}`).join(", ")}`}><Box className="analytics-world"><i className="analytics-world-land" />{markers.map(({ label, count, lon, lat }) => <i className="analytics-world-dot" key={label} style={{ left: `${((lon + 180) / 360) * 100}%`, top: `${((84 - lat) / 142) * 100}%`, width: 8 + Math.min(16, count / 10), height: 8 + Math.min(16, count / 10) }} />)}</Box></Box>;
+  return <Box className="analytics-country-map" role="img" aria-label={`${analyticsText(t, "worldMapUsers")}: ${rows.map((row) => `${textData(row.label)} ${whole.format(numberData(row.count))}`).join(", ")}`}><Box className="analytics-world"><i className="analytics-world-land" />{markers.map(({ label, count, lon, lat }) => <i className="analytics-world-dot" key={label} style={{ left: `${((lon + 180) / 360) * 100}%`, top: `${((84 - lat) / 142) * 100}%`, width: 8 + Math.min(16, count / 10), height: 8 + Math.min(16, count / 10) }} />)}</Box></Box>;
 }
 
 const objectData = (data: unknown): Record<string, unknown> => data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : {};
@@ -216,30 +239,33 @@ const textData = (value: unknown, fallback = "Unknown") => typeof value === "str
 const displayData = (value: unknown) => typeof value === "number" ? whole.format(numberData(value)) : textData(value, "Not available");
 
 function WidgetPreview({ config, data, compact = false }: { config: WidgetConfig; data?: unknown; compact?: boolean }) {
+  const { t } = useTranslation();
   // Picker previews are illustrative; once added, the card below is always rendered from the API payload.
   if (compact) return <Box className="analytics-picker-preview-match" aria-hidden="true"><PickerPreview config={config} /></Box>;
   const payload = objectData(data);
   const rows = arrayData(data);
   switch (config.id) {
-    case "reachable_audience": return <Box className="analytics-widget-body"><Headline value={whole.format(numberData(payload.reachable))} trend={`${whole.format(numberData(payload.total))} total users`} /><Meters rows={[["Email only", whole.format(numberData(payload.emailOnly))], ["Push only", whole.format(numberData(payload.pushOnly))], ["Both", whole.format(numberData(payload.both))]]} /></Box>;
-    case "channel_performance": { const email = objectData(payload.email); const push = objectData(payload.push); const emailSent = numberData(email.sent); const pushSent = numberData(push.sent); const total = emailSent + pushSent; return <Donut variant="channels" total={whole.format(total)} caption="messages" rows={[["Email", whole.format(emailSent), 1], ["Push", whole.format(pushSent), 2]]} shares={[emailSent, pushSent]} />; }
-    case "retention_pulse": { if (!rows.length) return <Rows rows={[]} />; const latest = rows.at(-1) ?? {}; return <Box className="analytics-widget-body"><Headline value={percent(numberData(latest.day7))} trend={`${rows.length} retention cohorts`} /><Bars heights={rows.slice(-8).map((row) => Math.max(8, Math.min(100, numberData(row.day7))))} /></Box>; }
+    case "reachable_audience": return <Box className="analytics-widget-body"><Headline value={whole.format(numberData(payload.reachable))} trend={`${whole.format(numberData(payload.total))} ${analyticsText(t, "totalUsers")}`} /><Meters rows={[[analyticsText(t, "emailOnly"), whole.format(numberData(payload.emailOnly))], [analyticsText(t, "pushOnly"), whole.format(numberData(payload.pushOnly))], [analyticsText(t, "both"), whole.format(numberData(payload.both))]]} /></Box>;
+    case "channel_performance": { const email = objectData(payload.email); const push = objectData(payload.push); const emailSent = numberData(email.sent); const pushSent = numberData(push.sent); const total = emailSent + pushSent; return <Donut variant="channels" total={whole.format(total)} caption={analyticsText(t, "messages")} rows={[["Email", whole.format(emailSent), 1], ["Push", whole.format(pushSent), 2]]} shares={[emailSent, pushSent]} />; }
+    case "retention_pulse": { if (!rows.length) return <Rows rows={[]} />; const latest = rows.at(-1) ?? {}; return <Box className="analytics-widget-body"><Headline value={percent(numberData(latest.day7))} trend={`${rows.length} ${analyticsText(t, "retentionCohorts")}`} /><Bars heights={rows.slice(-8).map((row) => Math.max(8, Math.min(100, numberData(row.day7))))} /></Box>; }
     case "lifecycle_health": return <Box className="analytics-widget-body"><Meters rows={rows.slice(0, 5).map((row) => [textData(row.name), whole.format(numberData(row.users))])} /></Box>;
     case "top_campaigns": return <Rows rows={rows.slice(0, 4).map((row) => [textData(row.name), percent(numberData(row.engagementRate))])} />;
     case "live_activity": return <Rows rows={rows.slice(0, 4).map((row) => [textData(row.name), whole.format(numberData(row.count))])} />;
-    case "churn_risk": { const signals = arrayData(payload.signals); if (!signals.length && !Object.keys(payload).length) return <Rows rows={[]} />; return <Box className="analytics-widget-body"><Headline value={whole.format(numberData(payload.atRisk))} trend={`${whole.format(numberData(payload.inactive14d))} inactive for 14+ days`} warn /><Bars heights={signals.map((row) => Math.max(8, Math.min(100, numberData(row.users))))} /></Box>; }
+    case "churn_risk": { const signals = arrayData(payload.signals); if (!signals.length && !Object.keys(payload).length) return <Rows rows={[]} />; return <Box className="analytics-widget-body"><Headline value={whole.format(numberData(payload.atRisk))} trend={`${whole.format(numberData(payload.inactive14d))} ${analyticsText(t, "inactive14Days")}`} warn /><Bars heights={signals.map((row) => Math.max(8, Math.min(100, numberData(row.users))))} /></Box>; }
     case "journey_performance": { const journeys = arrayData(payload.items); return <Rows rows={journeys.slice(0, 4).map((row) => [textData(row.name), percent(numberData(row.completionRate))])} />; }
-    case "sessions_overview": return <Box className="analytics-widget-body"><Headline value={whole.format(numberData(payload.sessions))} trend={`${whole.format(numberData(payload.activeUsers))} active users`} /><Bars heights={[numberData(payload.events), numberData(payload.sessions), numberData(payload.activeUsers)].map((value) => Math.max(8, Math.min(100, value)))} /></Box>;
-    case "most_active_users": return <Rows rows={rows.slice(0, 4).map((row) => [textData(row.id), `${whole.format(numberData(row.sessions))} sessions`])} />;
+    case "sessions_overview": return <Box className="analytics-widget-body"><Headline value={whole.format(numberData(payload.sessions))} trend={`${whole.format(numberData(payload.activeUsers))} ${analyticsText(t, "activeUsers")}`} /><Bars heights={[numberData(payload.events), numberData(payload.sessions), numberData(payload.activeUsers)].map((value) => Math.max(8, Math.min(100, value)))} /></Box>;
+    case "most_active_users": return <Rows rows={rows.slice(0, 4).map((row) => [textData(row.id), `${whole.format(numberData(row.sessions))} ${analyticsText(t, "sessions")}`])} />;
     case "top_locations": return <Box className="analytics-widget-body analytics-country-layout"><WorldMap rows={rows.slice(0, 4)} /><Meters rows={rows.slice(0, 4).map((row) => [textData(row.label), whole.format(numberData(row.count))])} /></Box>;
-    case "sessions_by_devices": { const deviceRows = rows.slice(0, 3); const counts = deviceRows.map((row) => numberData(row.count)); return <Donut variant="devices" total={whole.format(counts.reduce((sum, count) => sum + count, 0))} caption="sessions" rows={deviceRows.map((row, index) => [textData(row.label), whole.format(numberData(row.count)), (index + 1) as 1 | 2 | 3])} shares={counts} />; }
+    case "sessions_by_devices": { const deviceRows = rows.slice(0, 3); const counts = deviceRows.map((row) => numberData(row.count)); return <Donut variant="devices" total={whole.format(counts.reduce((sum, count) => sum + count, 0))} caption={analyticsText(t, "sessions")} rows={deviceRows.map((row, index) => [textData(row.label), whole.format(numberData(row.count)), (index + 1) as 1 | 2 | 3])} shares={counts} />; }
     default: { const genericRows = rows.length ? rows.slice(0, 5).map((row) => { const [key, value] = Object.entries(row).find(([, item]) => typeof item === "number" || typeof item === "string") ?? ["Data", "0"]; return [textData(key, "Data"), displayData(value)] as [string, string]; }) : Object.entries(payload).filter(([, value]) => typeof value === "number" || typeof value === "string").slice(0, 5).map(([key, value]) => [key, displayData(value)] as [string, string]); return <Rows rows={genericRows} />; }
   }
 }
 
 function WidgetCard({ config, data, onRemove, removing }: { config: WidgetConfig; data: unknown; onRemove: () => void; removing: boolean }) {
+  const { t } = useTranslation();
   const Icon = config.icon;
-  return <Card className="analytics-widget-card"><Stack direction="row" alignItems="flex-start" justifyContent="space-between" gap={1}><Stack direction="row" alignItems="center" gap={1.25}><Box className="analytics-widget-icon"><Icon fontSize="small" /></Box><Box><Typography className="analytics-widget-title">{config.title}</Typography><Typography className="analytics-widget-description">{config.description}</Typography></Box></Stack><IconButton className="analytics-widget-remove" size="small" onClick={onRemove} disabled={removing} aria-label={`Remove ${config.title}`}><CloseRounded fontSize="small" /></IconButton></Stack><WidgetPreview config={config} data={data} /></Card>;
+  const title = widgetText(t, config.id, "title", config.title);
+  return <Card className="analytics-widget-card"><Stack direction="row" alignItems="flex-start" justifyContent="space-between" gap={1}><Stack direction="row" alignItems="center" gap={1.25}><Box className="analytics-widget-icon"><Icon fontSize="small" /></Box><Box><Typography className="analytics-widget-title">{title}</Typography><Typography className="analytics-widget-description">{widgetText(t, config.id, "description", config.description)}</Typography></Box></Stack><IconButton className="analytics-widget-remove" size="small" onClick={onRemove} disabled={removing} aria-label={analyticsText(t, "remove", `Remove ${title}`, { name: title })}><CloseRounded fontSize="small" /></IconButton></Stack><WidgetPreview config={config} data={data} /></Card>;
 }
 
 const RANGES: RangeDays[] = [7, 30, 90];
@@ -342,14 +368,16 @@ function analyticsViewFromApi(overview: AnalyticsOverview | null, campaigns: Ana
 }
 
 function KpiCard({ kpi, range, loading }: { kpi: Kpi; range: RangeDays; loading: boolean }) {
+  const { t } = useTranslation();
+  const label = analyticsText(t, metricLabelKey[kpi.label] ?? kpi.label, kpi.label);
   return (
     <Card className="pp-stat">
-      <Typography variant="body2" color="text.secondary">{kpi.label}</Typography>
+      <Typography variant="body2" color="text.secondary">{label}</Typography>
       <Box className="pp-stat-row">
         {loading ? <Skeleton variant="rounded" width={112} height={36} /> : <span className="pp-stat-value">{kpi.value}</span>}
         {loading ? <Skeleton variant="rounded" width={96} height={32} /> : <Sparkline values={kpi.spark} />}
       </Box>
-      {loading ? <Skeleton variant="rounded" width={168} height={18} /> : <p className={`pp-stat-delta is-${kpi.direction}`}>{deltaIcon[kpi.direction]}<b>{kpi.delta}</b> vs previous {range} days</p>}
+      {loading ? <Skeleton variant="rounded" width={168} height={18} /> : <p className={`pp-stat-delta is-${kpi.direction}`}>{deltaIcon[kpi.direction]}<b>{kpi.delta === "No previous data" ? analyticsText(t, "noPreviousData") : kpi.delta}</b> {analyticsText(t, "previousDays", undefined, { days: range })}</p>}
     </Card>
   );
 }
@@ -358,14 +386,16 @@ const displayCount = (value: unknown) => whole.format(numberData(value));
 const displayDate = (value: string | null | undefined) => value ? formatUserDateTime(value) : "Not available";
 
 function DeliveryHistoryTable({ email, rows }: { email: boolean; rows: Array<AnalyticsEmailDelivery | AnalyticsPushDelivery> }) {
-  return <Box className="reusable-table-wrap"><Table size="small"><TableHead><TableRow><TableCell>Recipient</TableCell><TableCell>Status</TableCell><TableCell>Sent</TableCell><TableCell>Engagement</TableCell></TableRow></TableHead><TableBody>{rows.length ? rows.slice(0, 10).map((row) => {
+  const { t } = useTranslation();
+  return <Box className="reusable-table-wrap"><Table size="small"><TableHead><TableRow><TableCell>{analyticsText(t, "recipient")}</TableCell><TableCell>{analyticsText(t, "status")}</TableCell><TableCell>{analyticsText(t, "sentLabel", "Sent")}</TableCell><TableCell>{analyticsText(t, "engagement")}</TableCell></TableRow></TableHead><TableBody>{rows.length ? rows.slice(0, 10).map((row) => {
     const emailRow = email ? row as AnalyticsEmailDelivery : null;
     const pushRow = email ? null : row as AnalyticsPushDelivery;
-    return <TableRow hover key={row.id}><TableCell>{emailRow?.toEmail ?? pushRow?.user?.email ?? pushRow?.user?.name ?? "Anonymous user"}</TableCell><TableCell><Chip size="small" label={row.status || "Unknown"} /></TableCell><TableCell>{displayDate(row.sentAt)}</TableCell><TableCell>{emailRow ? `${emailRow.openCount} opens · ${emailRow.clickCount} clicks` : `${displayCount(pushRow?.deliveredCount)} delivered${pushRow?.openedAt ? " · opened" : ""}`}</TableCell></TableRow>;
-  }) : <TableRow><TableCell colSpan={4}><Typography color="text.secondary">No delivery records for this period.</Typography></TableCell></TableRow>}</TableBody></Table></Box>;
+    return <TableRow hover key={row.id}><TableCell>{emailRow?.toEmail ?? pushRow?.user?.email ?? pushRow?.user?.name ?? analyticsText(t, "anonymousUser")}</TableCell><TableCell><Chip size="small" label={row.status || analyticsText(t, "unknown")} /></TableCell><TableCell>{displayDate(row.sentAt)}</TableCell><TableCell>{emailRow ? `${emailRow.openCount} ${analyticsText(t, "opens")} · ${emailRow.clickCount} ${analyticsText(t, "clicks")}` : `${displayCount(pushRow?.deliveredCount)} ${analyticsText(t, "deliveredLower")} ${pushRow?.openedAt ? `· ${analyticsText(t, "opened")}` : ""}`}</TableCell></TableRow>;
+  }) : <TableRow><TableCell colSpan={4}><Typography color="text.secondary">{analyticsText(t, "noDeliveryRecords")}</Typography></TableCell></TableRow>}</TableBody></Table></Box>;
 }
 
 function AnalyticsSupportingData({ projectId, range }: { projectId: string; range: RangeDays }) {
+  const { t } = useTranslation();
   const [reachability, setReachability] = useState<AnalyticsReachability | null>(null);
   const [activity, setActivity] = useState<AnalyticsActivity | null>(null);
   const [lifecycle, setLifecycle] = useState<AnalyticsLifecycle | null>(null);
@@ -405,12 +435,12 @@ function AnalyticsSupportingData({ projectId, range }: { projectId: string; rang
       setSelectedJourneyId((current) => current && journeyOptions.some((journey) => journey.id === current) ? current : journeyOptions[0]?.id ?? "");
     }).catch((error) => {
       trackWebsiteEvent("analytics_data_load_failed", { scope: "supporting_data", error_category: analyticsErrorCategory(error) });
-      if (!cancelled) setError("Some supporting analytics could not be loaded. Please try again.");
+      if (!cancelled) setError(analyticsText(t, "supportingDataError"));
     }).finally(() => {
       if (!cancelled) setLoading(false);
     });
     return () => { cancelled = true; };
-  }, [projectId, range]);
+  }, [projectId, range, t]);
 
   useEffect(() => {
     if (!selectedJourneyId) {
@@ -424,36 +454,37 @@ function AnalyticsSupportingData({ projectId, range }: { projectId: string; rang
       if (!cancelled) setJourneyActivity(result);
     }).catch((error) => {
       trackWebsiteEvent("analytics_data_load_failed", { scope: "journey_activity", error_category: analyticsErrorCategory(error) });
-      if (!cancelled) setError("Journey activity could not be loaded. Please try again.");
+      if (!cancelled) setError(analyticsText(t, "journeyDataError"));
     }).finally(() => {
       if (!cancelled) setJourneyLoading(false);
     });
     return () => { cancelled = true; };
-  }, [projectId, selectedJourneyId]);
+  }, [projectId, selectedJourneyId, t]);
 
   if (loading) return <Stack gap={2}><Skeleton variant="rounded" height={180} /><Skeleton variant="rounded" height={220} /></Stack>;
   const demographicGroups: Array<[string, Array<{ label: string; count: number }> | undefined]> = [
-    ["Countries", demographics?.countries],
-    ["Platforms", demographics?.platforms],
-    ["Devices", demographics?.devices],
-    ["App versions", demographics?.appVersions],
+    [analyticsText(t, "countriesLabel"), demographics?.countries],
+    [analyticsText(t, "platforms"), demographics?.platforms],
+    [analyticsText(t, "devices"), demographics?.devices],
+    [analyticsText(t, "appVersions"), demographics?.appVersions],
   ];
 
   return <Stack gap={2}>
     {error && <Typography color="error" role="alert">{error}</Typography>}
     <Box className="pp-panel-grid">
-      <Card className="pp-panel"><Box><Typography variant="h3">Reachability and activity</Typography><Typography variant="body2" color="text.secondary">Live audience contactability and project activity.</Typography></Box><Box className="analytics-detail-metrics">{[
-        ["Reachable users", reachability?.reachable], ["Email only", reachability?.emailOnly], ["Push only", reachability?.pushOnly], ["Both channels", reachability?.both], ["Active users", activity?.totals.activeUsers], ["Sessions", activity?.totals.sessions], ["Events", activity?.totals.events],
+      <Card className="pp-panel"><Box><Typography variant="h3">{analyticsText(t, "reachabilityActivity")}</Typography><Typography variant="body2" color="text.secondary">{analyticsText(t, "liveAudienceActivity")}</Typography></Box><Box className="analytics-detail-metrics">{[
+        [analyticsText(t, "reachableUsers"), reachability?.reachable], [analyticsText(t, "emailOnly"), reachability?.emailOnly], [analyticsText(t, "pushOnly"), reachability?.pushOnly], [analyticsText(t, "bothChannels"), reachability?.both], [analyticsText(t, "activeUsers"), activity?.totals.activeUsers], [analyticsText(t, "sessions"), activity?.totals.sessions], [analyticsText(t, "events"), activity?.totals.events],
       ].map(([label, value]) => <Box key={label as string}><Typography variant="caption" color="text.secondary">{label}</Typography><Typography variant="h3">{displayCount(value)}</Typography></Box>)}</Box></Card>
-      <Card className="pp-panel"><Box><Typography variant="h3">Lifecycle and retention</Typography><Typography variant="body2" color="text.secondary">Current stages and cohort retention.</Typography></Box>{lifecycle?.stages.length ? <Meters rows={lifecycle.stages.slice(0, 5).map((stage) => [stage.name, displayCount(stage.users)])} /> : <Typography color="text.secondary">No lifecycle data for this period.</Typography>}<Typography variant="body2" color="text.secondary">Churn risk: {displayCount(lifecycle?.churn.atRisk)} · Inactive 14+ days: {displayCount(lifecycle?.churn.inactive14d)}</Typography></Card>
+      <Card className="pp-panel"><Box><Typography variant="h3">{analyticsText(t, "lifecycleRetention")}</Typography><Typography variant="body2" color="text.secondary">{analyticsText(t, "currentStagesRetention")}</Typography></Box>{lifecycle?.stages.length ? <Meters rows={lifecycle.stages.slice(0, 5).map((stage) => [stage.name, displayCount(stage.users)])} /> : <Typography color="text.secondary">{analyticsText(t, "noLifecycleData")}</Typography>}<Typography variant="body2" color="text.secondary">{analyticsText(t, "churnRisk")}: {displayCount(lifecycle?.churn.atRisk)} · {analyticsText(t, "inactive14Days")}: {displayCount(lifecycle?.churn.inactive14d)}</Typography></Card>
     </Box>
-    <Card className="pp-panel"><Box><Typography variant="h3">Geography and devices</Typography><Typography variant="body2" color="text.secondary">Privacy-safe breakdowns from the demographics API.</Typography></Box><Box className="pp-panel-grid">{demographicGroups.map(([label, values]) => <Box key={label}><Typography variant="body2" fontWeight={600}>{label}</Typography><Rows rows={values?.slice(0, 5).map((row) => [row.label, displayCount(row.count)]) ?? []} /></Box>)}</Box></Card>
-    <Card className="pp-panel"><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" gap={2}><Box><Typography variant="h3">Delivery history</Typography><Typography variant="body2" color="text.secondary">Recent email and push delivery records.</Typography></Box><SegmentedTabs value={deliveryTab} options={[{ value: "email", label: "Email" }, { value: "push", label: "Push" }]} onChange={(channel) => { trackWebsiteEvent("analytics_delivery_channel_changed", { channel }); setDeliveryTab(channel); }} ariaLabel="Delivery channel" /></Stack><DeliveryHistoryTable email={deliveryTab === "email"} rows={deliveryTab === "email" ? emailDeliveries?.items ?? [] : pushDeliveries?.items ?? []} /></Card>
-    <Card className="pp-panel"><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" gap={2}><Box><Typography variant="h3">Journey activity</Typography><Typography variant="body2" color="text.secondary">Entries, exits, steps, and engagement from the selected journey.</Typography></Box><Select size="small" value={selectedJourneyId} onChange={(event) => { const nextValue = event.target.value; trackWebsiteEvent("analytics_journey_selected", { has_journey: Boolean(nextValue) }); setSelectedJourneyId(nextValue); }} displayEmpty aria-label="Select journey" disabled={!journeys.length}><MenuItem value="">No journeys available</MenuItem>{journeys.map((journey) => <MenuItem value={journey.id} key={journey.id}>{journey.name}</MenuItem>)}</Select></Stack>{journeyLoading ? <Skeleton variant="rounded" height={120} /> : journeyActivity ? <><Box className="analytics-detail-metrics">{[["Entered", journeyActivity.metrics.entered], ["Active", journeyActivity.metrics.active], ["Completed", journeyActivity.metrics.completed], ["Exited", journeyActivity.metrics.exited]].map(([label, value]) => <Box key={label as string}><Typography variant="caption" color="text.secondary">{label}</Typography><Typography variant="h3">{displayCount(value)}</Typography></Box>)}</Box><Rows rows={journeyActivity.items.slice(0, 5).map((item) => [item.title || item.type, displayDate(item.occurredAt)])} /></> : <Typography color="text.secondary">No journey activity for this project.</Typography>}</Card>
+    <Card className="pp-panel"><Box><Typography variant="h3">{analyticsText(t, "geographyDevices")}</Typography><Typography variant="body2" color="text.secondary">{analyticsText(t, "privacySafeBreakdowns")}</Typography></Box><Box className="pp-panel-grid">{demographicGroups.map(([label, values]) => <Box key={label}><Typography variant="body2" fontWeight={600}>{label}</Typography><Rows rows={values?.slice(0, 5).map((row) => [row.label, displayCount(row.count)]) ?? []} /></Box>)}</Box></Card>
+    <Card className="pp-panel"><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" gap={2}><Box><Typography variant="h3">{analyticsText(t, "deliveryHistory")}</Typography><Typography variant="body2" color="text.secondary">{analyticsText(t, "recentDeliveryRecords")}</Typography></Box><SegmentedTabs value={deliveryTab} options={[{ value: "email", label: "Email" }, { value: "push", label: "Push" }]} onChange={(channel) => { trackWebsiteEvent("analytics_delivery_channel_changed", { channel }); setDeliveryTab(channel); }} ariaLabel={analyticsText(t, "deliveryChannel")} /></Stack><DeliveryHistoryTable email={deliveryTab === "email"} rows={deliveryTab === "email" ? emailDeliveries?.items ?? [] : pushDeliveries?.items ?? []} /></Card>
+    <Card className="pp-panel"><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" gap={2}><Box><Typography variant="h3">{analyticsText(t, "journeyActivity")}</Typography><Typography variant="body2" color="text.secondary">{analyticsText(t, "journeyDescription")}</Typography></Box><Select size="small" value={selectedJourneyId} onChange={(event) => { const nextValue = event.target.value; trackWebsiteEvent("analytics_journey_selected", { has_journey: Boolean(nextValue) }); setSelectedJourneyId(nextValue); }} displayEmpty aria-label={analyticsText(t, "selectJourney")} disabled={!journeys.length}><MenuItem value="">{analyticsText(t, "noJourneys")}</MenuItem>{journeys.map((journey) => <MenuItem value={journey.id} key={journey.id}>{journey.name}</MenuItem>)}</Select></Stack>{journeyLoading ? <Skeleton variant="rounded" height={120} /> : journeyActivity ? <><Box className="analytics-detail-metrics">{[[analyticsText(t, "entered"), journeyActivity.metrics.entered], [analyticsText(t, "active"), journeyActivity.metrics.active], [analyticsText(t, "completed"), journeyActivity.metrics.completed], [analyticsText(t, "exited"), journeyActivity.metrics.exited]].map(([label, value]) => <Box key={label as string}><Typography variant="caption" color="text.secondary">{label}</Typography><Typography variant="h3">{displayCount(value)}</Typography></Box>)}</Box><Rows rows={journeyActivity.items.slice(0, 5).map((item) => [item.title || item.type, displayDate(item.occurredAt)])} /></> : <Typography color="text.secondary">{analyticsText(t, "noJourneyActivity")}</Typography>}</Card>
   </Stack>;
 }
 
 export default function AnalyticsWidgetsSection() {
+  const { t } = useTranslation();
   const { active: project, isPending: loading } = useActiveProject();
   const { account } = useCurrentUser();
   const firstName = accountGreetingName(account);
@@ -483,12 +514,12 @@ export default function AnalyticsWidgetsSection() {
       setCampaigns(nextCampaigns);
     }).catch((error) => {
       trackWebsiteEvent("analytics_data_load_failed", { scope: "overview", error_category: analyticsErrorCategory(error) });
-      if (!cancelled) setWidgetError("Analytics data could not be loaded. Please try again.");
+      if (!cancelled) setWidgetError(analyticsText(t, "overviewDataError"));
     }).finally(() => {
       if (!cancelled) setOverviewLoading(false);
     });
     return () => { cancelled = true; };
-  }, [project?.id, range]);
+  }, [project?.id, range, t]);
   useEffect(() => {
     if (!project?.id) return;
     let cancelled = false;
@@ -500,12 +531,12 @@ export default function AnalyticsWidgetsSection() {
       setSelectedWidgets(preference.selected);
     }).catch((error) => {
       trackWebsiteEvent("analytics_data_load_failed", { scope: "widgets", error_category: analyticsErrorCategory(error) });
-      if (!cancelled) setWidgetError("Analytics widgets could not be loaded. Please try again.");
+      if (!cancelled) setWidgetError(analyticsText(t, "widgetsDataError"));
     }).finally(() => {
       if (!cancelled) setWidgetsLoading(false);
     });
     return () => { cancelled = true; };
-  }, [project?.id, range]);
+  }, [project?.id, range, t]);
   const addWidget = (id: AnalyticsWidgetId) => {
     if (!project?.id || selectedWidgets.includes(id) || savingWidget) return;
     const selected = [...selectedWidgets, id];
@@ -518,7 +549,7 @@ export default function AnalyticsWidgetsSection() {
       trackWebsiteEvent("analytics_widget_added", { widget_type: id, range_days: range });
     }).catch((error) => {
       trackWebsiteEvent("analytics_widget_add_failed", { widget_type: id, range_days: range, error_category: analyticsErrorCategory(error) });
-      setWidgetError("The widget could not be added. Please try again.");
+      setWidgetError(analyticsText(t, "widgetAddError"));
     }).finally(() => setSavingWidget(null));
   };
   const removeWidget = (id: AnalyticsWidgetId) => {
@@ -531,7 +562,7 @@ export default function AnalyticsWidgetsSection() {
       trackWebsiteEvent("analytics_widget_removed", { widget_type: id, range_days: range });
     }).catch((error) => {
       trackWebsiteEvent("analytics_widget_remove_failed", { widget_type: id, range_days: range, error_category: analyticsErrorCategory(error) });
-      setWidgetError("The widget could not be removed. Please try again.");
+      setWidgetError(analyticsText(t, "widgetRemoveError"));
     }).finally(() => setSavingWidget(null));
   };
   const availableWidgetIds = widgetPreference?.available?.length ? widgetPreference.available : widgetCatalog.map((item) => item.id);
@@ -544,7 +575,7 @@ export default function AnalyticsWidgetsSection() {
   const weekly = range === 90;
   const plot = (values: number[]) => values;
   const chartLabels = data.labels;
-  const labelPrefix = weekly ? "Week of " : "";
+  const labelPrefix = weekly ? `${analyticsText(t, "weekOf")} ` : "";
   const chartValues = sends ? [...data.sends.email, ...data.sends.push] : [...data.engagement.email, ...data.engagement.push];
   const hasChartData = chartValues.some((value) => Number.isFinite(value) && value > 0);
 
@@ -562,11 +593,11 @@ export default function AnalyticsWidgetsSection() {
       anchor.download = `pixlpush-analytics-${new Date().toISOString().slice(0, 10)}.json`;
       anchor.click();
       URL.revokeObjectURL(url);
-      setExportStatus("Analytics export downloaded.");
+      setExportStatus(analyticsText(t, "exportDownloaded"));
       trackWebsiteEvent("analytics_export_succeeded", { range_days: range });
     } catch (error) {
       trackWebsiteEvent("analytics_export_failed", { range_days: range, error_category: analyticsErrorCategory(error) });
-      setExportStatus("Analytics export could not be downloaded.");
+      setExportStatus(analyticsText(t, "exportFailed"));
     } finally {
       setExporting(false);
     }
@@ -574,20 +605,20 @@ export default function AnalyticsWidgetsSection() {
 
   const action = (
     <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1.5}>
-      <SegmentedTabs value={range} options={RANGES.map((days) => ({ value: days, label: `${days}d`, ariaLabel: `Last ${days} days` }))} onChange={(nextRange) => { trackWebsiteEvent("analytics_range_changed", { range_days: nextRange }); setRange(nextRange); }} ariaLabel="Date range" className="pp-segmented-tabs-wide" />
-      <Button variant="outlined" startIcon={<DownloadRounded />} onClick={exportAnalytics} disabled={!project?.id || exporting}>{exporting ? "Exporting…" : "Export"}</Button>
+      <SegmentedTabs value={range} options={RANGES.map((days) => ({ value: days, label: `${days}d`, ariaLabel: analyticsText(t, "lastDaysAria", undefined, { days }) }))} onChange={(nextRange) => { trackWebsiteEvent("analytics_range_changed", { range_days: nextRange }); setRange(nextRange); }} ariaLabel={analyticsText(t, "dateRange")} className="pp-segmented-tabs-wide" />
+      <Button variant="outlined" startIcon={<DownloadRounded />} onClick={exportAnalytics} disabled={!project?.id || exporting}>{exporting ? analyticsText(t, "exporting") : analyticsText(t, "export")}</Button>
     </Stack>
   );
 
   return (
-    <DashboardFrame requiresProject active="Analytics" title="Analytics" description="Understand what is happening across your users, campaigns and retention motion." action={action}>
+    <DashboardFrame requiresProject active="Analytics" title={t("dashboard.nav.analytics")} description={analyticsText(t, "description")} action={action}>
       <Stack gap={3}>
         <Card className="pp-hero-card">
           <Box sx={{ minWidth: 0 }}>
-            <p className="pp-hero-eyebrow">Live project health{project && ` · ${project.name}`}</p>
+            <p className="pp-hero-eyebrow">{analyticsText(t, "liveProjectHealth")}{project && ` · ${project.name}`}</p>
             {/* The hour comes from the viewer's clock, so the server and the browser may disagree on it. */}
-            <Typography component="h2" className="pp-hero-title" suppressHydrationWarning>{greeting()}{firstName && `, ${firstName}`}.</Typography>
-            <p className="pp-hero-text">{pageLoading ? <Skeleton width={320} /> : `${metricsUp} of your ${data.kpis.length} key metrics are up on the previous ${range} days.`}</p>
+            <Typography component="h2" className="pp-hero-title" suppressHydrationWarning>{t(greeting() === "Good morning" ? "dashboard.home.morning" : greeting() === "Good afternoon" ? "dashboard.home.afternoon" : "dashboard.home.evening")}{firstName && `, ${firstName}`}.</Typography>
+            <p className="pp-hero-text">{pageLoading ? <Skeleton width={320} /> : analyticsText(t, "metricsUp", undefined, { up: metricsUp, total: data.kpis.length, days: range })}</p>
           </Box>
         </Card>
 
@@ -596,35 +627,35 @@ export default function AnalyticsWidgetsSection() {
         <Card className="pp-panel">
           <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} gap={2}>
             <Box>
-              <Typography variant="h3">{sends ? "Sends over time" : "Engagement over time"}</Typography>
-              <Typography variant="body2" color="text.secondary">{sends ? "Messages sent per day" : "Daily open and click rate"}{weekly ? ", averaged by week" : ""}, last {range} days</Typography>
+              <Typography variant="h3">{sends ? analyticsText(t, "sendsOverTime") : analyticsText(t, "engagementOverTime")}</Typography>
+              <Typography variant="body2" color="text.secondary">{sends ? analyticsText(t, "messagesSentPerDay") : analyticsText(t, "dailyOpenClickRate")}{weekly ? `, ${analyticsText(t, "averagedByWeek")}` : ""}, {analyticsText(t, "lastDays", undefined, { days: range })}</Typography>
             </Box>
             {/* The theme leaves 16px under a tab bar for the panel below it; here it shares a row with the title. */}
-            <SegmentedTabs value={metric} options={[{ value: "sends", label: "Sends" }, { value: "engagement", label: "Engagement" }]} onChange={(nextMetric) => { trackWebsiteEvent("analytics_metric_changed", { metric: nextMetric }); setMetric(nextMetric); }} ariaLabel="Chart metric" />
+            <SegmentedTabs value={metric} options={[{ value: "sends", label: analyticsText(t, "sends") }, { value: "engagement", label: analyticsText(t, "engagement") }]} onChange={(nextMetric) => { trackWebsiteEvent("analytics_metric_changed", { metric: nextMetric }); setMetric(nextMetric); }} ariaLabel={analyticsText(t, "chartMetric")} />
           </Stack>
           {pageLoading ? <Skeleton variant="rounded" className="pp-chart-skeleton" /> : !hasChartData
-            ? <Typography color="text.secondary" sx={{ py: 6, textAlign: "center" }}>No analytics activity for this period.</Typography>
+            ? <Typography color="text.secondary" sx={{ py: 6, textAlign: "center" }}>{analyticsText(t, "noActivity")}</Typography>
             : sends
-            ? <TrendChart labels={chartLabels} labelPrefix={labelPrefix} series={[{ name: "Email sends", values: plot(data.sends.email) }, { name: "Push sends", values: plot(data.sends.push) }]} formatTick={short.format} formatValue={whole.format} />
-            : <TrendChart labels={chartLabels} labelPrefix={labelPrefix} series={[{ name: "Email open rate", values: plot(data.engagement.email) }, { name: "Push click rate", values: plot(data.engagement.push) }]} formatTick={(value) => `${value}%`} formatValue={percent} />}
+            ? <TrendChart labels={chartLabels} labelPrefix={labelPrefix} series={[{ name: analyticsText(t, "emailSends"), values: plot(data.sends.email) }, { name: analyticsText(t, "pushSends"), values: plot(data.sends.push) }]} formatTick={short.format} formatValue={whole.format} />
+            : <TrendChart labels={chartLabels} labelPrefix={labelPrefix} series={[{ name: analyticsText(t, "emailOpenRate"), values: plot(data.engagement.email) }, { name: analyticsText(t, "pushClickRate"), values: plot(data.engagement.push) }]} formatTick={(value) => `${value}%`} formatValue={percent} />}
         </Card>
 
         <Box className="pp-panel-grid">
           <Card className="pp-panel">
             <Box>
-              <Typography variant="h3">Channel performance</Typography>
-              <Typography variant="body2" color="text.secondary">Email and push, last {range} days</Typography>
+              <Typography variant="h3">{analyticsText(t, "channelPerformance")}</Typography>
+              <Typography variant="body2" color="text.secondary">{analyticsText(t, "emailPushLastDays", undefined, { days: range })}</Typography>
             </Box>
             {data.channels.map((channel, i) => (
               <Box className="pp-channel" key={channel.name}>
                 <Stack direction="row" justifyContent="space-between" alignItems="center" gap={2}>
-                  <span className={`pp-legend pp-series-${i + 1}`}>{channel.name}</span>
-                  <Typography variant="body2" color="text.secondary" className="pp-num">{pageLoading ? <Skeleton width={88} /> : <><b>{whole.format(channel.sent)}</b> sent</>}</Typography>
+                  <span className={`pp-legend pp-series-${i + 1}`}>{channel.name === "Email" ? "E-Mail" : "Push"}</span>
+                  <Typography variant="body2" color="text.secondary" className="pp-num">{pageLoading ? <Skeleton width={88} /> : <><b>{whole.format(channel.sent)}</b> {analyticsText(t, "sent")}</>}</Typography>
                 </Stack>
                 {channel.rates.map((rate) => (
                   <Box key={rate.label}>
                     <Stack direction="row" justifyContent="space-between" gap={2} sx={{ mb: 0.75 }}>
-                      <Typography variant="caption" color="text.secondary">{rate.label}</Typography>
+                      <Typography variant="caption" color="text.secondary">{rate.label === "Delivered" ? analyticsText(t, "delivered") : analyticsText(t, "openRate")}</Typography>
                       <Typography variant="caption" className="pp-num">{pageLoading ? <Skeleton width={36} /> : percent(rate.value)}</Typography>
                     </Stack>
                     <LinearProgress variant="determinate" value={pageLoading ? 0 : rate.value} aria-label={`${channel.name} ${rate.label.toLowerCase()}`} />
@@ -636,17 +667,17 @@ export default function AnalyticsWidgetsSection() {
 
           <Card className="pp-panel">
             <Box>
-              <Typography variant="h3">Top campaigns</Typography>
-              <Typography variant="body2" color="text.secondary">By messages sent, last {range} days</Typography>
+              <Typography variant="h3">{analyticsText(t, "topCampaigns")}</Typography>
+              <Typography variant="body2" color="text.secondary">{analyticsText(t, "byMessagesSent", undefined, { days: range })}</Typography>
             </Box>
             <Box className="reusable-table-wrap">
               <Table size="small">
-                <TableHead><TableRow><TableCell>Campaign</TableCell><TableCell>Channel</TableCell><TableCell align="right">Sent</TableCell><TableCell align="right">Open / click rate</TableCell></TableRow></TableHead>
+                <TableHead><TableRow><TableCell>{analyticsText(t, "campaign")}</TableCell><TableCell>{analyticsText(t, "channel")}</TableCell><TableCell align="right">{analyticsText(t, "sentLabel", "Sent")}</TableCell><TableCell align="right">{analyticsText(t, "openClickRate")}</TableCell></TableRow></TableHead>
                 <TableBody>
                   {data.campaigns.length ? data.campaigns.map((campaign) => (
                     <TableRow hover key={campaign.id}>
                       <TableCell>{pageLoading ? <Skeleton width="70%" /> : campaign.name}</TableCell>
-                      <TableCell>{pageLoading ? <Skeleton width={44} /> : <Chip size="small" label={campaign.channel} />}</TableCell>
+                      <TableCell>{pageLoading ? <Skeleton width={44} /> : <Chip size="small" label={campaign.channel === "Email" ? "E-Mail" : "Push"} />}</TableCell>
                       <TableCell align="right">{pageLoading ? <Skeleton width={44} sx={{ ml: "auto" }} /> : whole.format(campaign.sent)}</TableCell>
                       <TableCell align="right">{pageLoading ? <Skeleton width={36} sx={{ ml: "auto" }} /> : percent(campaign.rate)}</TableCell>
                     </TableRow>
@@ -654,7 +685,7 @@ export default function AnalyticsWidgetsSection() {
                     <TableRow>
                       <TableCell colSpan={4}>
                         <Box className="analytics-table-empty" role="status">
-                          <Typography color="text.secondary">No campaigns for this period.</Typography>
+                          <Typography color="text.secondary">{analyticsText(t, "noCampaigns")}</Typography>
                         </Box>
                       </TableCell>
                     </TableRow>
@@ -668,34 +699,34 @@ export default function AnalyticsWidgetsSection() {
         <Stack gap={2}>
           <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1.5}>
             <Stack direction="row" alignItems="center" gap={1}>
-              <Typography variant="h2">Custom widgets</Typography>
-              {widgets.length > 0 && <Chip size="small" label={`${widgets.length} added`} />}
+              <Typography variant="h2">{analyticsText(t, "customWidgets")}</Typography>
+              {widgets.length > 0 && <Chip size="small" label={analyticsText(t, "widgetsAdded", undefined, { count: widgets.length })} />}
             </Stack>
-            <Button variant="contained" startIcon={<AddRounded />} onClick={() => { trackWebsiteEvent("analytics_widget_picker_opened", { current_widget_count: selectedWidgets.length }); setPickerOpen(true); }}>Add widget</Button>
+            <Button variant="contained" startIcon={<AddRounded />} onClick={() => { trackWebsiteEvent("analytics_widget_picker_opened", { current_widget_count: selectedWidgets.length }); setPickerOpen(true); }}>{analyticsText(t, "addWidget")}</Button>
           </Stack>
           {widgetError && <Typography color="error" role="alert">{widgetError}</Typography>}
           {widgetsLoading && selectedWidgets.length === 0
             ? <Card><Stack p={3} gap={1}><Skeleton width="40%" /><Skeleton width="80%" /><Skeleton width="100%" height={96} /></Stack></Card>
             : widgets.length === 0
-            ? <Card><EmptyState size="compact" icon={<WidgetsOutlined />} title="No custom widgets yet" description="Add the signals your team wants to keep an eye on." /></Card>
+            ? <Card><EmptyState size="compact" icon={<WidgetsOutlined />} title={analyticsText(t, "noCustomWidgets")} description={analyticsText(t, "addSignals")} /></Card>
             : <Box className="analytics-widget-grid">
               {widgets.map((config) => <WidgetCard config={config} data={widgetData.get(config.id)} removing={savingWidget === config.id} onRemove={() => removeWidget(config.id)} key={config.id} />)}
-              <ButtonBase className="analytics-add-widget-card" onClick={() => { trackWebsiteEvent("analytics_widget_picker_opened", { current_widget_count: selectedWidgets.length }); setPickerOpen(true); }} aria-label="Add another widget">
+              <ButtonBase className="analytics-add-widget-card" onClick={() => { trackWebsiteEvent("analytics_widget_picker_opened", { current_widget_count: selectedWidgets.length }); setPickerOpen(true); }} aria-label={analyticsText(t, "addAnotherWidget", "Add another widget")}>
                 <Box className="analytics-add-widget-icon"><AddRounded /></Box>
-                <Typography className="analytics-add-widget-title">Add a widget</Typography>
-                <Typography className="analytics-add-widget-description">Choose another signal to add to your dashboard.</Typography>
+                <Typography className="analytics-add-widget-title">{analyticsText(t, "addAWidget")}</Typography>
+                <Typography className="analytics-add-widget-description">{analyticsText(t, "chooseAnotherSignal")}</Typography>
               </ButtonBase>
             </Box>}
         </Stack>
-        {exportStatus && <Typography color={exportStatus.includes("could not") ? "error" : "success.main"} role="status">{exportStatus}</Typography>}
+        {exportStatus && <Typography color={exportStatus === analyticsText(t, "exportFailed") ? "error" : "success.main"} role="status">{exportStatus}</Typography>}
         {project?.id && <AnalyticsSupportingData projectId={project.id} range={range} />}
       </Stack>
 
       <Dialog open={pickerOpen} onClose={() => { trackWebsiteEvent("analytics_widget_picker_closed", { current_widget_count: selectedWidgets.length, close_reason: "backdrop" }); setPickerOpen(false); }} fullWidth maxWidth="md">
         <DialogTitle>
           <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={2}>
-            <Box>Add an analytics widget<Typography component="span" display="block" variant="body2" color="text.secondary">Preview each widget before adding it to your workspace.</Typography></Box>
-            <IconButton onClick={() => { trackWebsiteEvent("analytics_widget_picker_closed", { current_widget_count: selectedWidgets.length, close_reason: "close" }); setPickerOpen(false); }} aria-label="Close widget picker"><CloseRounded /></IconButton>
+            <Box>{analyticsText(t, "addAnalyticsWidget")}<Typography component="span" display="block" variant="body2" color="text.secondary">{analyticsText(t, "previewEachWidget")}</Typography></Box>
+            <IconButton onClick={() => { trackWebsiteEvent("analytics_widget_picker_closed", { current_widget_count: selectedWidgets.length, close_reason: "close" }); setPickerOpen(false); }} aria-label={analyticsText(t, "closeWidgetPicker")}><CloseRounded /></IconButton>
           </Stack>
         </DialogTitle>
         <DialogContent>
@@ -708,8 +739,8 @@ export default function AnalyticsWidgetsSection() {
                   <Box component="button" className="analytics-picker-option" onClick={() => addWidget(item.id)} disabled={added || Boolean(savingWidget)}>
                     <span className="analytics-picker-head">
                       <span className="analytics-picker-icon"><Icon fontSize="small" /></span>
-                      <span className="analytics-picker-text"><strong>{item.title}</strong><span>{item.description}</span></span>
-                      <Chip label={added ? "Added" : "Add"} size="small" color={added ? "success" : "primary"} />
+                      <span className="analytics-picker-text"><strong>{widgetText(t, item.id, "title", item.title)}</strong><span>{widgetText(t, item.id, "description", item.description)}</span></span>
+                      <Chip label={added ? analyticsText(t, "added") : analyticsText(t, "add")} size="small" color={added ? "success" : "primary"} />
                     </span>
                     <WidgetPreview config={item} compact />
                   </Box>
@@ -718,7 +749,7 @@ export default function AnalyticsWidgetsSection() {
             })}
           </Grid>
         </DialogContent>
-        <DialogActions><Button onClick={() => { trackWebsiteEvent("analytics_widget_picker_closed", { current_widget_count: selectedWidgets.length, close_reason: "done" }); setPickerOpen(false); }}>Done</Button></DialogActions>
+        <DialogActions><Button onClick={() => { trackWebsiteEvent("analytics_widget_picker_closed", { current_widget_count: selectedWidgets.length, close_reason: "done" }); setPickerOpen(false); }}>{analyticsText(t, "done")}</Button></DialogActions>
       </Dialog>
     </DashboardFrame>
   );

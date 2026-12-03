@@ -7,6 +7,7 @@ import { createSendingDomain } from '@/lib/sending-domains/api';
 import { domainErrorMessage } from '@/lib/sending-domains/errors';
 import type { SendingDomain } from '@/types/sending-domain';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 const DOMAIN_RE = /^(?=.{1,253}$)(?!-)([a-z0-9-]{1,63}(?<!-)\.)+[a-z]{2,63}$/;
 const email = z.string().trim().email();
@@ -27,13 +28,14 @@ interface Props {
 }
 
 export default function AddDomainDialog({ open, projectId, onClose, onCreated }: Props) {
+  const { t } = useTranslation();
   const [form, setForm] = useState({ senderEmail: '' });
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const domain = domainFromEmail(form.senderEmail);
-  const emailError = touched && !domain ? 'Enter a valid email address, for example sender@example.com.' : null;
+  const emailError = touched && !domain ? t('dashboard.settings.validEmail') : null;
   const close = () => {
     trackNamedWebsiteEvent('sending_domain_add_cancelled');
     setForm({ senderEmail: '' });
@@ -68,13 +70,13 @@ export default function AddDomainDialog({ open, projectId, onClose, onCreated }:
   return (
     <Dialog open={open} onClose={busy ? undefined : close} fullWidth maxWidth="sm">
       <form onSubmit={submit} noValidate>
-        <DialogTitle>Add a sending domain</DialogTitle>
+        <DialogTitle>{t('dashboard.settings.addSendingDomain')}</DialogTitle>
         <DialogContent>
           <Stack gap={2} sx={{ pt: 1 }}>
-            <Typography color="text.secondary" fontSize="var(--fs-13)">Enter the address you want to send from. We will set up its domain.</Typography>
+            <Typography color="text.secondary" fontSize="var(--fs-13)">{t('dashboard.settings.addSendingDomainDescription')}</Typography>
             {error && <Alert severity="error">{error}</Alert>}
             <TextField
-              label="Sender email"
+              label={t('dashboard.settings.senderEmail')}
               placeholder="sender@example.com"
               value={form.senderEmail}
               onChange={(e) => setForm({ ...form, senderEmail: e.target.value })}
@@ -88,8 +90,8 @@ export default function AddDomainDialog({ open, projectId, onClose, onCreated }:
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={close} disabled={busy}>Cancel</Button>
-          <Button type="submit" variant="contained" disabled={busy}>{busy ? 'Adding…' : 'Add domain'}</Button>
+          <Button onClick={close} disabled={busy}>{t('dashboard.settings.cancel')}</Button>
+          <Button type="submit" variant="contained" disabled={busy}>{busy ? t('dashboard.settings.adding') : t('dashboard.settings.addDomain')}</Button>
         </DialogActions>
       </form>
     </Dialog>

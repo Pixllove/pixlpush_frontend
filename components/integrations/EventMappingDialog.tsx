@@ -21,6 +21,7 @@ import {
 } from "@mui/material";
 import { eventsApi, type WebhookSample } from "@/lib/projects/api";
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from "@/lib/analytics/events";
+import { useTranslation } from "@/components/i18n/LanguageProvider";
 
 type Match = WebhookSample["eventMatches"][number];
 type Known = WebhookSample["knownEvents"][number];
@@ -37,6 +38,14 @@ const suggestName = (source: string) =>
     .replace(/^_+|_+$/g, "")
     .replace(/^(\d)/, "event_$1")
     .slice(0, 120);
+
+const eventDialogText = (isGerman: boolean, key: string) => ({
+  title: isGerman ? "Eingehendes Ereignis zuordnen" : "Map an incoming event",
+  intro: isGerman ? "Wähle, was dieses Ereignis in PixlPush bedeutet." : "Choose what this event means in PixlPush.",
+  from: isGerman ? "Von deinem Server" : "From your server", event: isGerman ? "Ereignis" : "Event", sentWith: isGerman ? "Gesendet mit" : "Sent with",
+  another: isGerman ? "Ein anderes PixlPush-Ereignis" : "Another PixlPush event", pixlEvent: isGerman ? "PixlPush-Ereignis" : "PixlPush event", standard: isGerman ? "Standardereignis" : "Standard event", yourEvent: isGerman ? "Dein Ereignis" : "Your event", custom: isGerman ? "Benutzerdefiniertes Ereignis erstellen" : "Create a custom event",
+  customHelp: isGerman ? "Der Name unten ist ein Vorschlag aus dem Quellnamen. Prüfe ihn und beschreibe, was das Ereignis bedeutet, damit dein Team und die PixlPush-KI es verstehen." : "The name below is a suggestion from the source name. Check it, and describe what the event means so your team and PixlPush AI understand it.", name: isGerman ? "Ereignisname" : "Event name", nameHelp: isGerman ? "Kleinbuchstaben, Ziffern und _, beginnend mit einem Buchstaben." : "Lowercase letters, digits and _ , starting with a letter.", description: isGerman ? "Beschreibung" : "Description", descriptionPlaceholder: isGerman ? "z. B. Ein Nutzer hat im App-Store-Prompt eine Bewertung abgegeben. Wird einmal pro Bewertung gesendet." : "e.g. A user left a review in the app store prompt. Sent once per review.", descriptionHelp: isGerman ? "Was bedeutet es, wann tritt es auf und wofür steht es in deinem Produkt? Mindestens 10 Zeichen." : "What it means, when it happens and what it represents in your product. At least 10 characters.", leave: isGerman ? "Nicht zuordnen" : "Leave unmapped", cancel: isGerman ? "Abbrechen" : "Cancel", creating: isGerman ? "Wird erstellt…" : "Creating…", createMap: isGerman ? "Erstellen und zuordnen" : "Create and map", save: isGerman ? "Speichern" : "Save",
+}[key]);
 
 /**
  * Review one incoming event: confirm a suggestion, pick another PixlPush event, create a
@@ -66,6 +75,8 @@ export default function EventMappingDialog({
   onConfirm: (target: string, created?: boolean) => void;
   onLeave: () => void;
 }) {
+  const { language } = useTranslation();
+  const de = language === "de";
   const [choice, setChoice] = useState("");
   const [other, setOther] = useState<Known | null>(null);
   const [name, setName] = useState("");
@@ -127,20 +138,20 @@ export default function EventMappingDialog({
       maxWidth="sm"
     >
       <DialogTitle>
-        Map an incoming event
+        {eventDialogText(de, "title")}
         <Typography variant="body2" color="text.secondary">
-          Choose what{" "}
+          {de ? "Wähle, was " : "Choose what "}
           <Box component="code" sx={{ fontFamily: "var(--pp-mono)" }}>
             {source}
           </Box>{" "}
-          means in PixlPush.
+                {de ? "in PixlPush bedeutet." : "means in PixlPush."}
         </Typography>
       </DialogTitle>
       <DialogContent dividers>
         <Stack gap={2}>
           <Box>
             <Typography variant="caption" color="text.secondary">
-              From your server
+              {eventDialogText(de, "from")}
             </Typography>
             <Stack
               direction="row"
@@ -155,7 +166,7 @@ export default function EventMappingDialog({
                 sx={{ fontFamily: "var(--pp-mono)" }}
               />
               <Typography variant="caption" color="text.secondary">
-                Event
+                {eventDialogText(de, "event")}
               </Typography>
             </Stack>
             {match?.sampleProperties.length ? (
@@ -165,7 +176,7 @@ export default function EventMappingDialog({
                 component="p"
                 sx={{ mt: 0.5 }}
               >
-                Sent with: {match.sampleProperties.join(", ")}
+                {eventDialogText(de, "sentWith")}: {match.sampleProperties.join(", ")}
               </Typography>
             ) : null}
             {match && (
@@ -213,7 +224,7 @@ export default function EventMappingDialog({
             <FormControlLabel
               value="other"
               control={<Radio size="small" />}
-              label="Another PixlPush event"
+              label={eventDialogText(de, "another")}
             />
             {choice === "other" && (
               <Autocomplete
@@ -233,13 +244,13 @@ export default function EventMappingDialog({
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
                         {item.description ??
-                          (item.standard ? "Standard event" : "Your event")}
+                          (item.standard ? eventDialogText(de, "standard") : eventDialogText(de, "yourEvent"))}
                       </Typography>
                     </Box>
                   </li>
                 )}
                 renderInput={(params) => (
-                  <TextField {...params} label="PixlPush event" />
+                  <TextField {...params} label={eventDialogText(de, "pixlEvent")} />
                 )}
                 sx={{ ml: 4, mb: 1 }}
               />
@@ -247,7 +258,7 @@ export default function EventMappingDialog({
             <FormControlLabel
               value="custom"
               control={<Radio size="small" />}
-              label="Create a custom event"
+              label={eventDialogText(de, "custom")}
               disabled={!canCreate}
             />
           </RadioGroup>
@@ -255,28 +266,26 @@ export default function EventMappingDialog({
           {choice === "custom" && (
             <Stack gap={1.5} sx={{ pl: 4 }}>
               <Alert severity="info" icon={<AddRounded />}>
-                The name below is a suggestion from the source name. Check it,
-                and describe what the event means so your team and PixlPush AI
-                understand it.
+                {eventDialogText(de, "customHelp")}
               </Alert>
               <TextField
                 size="small"
-                label="Event name"
+                label={eventDialogText(de, "name")}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                helperText="Lowercase letters, digits and _ , starting with a letter."
+                helperText={eventDialogText(de, "nameHelp")}
                 error={Boolean(name) && !/^[a-z][a-z0-9_]{1,119}$/.test(name)}
               />
               <TextField
                 size="small"
-                label="Description"
+                label={eventDialogText(de, "description")}
                 required
                 multiline
                 minRows={3}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
-                placeholder="e.g. A user left a review in the app store prompt. Sent once per review."
-                helperText="What it means, when it happens and what it represents in your product. At least 10 characters."
+                placeholder={eventDialogText(de, "descriptionPlaceholder")}
+                helperText={eventDialogText(de, "descriptionHelp")}
                 inputProps={{ maxLength: 500 }}
               />
             </Stack>
@@ -285,11 +294,11 @@ export default function EventMappingDialog({
       </DialogContent>
       <DialogActions sx={{ justifyContent: "space-between", px: 3, py: 2 }}>
         <Button onClick={() => { trackNamedWebsiteEvent("event_mapping_left_unmapped"); onLeave(); }} disabled={busy}>
-          Leave unmapped
+          {eventDialogText(de, "leave")}
         </Button>
         <Stack direction="row" gap={1}>
           <Button onClick={() => { trackNamedWebsiteEvent("event_mapping_cancelled"); onClose(); }} disabled={busy}>
-            Cancel
+            {eventDialogText(de, "cancel")}
           </Button>
           <Button
             variant="contained"
@@ -297,10 +306,10 @@ export default function EventMappingDialog({
             disabled={!canSave}
           >
             {busy
-              ? "Creating…"
+              ? eventDialogText(de, "creating")
               : choice === "custom"
-                ? "Create and map"
-                : "Save"}
+                ? eventDialogText(de, "createMap")
+                : eventDialogText(de, "save")}
           </Button>
         </Stack>
       </DialogActions>

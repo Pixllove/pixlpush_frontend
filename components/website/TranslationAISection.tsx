@@ -4,38 +4,36 @@ import { useEffect, useRef, useState } from 'react';
 import { Box, Button, Container, Stack, Typography } from '@mui/material';
 import ArrowOutwardRounded from '@mui/icons-material/ArrowOutwardRounded';
 import { trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 const productViews = [
   {
-    label: 'Push notifications',
+    labelKey: 'push',
     image: '/assets/translation-push.webp',
-    alt: 'PixlPush push notification campaign translated for multiple languages',
+    altKey: 'pushAlt',
     ratio: '2190 / 1460',
   },
   {
-    label: 'Choose languages',
+    labelKey: 'languages',
     image: '/assets/translation-languages-enhanced.png',
-    alt: 'PixlPush campaign language selector for multilingual audience content',
+    altKey: 'languagesAlt',
     ratio: '1603 / 981',
   },
   {
-    label: 'Email campaigns',
+    labelKey: 'email',
     image: '/assets/translation-email.webp',
-    alt: 'PixlPush email campaign editor with AI translation controls',
+    altKey: 'emailAlt',
     ratio: '2540 / 1526',
   },
 ];
 
-const benefits = [
-  ['Translate in one click', 'Create language versions for your email and push campaigns with AI.'],
-  ['Reach users in the right language', 'Use each user’s localization to deliver the matching version automatically.'],
-  ['Keep campaigns together', 'Manage one campaign across languages instead of duplicating work and creating more campaign chaos.'],
-];
-
 export default function TranslationAISection() {
+  const { t } = useTranslation();
   const [activeView, setActiveView] = useState(0);
   const trackRef = useRef<HTMLDivElement>(null);
   const selectedView = productViews[activeView];
+  const viewLabel = (key: string) => t(`site.home.translation.views.${key}`);
+  const benefits = [0, 1, 2].map((index) => ({ title: t(`site.home.translation.benefits.${index}.title`), description: t(`site.home.translation.benefits.${index}.description`) }));
 
   useEffect(() => {
     let animationFrame = 0;
@@ -69,12 +67,12 @@ export default function TranslationAISection() {
       <Box component="section" className="translation-ai-section site-page-seam" aria-labelledby="translation-ai-title">
         <Container maxWidth="lg" className="translation-ai-container">
           <Box className="translation-ai-copy">
-            <Typography className="translation-ai-eyebrow">AI-POWERED CAMPAIGN TRANSLATION</Typography>
+            <Typography className="translation-ai-eyebrow">{t('site.home.translation.eyebrow')}</Typography>
             <Typography component="h2" id="translation-ai-title" className="translation-ai-title">
-              One campaign. <span className="translation-ai-accent">Every</span> user’s language.
+              {t('site.home.translation.titlePrefix')} <span className="translation-ai-accent">{t('site.home.translation.titleAccent')}</span> {t('site.home.translation.titleSuffix')}
             </Typography>
             <Stack className="translation-ai-benefits" gap={2.1}>
-              {benefits.map(([title, description]) => (
+              {benefits.map(({ title, description }) => (
                 <Stack key={title} direction="row" gap={1.5} alignItems="flex-start" className="translation-ai-benefit">
                   <Box className="translation-ai-check">✓</Box>
                   <Box>
@@ -85,15 +83,15 @@ export default function TranslationAISection() {
               ))}
             </Stack>
             <Button href="/product" variant="contained" className="translation-ai-cta" data-firebase-button="translation_product_cta" data-firebase-event="landing_cta_clicked" data-firebase-section="translation_ai" endIcon={<ArrowOutwardRounded />}>
-              Explore AI translation
+              {t('site.home.translation.cta')}
             </Button>
           </Box>
 
           <Box className="translation-ai-showcase">
-            <Stack direction="row" className="translation-ai-tabs" role="tablist" aria-label="Translation product screenshots">
+            <Stack direction="row" className="translation-ai-tabs" role="tablist" aria-label={t('site.home.translation.tabsAria')}>
               {productViews.map((view, index) => (
                 <Box
-                  key={view.label}
+                  key={view.labelKey}
                   component="button"
                   type="button"
                   role="tab"
@@ -101,18 +99,18 @@ export default function TranslationAISection() {
                   className={`translation-ai-tab${activeView === index ? ' is-active' : ''}`}
                   onClick={() => { trackNamedWebsiteEvent('landing_translation_view_changed', { view_index: index }); setActiveView(index); }}
                 >
-                  {view.label}
+                  {viewLabel(view.labelKey)}
                 </Box>
               ))}
             </Stack>
-            <Box className="translation-ai-screenshot" style={{ aspectRatio: selectedView.ratio }} role="tabpanel" aria-label={selectedView.label}>
+            <Box className="translation-ai-screenshot" style={{ aspectRatio: selectedView.ratio }} role="tabpanel" aria-label={viewLabel(selectedView.labelKey)}>
               <Box className="translation-ai-image-frame">
                 {productViews.map((view, index) => (
                   <Box
                     key={view.image}
                     component="img"
                     src={view.image}
-                    alt={index === activeView ? view.alt : ''}
+                    alt={index === activeView ? viewLabel(view.altKey) : ''}
                     aria-hidden={index !== activeView}
                     className={index === activeView ? 'is-active' : ''}
                     draggable={false}
@@ -120,7 +118,7 @@ export default function TranslationAISection() {
                 ))}
               </Box>
             </Box>
-            <Typography className="translation-ai-caption">A look inside PixlPush</Typography>
+            <Typography className="translation-ai-caption">{t('site.home.translation.caption')}</Typography>
           </Box>
         </Container>
       </Box>

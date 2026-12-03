@@ -40,6 +40,7 @@ import DomainAnalysisDialog from './DomainAnalysisDialog';
 import DomainStatusBadge from './DomainStatusBadge';
 import CustomDomainDialog from './CustomDomainDialog';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 const MANAGE_ROLES = ['owner', 'admin'];
 /** Statuses where the domain still needs a connection choice. */
@@ -57,6 +58,7 @@ type ToastState = { message: string; severity: 'success' | 'error' | 'info' } | 
 
 /** Sending domains of the active Project (several per Project). */
 export default function SendingDomainsPanel() {
+  const { t } = useTranslation();
   const { active } = useActiveProject();
   const projectId = active?.id;
   const canManage = Boolean(active && MANAGE_ROLES.includes(active.role));
@@ -166,39 +168,41 @@ export default function SendingDomainsPanel() {
 
   return (
     <Stack gap={2.5}>
-      {!canManage && <Alert severity="info">Only project owners and admins can add or change sending domains.</Alert>}
+      {!canManage && <Alert severity="info">Nur Projekteigentümer und Administratoren können Versanddomains hinzufügen oder ändern.</Alert>}
 
       {Array.isArray(list.data) && list.data.some((d) => d.status === 'verification_failed' && isConnectionCode(d.lastError)) && (
         <Alert severity="warning">
-          Your DNS records are correct, but PixlPush email delivery is not ready yet. Please try again later.
+            Deine DNS-Einträge sind korrekt, aber die PixlPush-E-Mail-Zustellung ist noch nicht bereit. Bitte versuche es später erneut.
         </Alert>
       )}
 
       <Card className="saas-card" sx={{ p: 0, overflow: 'hidden' }}>
         <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" gap={1.5} sx={{ p: 2.5, borderBottom: '1px solid', borderColor: 'divider' }}>
           <Box>
-            <Typography variant="h3">Sending domains</Typography>
-            <Typography color="text.secondary" fontSize="var(--fs-12)">Manage your sending domains. Add a domain and authenticate it before sending.</Typography>
+            <Typography variant="h3">{t('dashboard.settings.sendingDomains')}</Typography>
+            <Typography color="text.secondary" fontSize="var(--fs-12)">{t('dashboard.settings.sendingDomainsDescription')}</Typography>
           </Box>
-          {canManage && <Button variant="contained" startIcon={<AddRounded />} onClick={() => { trackNamedWebsiteEvent('sending_domain_add_dialog_opened'); setDialog({ kind: 'add' }); }} sx={{ alignSelf: 'flex-start' }}>Add domain</Button>}
+          {canManage && <Button variant="contained" startIcon={<AddRounded />} onClick={() => { trackNamedWebsiteEvent('sending_domain_add_dialog_opened'); setDialog({ kind: 'add' }); }} sx={{ alignSelf: 'flex-start' }}>{t('dashboard.settings.addDomain')}</Button>}
         </Stack>
 
-        {list.isPending && <Box sx={{ p: 2 }} role="status" aria-label="Loading sending domains">{[0, 1, 2].map((i) => <Skeleton key={i} height={40} />)}</Box>}
+        {list.isPending && <Box sx={{ p: 2 }} role="status" aria-label={t('dashboard.settings.loading')}>
+          {[0, 1, 2].map((i) => <Skeleton key={i} height={40} />)}
+        </Box>}
 
-        {list.isError && <Box sx={{ p: 2 }}><Alert severity="error" action={<Button color="inherit" size="small" onClick={() => { trackNamedWebsiteEvent('sending_domains_retry_clicked'); void list.refetch(); }}>Retry</Button>}>{domainErrorMessage(list.error)}</Alert></Box>}
+        {list.isError && <Box sx={{ p: 2 }}><Alert severity="error" action={<Button color="inherit" size="small" onClick={() => { trackNamedWebsiteEvent('sending_domains_retry_clicked'); void list.refetch(); }}>{t('dashboard.settings.retry')}</Button>}>{domainErrorMessage(list.error)}</Alert></Box>}
 
-        {list.data && list.data.length === 0 && <Box sx={{ p: 2 }}><EmptyState size="compact" icon={<DnsOutlined />} title="No sending domains yet" description="Add the email address you want to send from to get started." action={canManage ? { label: 'Add domain', onClick: () => { trackNamedWebsiteEvent('sending_domain_add_dialog_opened'); setDialog({ kind: 'add' }); } } : undefined} /></Box>}
+        {list.data && list.data.length === 0 && <Box sx={{ p: 2 }}><EmptyState size="compact" icon={<DnsOutlined />} title={t('dashboard.settings.noSendingDomains')} description={t('dashboard.settings.noSendingDomainsDescription')} action={canManage ? { label: t('dashboard.settings.addDomain'), onClick: () => { trackNamedWebsiteEvent('sending_domain_add_dialog_opened'); setDialog({ kind: 'add' }); } } : undefined} /></Box>}
 
         {list.data && list.data.length > 0 && <Box sx={{ overflowX: 'auto' }}>
           <Table size="small" sx={{ tableLayout: 'fixed', minWidth: 980 }}>
-            <TableHead><TableRow><TableCell sx={{ width: '24%', color: 'text.secondary', fontSize: "var(--fs-12)" }}>Domain</TableCell><TableCell sx={{ width: '24%', color: 'text.secondary', fontSize: "var(--fs-12)" }}>Status</TableCell><TableCell sx={{ width: '24%', color: 'text.secondary', fontSize: "var(--fs-12)" }}>Action</TableCell><TableCell sx={{ width: '24%', color: 'text.secondary', fontSize: "var(--fs-12)" }}>Domain alignment</TableCell><TableCell sx={{ width: 56 }} align="right" /></TableRow></TableHead>
+            <TableHead><TableRow><TableCell sx={{ width: '24%', color: 'text.secondary', fontSize: "var(--fs-12)" }}>Domain</TableCell><TableCell sx={{ width: '24%', color: 'text.secondary', fontSize: "var(--fs-12)" }}>{t('dashboard.settings.domainStatus')}</TableCell><TableCell sx={{ width: '24%', color: 'text.secondary', fontSize: "var(--fs-12)" }}>{t('dashboard.settings.action')}</TableCell><TableCell sx={{ width: '24%', color: 'text.secondary', fontSize: "var(--fs-12)" }}>{t('dashboard.settings.domainAlignment')}</TableCell><TableCell sx={{ width: 56 }} align="right" /></TableRow></TableHead>
             <TableBody>
               {list.data.map((domain) => <TableRow key={domain.id} data-testid={`domain-row-${domain.domain}`}>
                 <TableCell sx={{ verticalAlign: 'middle' }}><Typography fontWeight={600} color="text.secondary" noWrap>{domain.domain}</Typography></TableCell>
-                <TableCell sx={{ verticalAlign: 'middle' }}><Stack direction="row" gap={0.5} flexWrap="wrap"><DomainStatusBadge status={domain.status} lastError={domain.lastError} />{domain.status === 'verified' && domain.domain === activeDomain && <Chip size="small" variant="outlined" label="Sending from this domain" />}</Stack></TableCell>
-                <TableCell sx={{ verticalAlign: 'middle' }}><Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center">{rowBusy === domain.id && <CircularProgress size={18} />}{canManage && domain.dnsRecords.length > 0 && <Button variant="contained" disableElevation sx={{ px: 1.2, minWidth: 0, mr: 1, backgroundColor: 'action.hover', color: 'primary.main', '&:hover': { backgroundColor: 'action.selected' } }} size="small" onClick={() => void checkStatus(domain)} disabled={rowBusy !== null}>Check status</Button>}{canManage && domain.status === 'verified' && domain.domain !== activeDomain && <Button variant="contained" disableElevation sx={{ px: 1.2, minWidth: 0, mr: 1, backgroundColor: 'action.hover', color: 'primary.main', '&:hover': { backgroundColor: 'action.selected' } }} size="small" onClick={() => void sendFrom(domain)} disabled={rowBusy !== null}>Use for sending</Button>}{canManage && domain.status !== 'verified' && domain.dnsRecords.length === 0 && <Button variant="contained" disableElevation sx={{ px: 1.2, minWidth: 0, mr: 1, backgroundColor: 'action.hover', color: 'primary.main', '&:hover': { backgroundColor: 'action.selected' } }} size="small" onClick={() => { trackNamedWebsiteEvent('sending_domain_resolution_started', { status: domain.status }); resolve(domain); }} disabled={rowBusy !== null}>Resolve</Button>}{domain.dnsRecords.length > 0 && <Button variant="contained" disableElevation sx={{ px: 1.2, minWidth: 0, mr: 1, backgroundColor: 'action.hover', color: 'primary.main', '&:hover': { backgroundColor: 'action.selected' } }} size="small" onClick={() => { trackNamedWebsiteEvent('sending_domain_dns_opened'); setDialog({ kind: 'dns', domainId: domain.id }); }}>View DNS records</Button>}</Stack></TableCell>
-                <TableCell sx={{ verticalAlign: 'middle' }}><Button variant="contained" disableElevation size="small" disabled={!canManage} onClick={() => { trackNamedWebsiteEvent('sending_domain_custom_dialog_opened'); setDialog({ kind: 'custom', domain }); }} sx={{ whiteSpace: 'nowrap', px: 1.2, minWidth: 0, backgroundColor: 'action.hover', color: 'text.secondary', '&:hover': { backgroundColor: 'action.selected' } }}>Add custom domain</Button></TableCell>
-                <TableCell align="right">{canManage && <IconButton aria-label="Remove" color="error" onClick={() => { trackNamedWebsiteEvent('sending_domain_remove_dialog_opened'); setDeleteError(null); setDialog({ kind: 'delete', domain }); }} disabled={rowBusy !== null} size="small"><DeleteOutline fontSize="small" /></IconButton>}</TableCell>
+                <TableCell sx={{ verticalAlign: 'middle' }}><Stack direction="row" gap={0.5} flexWrap="wrap"><DomainStatusBadge status={domain.status} lastError={domain.lastError} />{domain.status === 'verified' && domain.domain === activeDomain && <Chip size="small" variant="outlined" label={t('dashboard.settings.sendingFromDomain')} />}</Stack></TableCell>
+                <TableCell sx={{ verticalAlign: 'middle' }}><Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center">{rowBusy === domain.id && <CircularProgress size={18} />}{canManage && domain.dnsRecords.length > 0 && <Button variant="contained" disableElevation sx={{ px: 1.2, minWidth: 0, mr: 1, backgroundColor: 'action.hover', color: 'primary.main', '&:hover': { backgroundColor: 'action.selected' } }} size="small" onClick={() => void checkStatus(domain)} disabled={rowBusy !== null}>{t('dashboard.settings.checkStatus')}</Button>}{canManage && domain.status === 'verified' && domain.domain !== activeDomain && <Button variant="contained" disableElevation sx={{ px: 1.2, minWidth: 0, mr: 1, backgroundColor: 'action.hover', color: 'primary.main', '&:hover': { backgroundColor: 'action.selected' } }} size="small" onClick={() => void sendFrom(domain)} disabled={rowBusy !== null}>{t('dashboard.settings.useForSending')}</Button>}{canManage && domain.status !== 'verified' && domain.dnsRecords.length === 0 && <Button variant="contained" disableElevation sx={{ px: 1.2, minWidth: 0, mr: 1, backgroundColor: 'action.hover', color: 'primary.main', '&:hover': { backgroundColor: 'action.selected' } }} size="small" onClick={() => { trackNamedWebsiteEvent('sending_domain_resolution_started', { status: domain.status }); resolve(domain); }} disabled={rowBusy !== null}>{t('dashboard.settings.resolve')}</Button>}{domain.dnsRecords.length > 0 && <Button variant="contained" disableElevation sx={{ px: 1.2, minWidth: 0, mr: 1, backgroundColor: 'action.hover', color: 'primary.main', '&:hover': { backgroundColor: 'action.selected' } }} size="small" onClick={() => { trackNamedWebsiteEvent('sending_domain_dns_opened'); setDialog({ kind: 'dns', domainId: domain.id }); }}>{t('dashboard.settings.viewDnsRecords')}</Button>}</Stack></TableCell>
+                <TableCell sx={{ verticalAlign: 'middle' }}><Button variant="contained" disableElevation size="small" disabled={!canManage} onClick={() => { trackNamedWebsiteEvent('sending_domain_custom_dialog_opened'); setDialog({ kind: 'custom', domain }); }} sx={{ whiteSpace: 'nowrap', px: 1.2, minWidth: 0, backgroundColor: 'action.hover', color: 'text.secondary', '&:hover': { backgroundColor: 'action.selected' } }}>{t('dashboard.settings.addCustomDomain')}</Button></TableCell>
+                <TableCell align="right">{canManage && <IconButton aria-label={t('dashboard.settings.remove')} color="error" onClick={() => { trackNamedWebsiteEvent('sending_domain_remove_dialog_opened'); setDeleteError(null); setDialog({ kind: 'delete', domain }); }} disabled={rowBusy !== null} size="small"><DeleteOutline fontSize="small" /></IconButton>}</TableCell>
               </TableRow>)}
             </TableBody>
           </Table>
@@ -249,14 +253,14 @@ export default function SendingDomainsPanel() {
 
       {dialog.kind === 'delete' && (
         <Dialog open onClose={rowBusy ? undefined : () => setDialog({ kind: 'none' })}>
-          <DialogTitle>Remove {dialog.domain.domain}?</DialogTitle>
+          <DialogTitle>{t('dashboard.settings.remove')} {dialog.domain.domain}?</DialogTitle>
           <DialogContent>
             {deleteError && <Alert severity="error" sx={{ mb: 1.5 }}>{deleteError}</Alert>}
-            <Typography>Email can no longer be sent from this domain until you add and authenticate it again.</Typography>
+            <Typography>Von dieser Domain kann erst wieder gesendet werden, wenn du sie erneut hinzufügst und authentifizierst.</Typography>
           </DialogContent>
           <DialogActions>
-            <Button data-firebase-ignore="true" onClick={() => { if (dialog.kind === 'delete') trackNamedWebsiteEvent('sending_domain_remove_cancelled'); setDialog({ kind: 'none' }); }} disabled={rowBusy !== null}>Cancel</Button>
-            <Button color="error" variant="contained" onClick={() => confirmDelete(dialog.domain)} disabled={rowBusy !== null}>Remove domain</Button>
+            <Button data-firebase-ignore="true" onClick={() => { if (dialog.kind === 'delete') trackNamedWebsiteEvent('sending_domain_remove_cancelled'); setDialog({ kind: 'none' }); }} disabled={rowBusy !== null}>{t('dashboard.settings.cancel')}</Button>
+            <Button color="error" variant="contained" onClick={() => confirmDelete(dialog.domain)} disabled={rowBusy !== null}>{t('dashboard.settings.remove')} Domain</Button>
           </DialogActions>
         </Dialog>
       )}

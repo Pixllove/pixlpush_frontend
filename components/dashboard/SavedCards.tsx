@@ -5,8 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { CheckCircleRounded, ContactlessRounded, CreditCardRounded, DeleteOutlineRounded, ShieldRounded, StarRounded } from "@mui/icons-material";
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Grid, IconButton, Skeleton, Stack, Tooltip, Typography } from "@mui/material";
 import { billingApi } from "@/lib/projects/api";
-import { billingErrorMessage } from "@/lib/billing";
 import type { SavedCard } from "@/types/project";
+import { useTranslation } from "@/components/i18n/LanguageProvider";
 
 const brandLabel = (brand: string | null) =>
   ({ visa: "VISA", mastercard: "Mastercard", amex: "AMEX", discover: "Discover", unionpay: "UnionPay", jcb: "JCB", diners: "Diners" } as Record<string, string>)[brand ?? ""] ?? "Card";
@@ -28,6 +28,7 @@ export default function SavedCards({ projectId, adding, onAdd, onChanged }: {
   /** After any change: re-read billing state and show this message. */
   onChanged: (message: string) => Promise<void> | void;
 }) {
+  const { t } = useTranslation();
   const cards = useQuery({ queryKey: ["projects", "billing", projectId, "payment-methods"], queryFn: () => billingApi.paymentMethods(projectId) });
   const [removing, setRemoving] = useState<SavedCard | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -43,7 +44,12 @@ export default function SavedCards({ projectId, adding, onAdd, onChanged }: {
       await onChanged(done);
       return true;
     } catch (failure) {
-      setError(billingErrorMessage(failure, "We could not update this card. Please try again."));
+      const code = (failure as { code?: string } | null)?.code;
+      const errorKeys: Record<string, string> = {
+        AUTH_REQUIRED: "sessionExpired", INVALID_PAYMENT_METHOD: "invalidPaymentMethod", DEFAULT_PAYMENT_METHOD: "defaultPaymentMethod",
+        NETWORK_ERROR: "network", RATE_LIMITED: "rateLimited",
+      };
+      setError(t(`dashboard.billing.errors.${errorKeys[code ?? ""] ?? "cardUpdate"}`));
       return false;
     } finally {
       setBusy(null);
@@ -54,15 +60,15 @@ export default function SavedCards({ projectId, adding, onAdd, onChanged }: {
     <Stack gap={2}>
       {error && <Alert severity="error" onClose={() => setError(null)} sx={{ borderRadius: 2 }}>{error}</Alert>}
       {cards.isPending ? (
-        <Grid container spacing={2} role="status" aria-label="Loading cards">
+        <Grid container spacing={2} role="status" aria-label={t("dashboard.billing.loadingCards")}>
           <Grid item xs={12} md={6}><Skeleton variant="rounded" sx={{ height: { xs: 266, sm: 281, md: 296 }, maxWidth: { md: 540 } }} /></Grid>
         </Grid>
       ) : !cards.data?.length ? (
         <Box className="saas-card" sx={{ p: 4, textAlign: "center", borderRadius: 2, border: "1px dashed #d9cdea", backgroundColor: "#fff" }}>
           <CreditCardRounded sx={{ fontSize: 40, color: "#9874c9" }} />
-          <Typography fontWeight={600} sx={{ mt: 1 }}>No saved card</Typography>
-          <Typography color="text.secondary" fontSize="var(--fs-13)">Add a card securely through Stripe. Renewals are charged to it.</Typography>
-          <Button variant="outlined" onClick={onAdd} disabled={adding} sx={{ mt: 2, textTransform: "none" }}>{adding ? "Opening…" : "Add a card"}</Button>
+          <Typography fontWeight={600} sx={{ mt: 1 }}>{t("dashboard.billing.noSavedCard")}</Typography>
+          <Typography color="text.secondary" fontSize="var(--fs-13)">{t("dashboard.billing.addCardSecurely")}</Typography>
+          <Button variant="outlined" onClick={onAdd} disabled={adding} sx={{ mt: 2, textTransform: "none" }}>{adding ? t("dashboard.billing.opening") : t("dashboard.billing.addCard")}</Button>
         </Box>
       ) : (
         <Grid container spacing={2}>
@@ -83,16 +89,16 @@ export default function SavedCards({ projectId, adding, onAdd, onChanged }: {
                       </Box>
                       <Typography fontWeight={600} fontSize={card.brand === "visa" ? "var(--fs-18)" : "var(--fs-14)"} sx={{ fontStyle: card.brand === "visa" ? "italic" : "normal", letterSpacing: card.brand === "visa" ? 1 : 0.3 }}>{brandLabel(card.brand)}</Typography>
                     </Stack>
-                    {card.isDefault && <Chip icon={<CheckCircleRounded />} label="Default" size="small" sx={{ height: 23, color: "#f6fff9", backgroundColor: "rgba(71,217,137,.16)", border: "1px solid rgba(129,255,179,.35)", fontSize: "var(--fs-12)", fontWeight: 600, "& .MuiChip-icon": { color: "#7df2ad", fontSize: 15 } }} />}
+                    {card.isDefault && <Chip icon={<CheckCircleRounded />} label={t("dashboard.billing.default")} size="small" sx={{ height: 23, color: "#f6fff9", backgroundColor: "rgba(71,217,137,.16)", border: "1px solid rgba(129,255,179,.35)", fontSize: "var(--fs-12)", fontWeight: 600, "& .MuiChip-icon": { color: "#7df2ad", fontSize: 15 } }} />}
                   </Stack>
                   <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mt: "auto" }}>
-                    <Box aria-label="EMV chip" sx={{ width: 48, height: 32, borderRadius: 1.15, background: "linear-gradient(135deg,#fff2b2 0%,#dfbd61 52%,#b99035 100%)", boxShadow: "inset 0 0 0 1px rgba(104,68,20,.24), inset 2px 2px 4px rgba(255,255,255,.45)", overflow: "hidden", position: "relative", backgroundImage: "linear-gradient(90deg, transparent 44%, rgba(104,68,20,.25) 45% 55%, transparent 56%), linear-gradient(0deg, transparent 42%, rgba(104,68,20,.25) 43% 57%, transparent 58%), linear-gradient(135deg,#fff2b2 0%,#dfbd61 52%,#b99035 100%)" }} />
+                    <Box aria-label={t("dashboard.billing.emvChip")} sx={{ width: 48, height: 32, borderRadius: 1.15, background: "linear-gradient(135deg,#fff2b2 0%,#dfbd61 52%,#b99035 100%)", boxShadow: "inset 0 0 0 1px rgba(104,68,20,.24), inset 2px 2px 4px rgba(255,255,255,.45)", overflow: "hidden", position: "relative", backgroundImage: "linear-gradient(90deg, transparent 44%, rgba(104,68,20,.25) 45% 55%, transparent 56%), linear-gradient(0deg, transparent 42%, rgba(104,68,20,.25) 43% 57%, transparent 58%), linear-gradient(135deg,#fff2b2 0%,#dfbd61 52%,#b99035 100%)" }} />
                     <ContactlessRounded sx={{ fontSize: 24, opacity: 0.72, transform: "rotate(90deg)" }} />
                   </Stack>
                   <Typography sx={{ mt: 1.3, fontSize: { xs: "var(--fs-16)", sm: "var(--fs-18)" }, fontWeight: 600, letterSpacing: 2.7, fontFamily: "var(--pp-mono)", whiteSpace: "nowrap" }}>**** **** **** {card.last4 ?? "****"}</Typography>
                   <Stack direction="row" justifyContent="flex-end" sx={{ mt: 1.1 }}>
                     <Box sx={{ textAlign: "right" }}>
-                      <Typography fontSize="var(--fs-12)" sx={{ opacity: 0.62, letterSpacing: 1.2 }}>EXPIRES</Typography>
+                      <Typography fontSize="var(--fs-12)" sx={{ opacity: 0.62, letterSpacing: 1.2 }}>{t("dashboard.billing.expires")}</Typography>
                       <Typography fontSize="var(--fs-12)" fontWeight={600}>{expiry(card)}</Typography>
                     </Box>
                   </Stack>
@@ -100,18 +106,18 @@ export default function SavedCards({ projectId, adding, onAdd, onChanged }: {
                 <Stack direction="row" gap={1} alignItems="center" sx={{ px: 1.6, py: 0.6, minHeight: 46 }}>
                   <Stack direction="row" gap={0.7} alignItems="center">
                     {card.isDefault ? <CheckCircleRounded sx={{ fontSize: 16, color: "#1fa463" }} /> : <ShieldRounded sx={{ fontSize: 16, color: "#9ba6b8" }} />}
-                    <Typography fontSize="var(--fs-12)" fontWeight={500} color={card.isDefault ? "#256b4a" : "#667085"}>{card.isDefault ? "Default payment method" : "Securely stored card"}</Typography>
+                    <Typography fontSize="var(--fs-12)" fontWeight={500} color={card.isDefault ? "#256b4a" : "#667085"}>{card.isDefault ? t("dashboard.billing.defaultPaymentMethodLabel") : t("dashboard.billing.securelyStoredCard")}</Typography>
                   </Stack>
                   {!card.isDefault && (
-                    <Button size="small" startIcon={<StarRounded />} disabled={Boolean(busy)} onClick={() => act(`default-${card.id}`, () => billingApi.savePaymentMethod(projectId, card.id), `Renewals will now be charged to •••• ${card.last4}.`)} sx={{ textTransform: "none" }}>
-                      {busy === `default-${card.id}` ? "Saving…" : "Make default"}
+                    <Button size="small" startIcon={<StarRounded />} disabled={Boolean(busy)} onClick={() => act(`default-${card.id}`, () => billingApi.savePaymentMethod(projectId, card.id), t("dashboard.billing.renewalsChargedTo", { last4: card.last4 ?? "" }))} sx={{ textTransform: "none" }}>
+                      {busy === `default-${card.id}` ? t("dashboard.billing.saving") : t("dashboard.billing.makeDefault")}
                     </Button>
                   )}
                   <Box sx={{ flex: 1 }} />
-                  <Tooltip title={card.isDefault ? "Make another card default before removing this card" : "Remove card"}>
+                  <Tooltip title={card.isDefault ? t("dashboard.billing.makeAnotherDefault") : t("dashboard.billing.removeCard")}>
                     <span>
                       <IconButton
-                        aria-label={card.isDefault ? "Remove default card" : "Remove"}
+                        aria-label={card.isDefault ? t("dashboard.billing.removeDefaultCard") : t("dashboard.billing.remove")}
                         color="error"
                         size="small"
                         disabled={Boolean(busy) || card.isDefault}
@@ -130,15 +136,15 @@ export default function SavedCards({ projectId, adding, onAdd, onChanged }: {
       )}
 
       <Dialog open={Boolean(removing)} onClose={() => setRemoving(null)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 2.5 } }}>
-        <DialogTitle>Remove card •••• {removing?.last4}?</DialogTitle>
+        <DialogTitle>{t("dashboard.billing.removeCardQuestion", { last4: removing?.last4 ?? "" })}</DialogTitle>
         <DialogContent>
-          <Typography color="text.secondary" fontSize="var(--fs-14)">The card is removed from Stripe and can no longer be charged. Your default card is not affected.</Typography>
+          <Typography color="text.secondary" fontSize="var(--fs-14)">{t("dashboard.billing.removeCardDescription")}</Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button onClick={() => setRemoving(null)} sx={{ textTransform: "none" }}>Keep card</Button>
+          <Button onClick={() => setRemoving(null)} sx={{ textTransform: "none" }}>{t("dashboard.billing.keepCard")}</Button>
           <Button color="error" variant="contained" disabled={Boolean(busy)} sx={{ textTransform: "none" }}
-            onClick={async () => { const card = removing!; setRemoving(null); await act("remove", () => billingApi.removePaymentMethod(projectId, card.id), `Card •••• ${card.last4} removed.`); }}>
-            Remove card
+            onClick={async () => { const card = removing!; setRemoving(null); await act("remove", () => billingApi.removePaymentMethod(projectId, card.id), t("dashboard.billing.cardRemoved", { last4: card.last4 ?? "" })); }}>
+            {t("dashboard.billing.removeCard")}
           </Button>
         </DialogActions>
       </Dialog>

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { CheckBoxRounded, ContentCopyRounded, KeyRounded, PersonRounded } from '@mui/icons-material';
 import { Box, Link, Stack, Step, StepContent, StepLabel, Stepper, Typography } from '@mui/material';
 import type { IntegrationProvider } from '@/types/project';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 /**
  * Manual-connection guides for every integration. Each step shows a real
@@ -38,6 +39,7 @@ function Mock({ host, bar, children }: { host: string; bar: string; children: Re
  * Not loading="lazy": browsers never fetch a lazy image while it is hidden (display: none).
  */
 function Screen({ src, alt, fallback, source }: { src: string; alt: string; fallback: React.ReactNode; source: Source }) {
+  const { language } = useTranslation();
   const [state, setState] = useState<'loading' | 'ok' | 'none'>('loading');
   return (
     <>
@@ -54,28 +56,52 @@ function Screen({ src, alt, fallback, source }: { src: string; alt: string; fall
       )}
       {state === 'ok' && (
         <Typography color="text.secondary" fontSize="var(--fs-11)" sx={{ mt: 0.5 }}>
-          Screenshot: <Link href={source.href} target="_blank" rel="noopener noreferrer" color="inherit">{source.label}</Link>
+          {language === 'de' ? 'Screenshot: ' : 'Screenshot: '}<Link href={source.href} target="_blank" rel="noopener noreferrer" color="inherit">{source.label}</Link>
         </Typography>
       )}
     </>
   );
 }
 
+function GermanMock({ provider, index }: { provider: IntegrationProvider; index: number }) {
+  if (provider === 'hubspot' && index === 0) {
+    return <Stack direction="row" gap={1.5}><Stack gap={0.5} sx={{ width: 130, color: '#516f90' }}><Typography fontSize={12} fontWeight={700} color="#33475b">Entwicklung</Typography><Typography fontSize={12} sx={{ pl: 1 }}>Projekte</Typography><Typography fontSize={12} sx={{ pl: 1 }}>Schlüssel</Typography><Typography fontSize={12} sx={{ pl: 2, color: '#ff7a59', fontWeight: 700 }}>Service Keys</Typography></Stack><Stack gap={1} sx={{ flex: 1 }}><Typography fontSize={13} fontWeight={700} color="#33475b">Service Keys</Typography><Box sx={{ ...hs, alignSelf: 'flex-start', px: 1.25, py: 0.5, bgcolor: '#ff7a59', color: '#fff', fontWeight: 700, fontSize: 12 }}>Service Key erstellen</Box></Stack></Stack>;
+  }
+  if (provider === 'hubspot' && index === 1) {
+    return <Stack gap={1}><Box sx={{ border: '1px solid #cbd6e2', borderRadius: 1, px: 1, py: 0.5, color: '#33475b' }}>Name: PixlPush</Box><Stack gap={0.5} sx={{ ...hs, p: 0.75 }}>{['crm.objects.contacts.read', 'crm.objects.contacts.write'].map((s) => <Stack key={s} direction="row" alignItems="center" gap={0.75}><CheckBoxRounded sx={{ fontSize: 16, color: '#ff7a59' }} /><Typography fontSize={12} fontFamily="monospace">{s}</Typography></Stack>)}</Stack></Stack>;
+  }
+  if (provider === 'hubspot' && index === 2) {
+    return <Stack direction="row" alignItems="center" gap={1}><KeyRounded sx={{ fontSize: 18, color: '#516f90' }} /><Box sx={{ flex: 1, border: '1px solid #cbd6e2', borderRadius: 1, px: 1, py: 0.5, fontFamily: 'monospace', color: '#33475b' }}>pat-na1-••••••••••••</Box><Stack direction="row" alignItems="center" gap={0.5} sx={{ ...hs, px: 1, py: 0.5, border: '1px solid #ff7a59', color: '#ff7a59', fontWeight: 700 }}><ContentCopyRounded sx={{ fontSize: 14 }} />Kopieren</Stack></Stack>;
+  }
+  if (provider === 'salesforce' && index === 0) return <Stack gap={1}><Typography fontSize={13} fontWeight={700} color="#181818">Manager für externe Client-Apps</Typography><Box sx={{ ...sf, alignSelf: 'flex-start', px: 1.25, py: 0.5, bgcolor: '#0176d3', color: '#fff', fontWeight: 700, fontSize: 12 }}>Neue externe Client-App</Box><Box sx={field}>Name der externen Client-App: PixlPush</Box></Stack>;
+  if (provider === 'salesforce' && index === 1) return <Stack gap={0.75}>{['OAuth aktivieren', 'Bereich: Nutzerdaten über APIs verwalten (api)', 'Client-Credentials-Flow aktivieren'].map((s, i) => <Stack key={s} direction="row" alignItems="center" gap={0.75} sx={i === 2 ? { ...sf, p: 0.5 } : undefined}><CheckBoxRounded sx={{ fontSize: 16, color: '#0176d3' }} /><Typography fontSize={12}>{s}</Typography></Stack>)}</Stack>;
+  if (provider === 'salesforce' && index === 2) return <Stack gap={1}><Typography fontSize={12} fontWeight={700} color="#181818">OAuth-Richtlinien</Typography><Stack direction="row" alignItems="center" gap={1} sx={{ ...sf, p: 0.75 }}><PersonRounded sx={{ fontSize: 16, color: '#0176d3' }} /><Typography fontSize={12}>Ausführen als: integration@yourcompany.com</Typography></Stack></Stack>;
+  if (provider === 'salesforce' && index === 3) return <Stack gap={0.75}>{['Consumer Key', 'Consumer Secret'].map((label) => <Stack key={label} direction="row" alignItems="center" gap={1}><KeyRounded sx={{ fontSize: 16, color: '#706e6b' }} /><Typography fontSize={12} sx={{ width: 110 }}>{label}</Typography><Box sx={{ ...field, flex: 1, fontFamily: 'monospace' }}>••••••••••••</Box><Stack direction="row" alignItems="center" gap={0.5} sx={{ ...sf, px: 0.75, color: '#0176d3', fontWeight: 700 }}><ContentCopyRounded sx={{ fontSize: 13 }} />Kopieren</Stack></Stack>)}</Stack>;
+  if (provider === 'pipedrive') return <Stack direction="row" gap={1.5}><Stack gap={0.5} sx={{ width: 140, color: '#55595f' }}><Typography fontSize={12} fontWeight={700} color="#1a1a1a">Persönliche Einstellungen</Typography><Typography fontSize={12} sx={{ pl: 1 }}>Benachrichtigungen</Typography><Typography fontSize={12} sx={{ pl: 1, color: '#08a742', fontWeight: 700 }}>API</Typography></Stack><Stack gap={1} sx={{ flex: 1 }}><Typography fontSize={12} color="#1a1a1a">Dein persönlicher API-Token</Typography><Stack direction="row" alignItems="center" gap={1}><Box sx={{ ...field, flex: 1, fontFamily: 'monospace' }}>••••••••••••</Box><Stack direction="row" alignItems="center" gap={0.5} sx={{ outline: '2px solid #08a742', outlineOffset: 2, borderRadius: 1, px: 0.75, color: '#08a742', fontWeight: 700 }}><ContentCopyRounded sx={{ fontSize: 13 }} />Kopieren</Stack></Stack></Stack></Stack>;
+  return null;
+}
+
 /** Numbered steps with screenshots; the last step is the paste form itself. */
 function Guide({ provider, steps, host, bar, source, pasteTitle, pasteStep }: { provider: IntegrationProvider; steps: GuideStep[]; host: string; bar: string; source: Source; pasteTitle: string; pasteStep: React.ReactNode }) {
+  const { language, t } = useTranslation();
+  const guidePrefix = `dashboard.integrationDetail.guides.${provider}`;
   return (
     <Stepper orientation="vertical" activeStep={-1} sx={{ '& .MuiStepContent-root, & .MuiStepConnector-line': { borderColor: '#e7e2ef' } }}>
-      {steps.map(({ title, text, mock, source: stepSource }, i) => (
+      {steps.map(({ title, text, mock, source: stepSource }, i) => {
+        const translatedTitle = t(`${guidePrefix}.${i}.title`);
+        const translatedText = t(`${guidePrefix}.${i}.text`);
+        return (
         <Step key={title} expanded active>
-          <StepLabel><Typography fontWeight={700} fontSize="var(--fs-13)">{title}</Typography></StepLabel>
+          <StepLabel><Typography fontWeight={700} fontSize="var(--fs-13)">{translatedTitle}</Typography></StepLabel>
           <StepContent>
-            <Typography color="text.secondary" fontSize="var(--fs-12)">{text}</Typography>
-            <Screen src={`/integrations/${provider}/step-${i + 1}.png`} alt={title} fallback={mock && <Mock host={host} bar={bar}>{mock}</Mock>} source={stepSource ?? source} />
+            <Typography color="text.secondary" fontSize="var(--fs-12)">{translatedText}</Typography>
+            <Screen src={`/integrations/${provider}/step-${i + 1}.png`} alt={translatedTitle} fallback={mock && <Mock host={host} bar={bar}>{language === 'de' ? <GermanMock provider={provider} index={i} /> : mock}</Mock>} source={stepSource ?? source} />
           </StepContent>
         </Step>
-      ))}
+        );
+      })}
       <Step expanded active>
-        <StepLabel><Typography fontWeight={700} fontSize="var(--fs-13)">{pasteTitle}</Typography></StepLabel>
+        <StepLabel><Typography fontWeight={700} fontSize="var(--fs-13)">{t(`${guidePrefix}.paste`) || pasteTitle}</Typography></StepLabel>
         <StepContent>{pasteStep}</StepContent>
       </Step>
     </Stepper>

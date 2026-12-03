@@ -116,6 +116,7 @@ import { emailApi } from "@/lib/projects/api";
 import type { EmailCampaign, EmailTemplate } from "@/lib/projects/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import SearchField from "./SearchField";
+import { emailLanguageName, useEmailText } from "./emailI18n";
 
 type TabId = "send" | "drafts" | "templates";
 type Editor = "simple" | "drag";
@@ -592,6 +593,7 @@ const dragLibrary: Record<DragCategory, LibraryItem[]> = {
   ],
 };
 export default function EmailWorkspace() {
+  const { et } = useEmailText();
   const { active: activeProject } = useActiveProject();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -916,7 +918,7 @@ export default function EmailWorkspace() {
         message:
           cause instanceof Error
             ? cause.message
-            : "Could not load the email for editing.",
+            : et("Could not load the email for editing."),
         severity: "error",
       });
     }
@@ -934,7 +936,7 @@ export default function EmailWorkspace() {
   };
   const duplicate = async (item: EmailItem) => {
     if (!activeProject?.id) {
-      setToast({ message: "The project is not ready.", severity: "error" });
+      setToast({ message: et("The project is not ready."), severity: "error" });
       return;
     }
     setActionLoading(true);
@@ -950,7 +952,7 @@ export default function EmailWorkspace() {
           id: template.id,
           name: template.name || `${item.name} copy`,
           subject: template.subject || item.subject,
-          updated: "Updated just now",
+          updated: et("Updated just now"),
         };
       } else if (item.kind === "drafts") {
         const draft = await emailApi.campaigns.get(activeProject.id, item.id);
@@ -981,18 +983,18 @@ export default function EmailWorkspace() {
           id: campaign.id,
           name: campaign.name,
           subject: campaign.template?.subject || item.subject,
-          updated: "Updated just now",
+          updated: et("Updated just now"),
         };
       } else {
         setToast({
-          message: "Sent campaigns cannot be duplicated.",
+          message: et("Sent campaigns cannot be duplicated."),
           severity: "error",
         });
         return;
       }
       setItems((current) => [copy, ...current]);
       setToast({
-        message: "Email duplicated successfully.",
+        message: et("Email duplicated successfully."),
         severity: "success",
       });
       queryClient.invalidateQueries({ queryKey: ["email"] });
@@ -1001,7 +1003,7 @@ export default function EmailWorkspace() {
         message:
           cause instanceof Error
             ? cause.message
-            : "Could not duplicate the email.",
+            : et("Could not duplicate the email."),
         severity: "error",
       });
     } finally {
@@ -1036,7 +1038,7 @@ export default function EmailWorkspace() {
         setView("list");
       }
       setDeleteTarget(null);
-      setToast({ message: deleteTarget.kind === "templates" ? "Reusable email deleted successfully." : "Email deleted successfully.", severity: "success" });
+      setToast({ message: et(deleteTarget.kind === "templates" ? "Reusable email deleted successfully." : "Email deleted successfully."), severity: "success" });
       queryClient.invalidateQueries({ queryKey: ["email"] });
       queryClient.invalidateQueries({ queryKey: ["projects", activeProject.id, "journey-email-templates"] });
       queryClient.invalidateQueries({ queryKey: ["projects", activeProject.id, "journey-email-template-details"] });
@@ -1045,7 +1047,7 @@ export default function EmailWorkspace() {
         message:
           cause instanceof Error
             ? cause.message
-            : "Could not delete the email.",
+            : et("Could not delete the email."),
         severity: "error",
       });
     } finally {
@@ -1126,20 +1128,20 @@ export default function EmailWorkspace() {
             startIcon={<AddRounded />}
             onClick={() => start("drafts")}
           >
-            Create email campaign
+            {et("Create email campaign")}
           </Button>
           <Button
             variant="outlined"
             startIcon={<GridViewRounded />}
             onClick={() => start("templates")}
           >
-            Create reusable email
+            {et("Create reusable email")}
           </Button>
         </Stack>
       </Stack>
       <PremiumWorkspaceTabs
         value={tab}
-        ariaLabel="Email workspace"
+        ariaLabel={et("Email workspace")}
         className="premium-workspace-tabs-spaced"
         onChange={(nextTab) => {
           setTab(nextTab);
@@ -1151,19 +1153,19 @@ export default function EmailWorkspace() {
         options={[
           {
             value: "send",
-            label: "Send",
+            label: et("Send"),
             icon: SendRounded,
             count: tabCounts?.send ?? sentQuery.data?.total ?? 0,
           },
           {
             value: "drafts",
-            label: "Drafts",
+            label: et("Drafts"),
             icon: EditRounded,
             count: tabCounts?.drafts ?? draftsQuery.data?.total ?? 0,
           },
           {
             value: "templates",
-            label: "Reusable Emails",
+            label: et("Reusable Emails"),
             icon: GridViewRounded,
             count: templatesQuery.data?.total ?? 0,
           },
@@ -1179,17 +1181,17 @@ export default function EmailWorkspace() {
           <Box>
             <Typography variant="h3">
               {tab === "templates"
-                ? "Reusable Emails"
+                ? et("Reusable Emails")
                 : tab === "drafts"
-                  ? "Draft emails"
-                  : "Sent campaigns"}
+                  ? et("Draft emails")
+                  : et("Sent campaigns")}
             </Typography>
             <Typography color="text.secondary" fontSize="var(--fs-12)">
               {tab === "templates"
-                ? "Reusable email content ready for your next campaign."
+                ? et("Reusable email content ready for your next campaign.")
                 : tab === "drafts"
-                  ? "Continue editing saved email drafts."
-                  : "Track delivery and engagement for sent email campaigns."}
+                  ? et("Continue editing saved email drafts.")
+                  : et("Track delivery and engagement for sent email campaigns.")}
             </Typography>
           </Box>
           <Stack direction="row" gap={1} className="data-toolbar email-toolbar">
@@ -1197,15 +1199,15 @@ export default function EmailWorkspace() {
               value={query}
               onChange={setQuery}
               onSearch={setAppliedQuery}
-              placeholder="Search by name, subject or message"
+              placeholder={et("Search by name, subject or message")}
             />
             <Select
               size="small"
               defaultValue="recent"
               className="filter-select"
             >
-              <MenuItem value="recent">Recently updated</MenuItem>
-              <MenuItem value="name">Name</MenuItem>
+              <MenuItem value="recent">{et("Recently updated")}</MenuItem>
+              <MenuItem value="name">{et("Name")}</MenuItem>
             </Select>
           </Stack>
         </Stack>
@@ -1213,14 +1215,14 @@ export default function EmailWorkspace() {
           <Table size="small" className="users-table email-shared-table">
             <TableHead>
               <TableRow>
-                <TableCell>Email name</TableCell>
-                <TableCell>Subject</TableCell>
-                <TableCell>Message</TableCell>
-                <TableCell>Editor</TableCell>
-                <TableCell>Updated</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell align="right">Sends</TableCell>
-                <TableCell align="right">Opens</TableCell>
+                <TableCell>{et("Email name")}</TableCell>
+                <TableCell>{et("Subject")}</TableCell>
+                <TableCell>{et("Message")}</TableCell>
+                <TableCell>{et("Editor")}</TableCell>
+                <TableCell>{et("Updated")}</TableCell>
+                <TableCell>{et("Status")}</TableCell>
+                <TableCell align="right">{et("Sends")}</TableCell>
+                <TableCell align="right">{et("Opens")}</TableCell>
                 <TableCell align="right" />
               </TableRow>
             </TableHead>
@@ -1259,7 +1261,7 @@ export default function EmailWorkspace() {
               {...listEmpty({
                 icon: <MailOutlineRounded />,
                 noun: "emails",
-                description: "Emails you create appear here.",
+                description: et("Emails you create appear here."),
                 search: appliedQuery,
                 onClear: () => {
                   setQuery("");
@@ -1277,13 +1279,13 @@ export default function EmailWorkspace() {
         >
           <Typography color="text.secondary" fontSize="var(--fs-12)">
             {isListLoading
-              ? "Loading emails…"
-              : `Showing ${visible.length} result${visible.length === 1 ? "" : "s"}`}
-            {tab === "templates" ? " · reusable emails" : ""}
+              ? et("Loading emails…")
+              : `${visible.length} ${visible.length === 1 ? "Ergebnis" : "Ergebnisse"}`}
+            {tab === "templates" ? ` · ${et("reusable emails")}` : ""}
           </Typography>
           <Stack direction="row" alignItems="center" gap={1}>
             <Typography color="text.secondary" fontSize="var(--fs-12)">
-              Rows
+              {et("Rows")}
             </Typography>
             <Select
               size="small"
@@ -1293,10 +1295,10 @@ export default function EmailWorkspace() {
               <MenuItem value={25}>25</MenuItem>
             </Select>
             <Button size="small" disabled>
-              Previous
+              {et("Previous")}
             </Button>
             <Button size="small" variant="contained">
-              Next
+              {et("Next")}
             </Button>
           </Stack>
         </Stack>
@@ -1306,10 +1308,10 @@ export default function EmailWorkspace() {
         onClose={() => setDeleteTarget(null)}
         loading={actionLoading}
         onConfirm={confirmRemove}
-        title="Are you sure you want to delete this email?"
+        title={et("Are you sure you want to delete this email?")}
         description={deleteTarget?.kind === "templates"
-          ? "This reusable email will be hidden from your workspace. Existing journeys and sends keep their content, and platform admins retain its details."
-          : "This email and its saved content will be permanently removed."}
+          ? et("This reusable email will be hidden from your workspace. Existing journeys and sends keep their content, and platform admins retain its details.")
+          : et("This email and its saved content will be permanently removed.")}
       />
       <Toast
         message={toast?.message ?? null}
@@ -1332,6 +1334,7 @@ function EmailTableRow({
   onDuplicate: () => void;
   onDelete: () => void;
 }) {
+  const { et } = useEmailText();
   return (
     <TableRow
       hover
@@ -1361,16 +1364,16 @@ function EmailTableRow({
             cursor: "pointer",
             "&:hover": { color: "#4775de", textDecoration: "underline" },
           }}
-          aria-label={`Open ${item.name}`}
+          aria-label={`${et("Open")} ${item.name}`}
         >
           {item.name}
         </Typography>
         <Typography color="text.secondary" fontSize="var(--fs-12)">
           {item.kind === "templates"
-            ? "Reusable email"
+            ? et("Reusable email")
             : item.kind === "drafts"
-              ? "Email draft"
-              : "Email campaign"}
+              ? et("Email draft")
+              : et("Email campaign")}
         </Typography>
       </TableCell>
       <TableCell>
@@ -1385,7 +1388,7 @@ function EmailTableRow({
       </TableCell>
       <TableCell>
         <Typography color="text.secondary" fontSize="var(--fs-12)">
-          {item.editor === "drag" ? "Drag & drop" : "Simple"}
+          {item.editor === "drag" ? et("Drag & drop") : et("Simple")}
         </Typography>
       </TableCell>
       <TableCell>
@@ -1397,10 +1400,10 @@ function EmailTableRow({
         <Chip
           label={
             item.kind === "templates"
-              ? "Reusable email"
+              ? et("Reusable email")
               : item.kind === "drafts"
-                ? "Draft"
-                : "Sent"
+                ? et("Draft")
+                : et("Sent")
           }
           size="small"
           className={
@@ -1433,7 +1436,7 @@ function EmailTableRow({
             size="small"
             className="edit-action"
             onClick={onEdit}
-            aria-label={`Edit ${item.name}`}
+            aria-label={`${et("Edit")} ${item.name}`}
           >
             <EditRounded fontSize="small" />
           </IconButton>
@@ -1441,7 +1444,7 @@ function EmailTableRow({
             size="small"
             className="duplicate-action"
             onClick={onDuplicate}
-            aria-label={`Duplicate ${item.name}`}
+            aria-label={`${et("Duplicate")} ${item.name}`}
           >
             <ContentCopyRounded fontSize="small" />
           </IconButton>
@@ -1449,7 +1452,7 @@ function EmailTableRow({
             size="small"
             className="delete-action"
             onClick={onDelete}
-            aria-label={`Delete ${item.name}`}
+            aria-label={`${et("Delete")} ${item.name}`}
           >
             <DeleteOutlineRounded fontSize="small" />
           </IconButton>
@@ -1474,6 +1477,7 @@ function ChoiceScreen({
   onChoose: (editor: Editor, language: string) => void;
   onTemplate: (item: EmailItem) => void;
 }) {
+  const { german, et } = useEmailText();
   const [tab, setTab] = useState(0);
   const isReusableEmail = kind === "templates";
   const [languageOpen, setLanguageOpen] = useState(false);
@@ -1566,35 +1570,34 @@ function ChoiceScreen({
           onClick={onBack}
           className="group-back-button"
         >
-          Back to reusable emails
+          {et("Back to reusable emails")}
         </Button>
         <Typography color="text.secondary" fontSize="var(--fs-12)">
-          <b>Design email</b> &nbsp;/&nbsp; Details &nbsp;/&nbsp; Schedule
+          <b>{et("Design email")}</b> &nbsp;/&nbsp; {et("Details")} &nbsp;/&nbsp; {et("Schedule")}
         </Typography>
       </Stack>
       <Card className="email-choice-intro">
         <Chip
-          label={isReusableEmail ? "New reusable email" : "New campaign setup"}
+          label={et(isReusableEmail ? "New reusable email" : "New campaign setup")}
           icon={<AutoAwesomeRounded />}
         />
         <Typography variant="h2" sx={{ mt: 1.5 }}>
-          Choose your email editor
+          {et("Choose your email editor")}
         </Typography>
         <Typography color="text.secondary">
-          Start with a focused writing editor, build a visual layout with
-          blocks, or reuse a saved reusable email.
+          {et("Start with a focused writing editor, build a visual layout with blocks, or reuse a saved reusable email.")}
         </Typography>
         <Box className="campaign-progress">
-          <span className="active">Design</span>
+          <span className="active">{et("Design")}</span>
           <i />
-          <span>Details</span>
+          <span>{et("Details")}</span>
           <i />
-          <span>Schedule</span>
+          <span>{et("Schedule")}</span>
         </Box>
       </Card>
       <Tabs value={tab} onChange={(_, value) => setTab(value)} sx={{ mt: 2 }}>
-        <Tab label="Start from scratch" />
-        <Tab label="Templates" />
+        <Tab label={et("Start from scratch")} />
+        <Tab label={et("Templates")} />
       </Tabs>
       {tab === 0 ? (
         <Stack direction={{ xs: "column", md: "row" }} gap={2} sx={{ mt: 2 }}>
@@ -1641,19 +1644,18 @@ function ChoiceScreen({
             fontWeight={500}
             letterSpacing=".16em"
           >
-            EMAIL LANGUAGE
+            {et("EMAIL LANGUAGE")}
           </Typography>
           <Typography variant="h2" fontSize="var(--fs-20)" sx={{ mt: 1 }}>
-            Choose language to start
+            {et("Choose language to start")}
           </Typography>
         </DialogTitle>
         <DialogContent>
           <Typography color="text.secondary" fontSize="var(--fs-12)">
-            The editor will open in this language first, and AI translation will
-            use it as an available editor version.
+            {et("The editor will open in this language first, and AI translation will use it as an available editor version.")}
           </Typography>
           <Typography fontSize="var(--fs-12)" fontWeight={500} sx={{ mt: 2, mb: 0.75 }}>
-            Create email in
+            {et("Create email in")}
           </Typography>
           <Select
             fullWidth
@@ -1663,7 +1665,7 @@ function ChoiceScreen({
           >
             {languageOptions.map((option) => (
               <MenuItem key={option.code} value={option.code}>
-                {option.name}
+                {emailLanguageName(option.code, german)}
               </MenuItem>
             ))}
           </Select>
@@ -1679,18 +1681,18 @@ function ChoiceScreen({
             />
             <Box>
               <Typography fontSize="var(--fs-12)" fontWeight={500}>
-                Set as default for next time
+                {et("Set as default for next time")}
               </Typography>
               <Typography color="text.secondary" fontSize="var(--fs-12)">
-                Selected language: {languageName(language)}
+                {et("Selected language")}: {emailLanguageName(language, german)}
               </Typography>
             </Box>
           </Box>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setLanguageOpen(false)}>Cancel</Button>
+          <Button onClick={() => setLanguageOpen(false)}>{et("Cancel")}</Button>
           <Button variant="contained" onClick={continueWithLanguage}>
-            Continue
+            {et("Continue")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1704,6 +1706,7 @@ function EditorChoice({
   editor: Editor;
   onChoose: (editor: Editor) => void;
 }) {
+  const { et } = useEmailText();
   const drag = editor === "drag";
   return (
     <Card
@@ -1716,8 +1719,8 @@ function EditorChoice({
           src={drag ? dragDropPreview : simpleEditorPreview}
           alt={
             drag
-              ? "Drag and drop email editor preview"
-              : "Simple email editor preview"
+              ? et("Drag and drop email editor preview")
+              : et("Simple email editor preview")
           }
           fill
           sizes="(max-width: 900px) 90vw, 560px"
@@ -1726,16 +1729,16 @@ function EditorChoice({
       </Box>
       <Box sx={{ p: 2.5 }}>
         <Chip
-          label={drag ? "Design and engage" : "Fast and focused"}
+          label={et(drag ? "Design and engage" : "Fast and focused")}
           size="small"
         />
         <Typography variant="h3" sx={{ mt: 1 }}>
-          {drag ? "Drag & drop editor" : "Simple editor"}
+          {et(drag ? "Drag & drop editor" : "Simple editor")}
         </Typography>
         <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 0.7 }}>
           {drag
-            ? "Create polished, visual emails with images, sections, buttons, dividers, and branded layouts. Ideal for newsletters, promotions, product announcements, and high-impact campaigns."
-            : "Create clear, personal emails in seconds. Ideal for welcome messages, reminders, follow-ups, re-engagement emails, and simple Journey Automation steps."}
+            ? et("Create polished, visual emails with images, sections, buttons, dividers, and branded layouts. Ideal for newsletters, promotions, product announcements, and high-impact campaigns.")
+            : et("Create clear, personal emails in seconds. Ideal for welcome messages, reminders, follow-ups, re-engagement emails, and simple Journey Automation steps.")}
         </Typography>
         <Stack
           direction="row"
@@ -1745,7 +1748,7 @@ function EditorChoice({
         >
           <Chip
             label={
-              drag ? "Best for visual campaigns" : "Best for announcements"
+              et(drag ? "Best for visual campaigns" : "Best for announcements")
             }
             size="small"
             variant="outlined"
@@ -1794,6 +1797,7 @@ function EditorToolbar({
   onPrepare: () => void;
   onNotice: (message: string) => void;
 }) {
+  const { et } = useEmailText();
   const [previewAnchor, setPreviewAnchor] = useState<null | HTMLElement>(null);
   const [saveAnchor, setSaveAnchor] = useState<null | HTMLElement>(null);
   return (
@@ -1803,7 +1807,7 @@ function EditorToolbar({
           value={name}
           onChange={(e) => setName(e.target.value)}
           size="small"
-          aria-label="Campaign name"
+          aria-label={et("Campaign name")}
         />
         <Select
           size="small"
@@ -1842,7 +1846,7 @@ function EditorToolbar({
           endIcon={<KeyboardArrowDownRounded />}
           onClick={(event) => setPreviewAnchor(event.currentTarget)}
         >
-          Preview and test
+          {et("Preview and test")}
         </Button>
         <Button
           variant="contained"
@@ -1854,7 +1858,7 @@ function EditorToolbar({
           endIcon={<KeyboardArrowDownRounded />}
           onClick={(event) => setSaveAnchor(event.currentTarget)}
         >
-          Save
+          {et("Save")}
         </Button>
         <Menu
           anchorEl={previewAnchor}
@@ -1867,7 +1871,7 @@ function EditorToolbar({
               setPreviewAnchor(null);
             }}
           >
-            Preview mode
+            {et("Preview mode")}
           </MenuItem>
           <MenuItem
             onClick={() => {
@@ -1875,7 +1879,7 @@ function EditorToolbar({
               setPreviewAnchor(null);
             }}
           >
-            Send a test email
+            {et("Send a test email")}
           </MenuItem>
         </Menu>
         <Menu
@@ -1889,7 +1893,7 @@ function EditorToolbar({
               setSaveAnchor(null);
             }}
           >
-            Save as draft
+            {et("Save as draft")}
           </MenuItem>
           <MenuItem
             onClick={() => {
@@ -1897,7 +1901,7 @@ function EditorToolbar({
               setSaveAnchor(null);
             }}
           >
-            {isExistingTemplate ? "Update reusable email" : "Save reusable email"}
+            {et(isExistingTemplate ? "Update reusable email" : "Save reusable email")}
           </MenuItem>
           <MenuItem
             onClick={() => {
@@ -1905,7 +1909,7 @@ function EditorToolbar({
               setSaveAnchor(null);
             }}
           >
-            Prepare to send campaign
+            {et("Prepare to send campaign")}
           </MenuItem>
         </Menu>
         <CloseEmailEditor
@@ -1931,6 +1935,7 @@ function SimpleEditor({
   onSave: (item: EmailItem, message: string) => void;
   onNotice: (message: string) => void;
 }) {
+  const { et } = useEmailText();
   const [name, setName] = useState(
     item?.name ||
       (kind === "templates" ? "New reusable email" : "New email campaign"),
@@ -2005,14 +2010,14 @@ function SimpleEditor({
           <IconButton
             className={panel === "ai" ? "active" : ""}
             onClick={() => setPanel("ai")}
-            aria-label="AI translation"
+            aria-label={et("AI translation")}
           >
             <TranslateRounded />
           </IconButton>
           <IconButton
             className={panel === "settings" ? "active" : ""}
             onClick={() => setPanel("settings")}
-            aria-label="Settings"
+            aria-label={et("Settings")}
           >
             <SettingsRounded />
           </IconButton>
@@ -2020,10 +2025,9 @@ function SimpleEditor({
         <Box className="translation-panel">
           {panel === "ai" ? (
             <>
-              <Typography variant="h3">AI translation</Typography>
+              <Typography variant="h3">{et("AI translation")}</Typography>
               <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 0.5 }}>
-                Translate this simple email into selected languages, then switch
-                between each version and edit it in the editor.
+                {et("Translate this simple email into selected languages, then switch between each version and edit it in the editor.")}
               </Typography>
               <Select
                 fullWidth
@@ -2031,17 +2035,17 @@ function SimpleEditor({
                 defaultValue="English"
                 sx={{ mt: 2 }}
               >
-                <MenuItem value="English">English</MenuItem>
-                <MenuItem value="Spanish">Spanish</MenuItem>
-                <MenuItem value="French">French</MenuItem>
+                <MenuItem value="English">{et("English")}</MenuItem>
+                <MenuItem value="Spanish">{et("Spanish")}</MenuItem>
+                <MenuItem value="French">{et("French")}</MenuItem>
               </Select>
               <Chip
-                label="English"
+                label={et("English")}
                 size="small"
                 sx={{ mt: 1, bgcolor: "#6b21c8", color: "#fff" }}
               />
               <Typography fontWeight={600} sx={{ mt: 3 }}>
-                Translate into
+                {et("Translate into")}
               </Typography>
               {[
                 "Arabic",
@@ -2059,8 +2063,8 @@ function SimpleEditor({
                   key={language}
                   className="language-row"
                 >
-                  <Typography fontSize="var(--fs-12)">{language}</Typography>
-                  <input type="checkbox" aria-label={language} />
+                  <Typography fontSize="var(--fs-12)">{et(language)}</Typography>
+                  <input type="checkbox" aria-label={et(language)} />
                 </Stack>
               ))}
               <Button
@@ -2074,24 +2078,24 @@ function SimpleEditor({
                 }}
                 onClick={() => onNotice("Translation copied locally")}
               >
-                Translate selected languages
+                {et("Translate selected languages")}
               </Button>
             </>
           ) : (
             <>
-              <Typography variant="h3">Settings</Typography>
+              <Typography variant="h3">{et("Settings")}</Typography>
               <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 0.5 }}>
-                Simple email settings and footer content.
+                {et("Simple email settings and footer content.")}
               </Typography>
               <TextField
                 fullWidth
-                label="Sender name"
+                label={et("Sender name")}
                 defaultValue="PixlPush"
                 sx={{ mt: 2 }}
               />
               <TextField
                 fullWidth
-                label="Footer text"
+                label={et("Footer text")}
                 defaultValue="Unsubscribe · Privacy · Contact"
                 multiline
                 rows={3}
@@ -2103,7 +2107,7 @@ function SimpleEditor({
                 sx={{ mt: 2 }}
                 onClick={() => onNotice("Settings saved locally")}
               >
-                Save settings
+                {et("Save settings")}
               </Button>
             </>
           )}
@@ -2117,18 +2121,18 @@ function SimpleEditor({
               sx={{ p: 2, borderBottom: "1px solid #eeeaf4" }}
             >
               <EmailRounded color="primary" />
-              <Typography fontWeight={600}>Subject</Typography>
+              <Typography fontWeight={600}>{et("Subject")}</Typography>
               <TextField
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                placeholder="Add a subject"
+                placeholder={et("Add a subject")}
                 size="small"
                 fullWidth
               />
             </Stack>
             <Box sx={{ p: 2 }}>
               <Typography fontWeight={600} sx={{ mb: 1 }}>
-                Email content
+                {et("Email content")}
               </Typography>
               <Box
                 contentEditable
@@ -2137,7 +2141,7 @@ function SimpleEditor({
                 onInput={(e) => updateContent(e.currentTarget.innerHTML)}
                 dangerouslySetInnerHTML={{ __html: content }}
                 className="simple-content"
-                data-placeholder="Write your email content here..."
+                data-placeholder={et("Write your email content here...")}
               />
             </Box>
             <Stack
@@ -2146,29 +2150,29 @@ function SimpleEditor({
               flexWrap="wrap"
               className="format-toolbar"
             >
-              <Tooltip title="Undo">
-                <IconButton onClick={undo} aria-label="Undo email content">
+              <Tooltip title={et("Undo")}>
+                <IconButton onClick={undo} aria-label={et("Undo email content")}>
                   <UndoRounded />
                 </IconButton>
               </Tooltip>
-              <Tooltip title="Redo">
-                <IconButton onClick={redo} aria-label="Redo email content">
+              <Tooltip title={et("Redo")}>
+                <IconButton onClick={redo} aria-label={et("Redo email content")}>
                   <RedoRounded />
                 </IconButton>
               </Tooltip>
               <Divider orientation="vertical" flexItem />
-              <Tooltip title="Bold">
-                <IconButton onClick={() => document.execCommand("bold")} aria-label="Bold email content">
+              <Tooltip title={et("Bold")}>
+                <IconButton onClick={() => document.execCommand("bold")} aria-label={et("Bold email content")}>
                   <FormatBoldRounded />
                 </IconButton>
               </Tooltip>
-              <Tooltip title="Italic">
-                <IconButton onClick={() => document.execCommand("italic")} aria-label="Italic email content">
+              <Tooltip title={et("Italic")}>
+                <IconButton onClick={() => document.execCommand("italic")} aria-label={et("Italic email content")}>
                   <FormatItalicRounded />
                 </IconButton>
               </Tooltip>
-              <Tooltip title="Underline">
-                <IconButton onClick={() => document.execCommand("underline")} aria-label="Underline email content">
+              <Tooltip title={et("Underline")}>
+                <IconButton onClick={() => document.execCommand("underline")} aria-label={et("Underline email content")}>
                   <FormatUnderlinedRounded />
                 </IconButton>
               </Tooltip>
@@ -2284,9 +2288,10 @@ function DragEditor({
   onNotice: (message: string) => void;
   onDraftChange?: (draft: Partial<EmailItem>) => void;
 }) {
+  const { et } = useEmailText();
   const [name, setName] = useState(
     item?.name ||
-      (kind === "templates" ? "New reusable email" : "New email campaign"),
+      (kind === "templates" ? et("New reusable email") : et("New email campaign")),
   );
   const [blocks, setBlocks] = useState<Block[]>(
     item?.blocks || [
@@ -3177,21 +3182,21 @@ function DragEditor({
           <IconButton
             className={panel === "blocks" ? "active" : ""}
             onClick={() => setPanel("blocks")}
-            aria-label="Blocks"
+            aria-label={et("Blocks")}
           >
             <GridViewRounded />
           </IconButton>
           <IconButton
             className={panel === "ai" ? "active" : ""}
             onClick={() => setPanel("ai")}
-            aria-label="AI translation"
+            aria-label={et("AI translation")}
           >
             <TranslateRounded />
           </IconButton>
           <IconButton
             className={panel === "settings" ? "active" : ""}
             onClick={() => setPanel("settings")}
-            aria-label="Settings"
+            aria-label={et("Settings")}
           >
             <SettingsRounded />
           </IconButton>
@@ -3199,11 +3204,11 @@ function DragEditor({
         <Box className="blocks-panel" onMouseLeave={scheduleLibraryClose}>
           {panel === "blocks" ? (
             <>
-              <Typography className="drag-panel-kicker">BLOCKS</Typography>
-              <Typography variant="h3">Add sections</Typography>
+              <Typography className="drag-panel-kicker">{et("BLOCKS")}</Typography>
+              <Typography variant="h3">{et("Add sections")}</Typography>
               <SearchField
                 fullWidth
-                placeholder="Search blocks"
+                placeholder={et("Search blocks")}
                 value={blockSearch}
                 onChange={(value) => {
                   setBlockSearch(value);
@@ -3225,7 +3230,7 @@ function DragEditor({
                         return <Icon fontSize="small" />;
                       })()}
                     </span>
-                    <span>{category}</span>
+                    <span>{et(category)}</span>
                     <ArrowForwardRounded fontSize="small" />
                   </Button>
                 ))}
@@ -3248,10 +3253,10 @@ function DragEditor({
           ) : (
             <>
               <Typography component="h3" className="admin-side-title">
-                Settings
+                {et("Settings")}
               </Typography>
               <Typography className="admin-side-copy">
-                Choose how new campaigns should start in the editor.
+                {et("Choose how new campaigns should start in the editor.")}
               </Typography>
               <Box className="admin-side-card">
                 <EmailLanguageSettings
@@ -3288,16 +3293,16 @@ function DragEditor({
               >
                 <Typography className="drag-panel-kicker">
                   {blockSearch
-                    ? "SEARCH RESULTS"
-                    : activeCategory.toUpperCase()}
+                    ? et("SEARCH RESULTS")
+                    : et(activeCategory)}
                 </Typography>
                 <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 1 }}>
-                  Drag a design into the email or click Add.
+                  {et("Drag a design into the email or click Add.")}
                 </Typography>
                 <Stack gap={1.5} sx={{ mt: 2 }}>
                   {entries.length === 0 && (
                     <Box className="library-empty">
-                      No blocks match “{blockSearch}”.
+                      {et("No blocks match")}: “{blockSearch}”.
                     </Box>
                   )}
                   {entries.map((entry, entryIndex) => (
@@ -3327,10 +3332,10 @@ function DragEditor({
                         <DragIndicatorRounded />
                         <div>
                           <Typography className="library-card-title">
-                            {entry.label}
+                            {et(entry.label)}
                           </Typography>
                           <Typography className="library-card-desc">
-                            {entry.description}
+                            {et(entry.description)}
                           </Typography>
                         </div>
                         <Button
@@ -3338,7 +3343,7 @@ function DragEditor({
                           startIcon={<AddRounded />}
                           onClick={() => addLibraryItem(entry)}
                         >
-                          Add
+                          {et("Add")}
                         </Button>
                       </Box>
                     </Paper>
@@ -3361,7 +3366,7 @@ function DragEditor({
             sx={{ mb: 1 }}
           >
             <Typography variant="overline" color="text.secondary">
-              Live email preview
+              {et("Live email preview")}
             </Typography>
             <Stack
               direction="row"
@@ -3372,11 +3377,11 @@ function DragEditor({
               <Box
                 className="canvas-zoom-controls"
                 role="group"
-                aria-label="Email canvas zoom"
+                aria-label={et("Email canvas zoom")}
               >
                 <IconButton
                   size="small"
-                  aria-label="Zoom out"
+                  aria-label={et("Zoom out")}
                   disabled={canvasZoom <= 50}
                   onClick={() =>
                     setCanvasZoom((value) => Math.max(50, value - 10))
@@ -3385,15 +3390,15 @@ function DragEditor({
                   <ZoomOutRounded />
                 </IconButton>
                 <Button
-                  aria-label="Reset zoom to 100 percent"
-                  title="Reset zoom to 100%"
+                  aria-label={et("Reset zoom to 100 percent")}
+                  title={et("Reset zoom to 100%")}
                   onClick={() => setCanvasZoom(100)}
                 >
                   {canvasZoom}%
                 </Button>
                 <IconButton
                   size="small"
-                  aria-label="Zoom in"
+                  aria-label={et("Zoom in")}
                   disabled={canvasZoom >= 150}
                   onClick={() =>
                     setCanvasZoom((value) => Math.min(150, value + 10))
@@ -3408,8 +3413,8 @@ function DragEditor({
                 value={device}
                 onChange={(_, value) => value && setDevice(value)}
               >
-                <ToggleButton value="desktop">Desktop</ToggleButton>
-                <ToggleButton value="mobile">Mobile</ToggleButton>
+                <ToggleButton value="desktop">{et("Desktop")}</ToggleButton>
+                <ToggleButton value="mobile">{et("Mobile")}</ToggleButton>
               </ToggleButtonGroup>
             </Stack>
           </Stack>
@@ -3435,7 +3440,7 @@ function DragEditor({
             {blocks.map((block, index) => (
               <Box key={block.id}>
                 {dropIndex === index && (
-                  <Box className="design-drop-indicator">Drop section here</Box>
+                  <Box className="design-drop-indicator">{et("Drop section here")}</Box>
                 )}
                 <Box
                   key={block.id}
@@ -3479,8 +3484,8 @@ function DragEditor({
                   <Stack direction="row" className="block-controls">
                     <IconButton
                       size="small"
-                      aria-label="Move section up"
-                      title="Move section up"
+                      aria-label={et("Move section up")}
+                      title={et("Move section up")}
                       onClick={(e) => {
                         e.stopPropagation();
                         move(-1);
@@ -3490,8 +3495,8 @@ function DragEditor({
                     </IconButton>
                     <IconButton
                       size="small"
-                      aria-label="Move section down"
-                      title="Move section down"
+                      aria-label={et("Move section down")}
+                      title={et("Move section down")}
                       onClick={(e) => {
                         e.stopPropagation();
                         move(1);
@@ -3501,8 +3506,8 @@ function DragEditor({
                     </IconButton>
                     <IconButton
                       size="small"
-                      aria-label="Duplicate section"
-                      title="Duplicate section"
+                      aria-label={et("Duplicate section")}
+                      title={et("Duplicate section")}
                       onClick={(e) => {
                         e.stopPropagation();
                         setBlocks((current) => [
@@ -3515,8 +3520,8 @@ function DragEditor({
                     </IconButton>
                     <IconButton
                       size="small"
-                      aria-label="Delete section"
-                      title="Delete section"
+                      aria-label={et("Delete section")}
+                      title={et("Delete section")}
                       onClick={(e) => {
                         e.stopPropagation();
                         discardAsset(
@@ -3587,12 +3592,11 @@ function DragEditor({
             ))}
             {blocks.length === 0 && dropIndex === null && (
               <Box className="canvas-empty">
-                <strong>Your email is empty</strong>Pick a category on the left,
-                then drag a block here or click Add.
+                <strong>{et("Your email is empty")}</strong>{et("Pick a category on the left, then drag a block here or click Add.")}
               </Box>
             )}
             {dropIndex === blocks.length && (
-              <Box className="design-drop-indicator">Drop section here</Box>
+              <Box className="design-drop-indicator">{et("Drop section here")}</Box>
             )}
           </Paper>
         </Box>
@@ -3600,24 +3604,23 @@ function DragEditor({
           {selectedBlock === null ? (
             <>
               <Tabs value={0}>
-                <Tab label="Reusable email" />
-                <Tab label="Style" disabled />
+                <Tab label={et("Reusable email")} />
+                <Tab label={et("Style")} disabled />
               </Tabs>
               <Paper className="inspector-brand-card" sx={{ mt: 3 }}>
-                <Typography className="drag-panel-kicker">REUSABLE EMAIL</Typography>
+                <Typography className="drag-panel-kicker">{et("REUSABLE EMAIL")}</Typography>
                 <Typography variant="h3" sx={{ mt: 2 }}>
-                  Brand system
+                  {et("Brand system")}
                 </Typography>
                 <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 1 }}>
-                  Set default colors, typography, and layout for this whole
-                  email.
+                  {et("Set default colors, typography, and layout for this whole email.")}
                 </Typography>
               </Paper>
               <TextField
                 fullWidth
                 size="small"
-                label="Subject line"
-                placeholder="What recipients see in their inbox"
+                label={et("Subject line")}
+                placeholder={et("What recipients see in their inbox")}
                 value={subject}
                 onChange={(event) => setSubject(event.target.value)}
                 inputProps={{ maxLength: 998 }}
@@ -3625,7 +3628,7 @@ function DragEditor({
                 sx={{ mt: 3 }}
               />
               <Typography fontWeight={600} sx={{ mt: 3 }}>
-                Layout
+                {et("Layout")}
               </Typography>
               <ToggleButtonGroup
                 exclusive
@@ -3636,13 +3639,13 @@ function DragEditor({
                 }
                 sx={{ mt: 1 }}
               >
-                <ToggleButton value={640}>Default</ToggleButton>
-                <ToggleButton value={760}>Wide</ToggleButton>
+                <ToggleButton value={640}>{et("Default")}</ToggleButton>
+                <ToggleButton value={760}>{et("Wide")}</ToggleButton>
               </ToggleButtonGroup>
               <TextField
                 select
                 fullWidth
-                label="Font"
+                label={et("Font")}
                 value="Arial"
                 sx={{ mt: 3 }}
                 onChange={() => undefined}
@@ -3654,8 +3657,8 @@ function DragEditor({
               </TextField>
               {(
                 [
-                  ["primary", "Primary color"],
-                  ["background", "Body background"],
+                  ["primary", et("Primary color")],
+                  ["background", et("Body background")],
                 ] as const
               ).map(([key, label]) => (
                 <TextField
@@ -3676,18 +3679,17 @@ function DragEditor({
             </>
           ) : (
             <>
-              <Typography className="drag-panel-kicker">INSPECTOR</Typography>
+              <Typography className="drag-panel-kicker">{et("INSPECTOR")}</Typography>
               <Typography variant="h3" sx={{ mt: 1 }}>
                 {selectedBlock.variant || selectedBlock.type}
               </Typography>
               <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 1 }}>
-                Click any text in the email to edit it. Links, social icons and
-                style are set here.
+                {et("Click any text in the email to edit it. Links, social icons and style are set here.")}
               </Typography>
               {selectedLinks.length > 0 && (
                 <Paper className="inspector-upload-card" sx={{ mt: 2 }}>
                   <Typography fontWeight={500} fontSize="var(--fs-12)">
-                    Links and buttons
+                    {et("Links and buttons")}
                   </Typography>
                   {selectedLinks.map((link, linkIndex) => (
                     <Box className="inspector-link-row" key={linkIndex}>
@@ -3712,7 +3714,7 @@ function DragEditor({
                       <IconButton
                         size="small"
                         aria-label={`Remove ${link.label}`}
-                        title="Remove"
+                        title={et("Remove")}
                         onClick={() =>
                           editSelectedHtml((root) =>
                             root
@@ -3730,7 +3732,7 @@ function DragEditor({
               {selectedHasSocials && (
                 <Paper className="inspector-upload-card" sx={{ mt: 2 }}>
                   <Typography fontWeight={500} fontSize="var(--fs-12)">
-                    Social links
+                    {et("Social links")}
                   </Typography>
                   {selectedSocials.map((social, socialIndex) => (
                     <Box
@@ -3740,7 +3742,7 @@ function DragEditor({
                       <TextField
                         select
                         size="small"
-                        aria-label="Network"
+                        aria-label={et("Network")}
                         value={
                           socialNetworks[social.network]
                             ? social.network
@@ -3773,7 +3775,7 @@ function DragEditor({
                         size="small"
                         fullWidth
                         placeholder="https://"
-                        aria-label="Profile URL"
+                        aria-label={et("Profile URL")}
                         value={social.href}
                         onChange={(event) =>
                           editSelectedHtml((root) =>
@@ -3789,7 +3791,7 @@ function DragEditor({
                       <IconButton
                         size="small"
                         aria-label={`Remove ${socialNetworks[social.network]?.label || "social"} link`}
-                        title="Remove"
+                        title={et("Remove")}
                         onClick={() =>
                           editSelectedHtml((root) =>
                             root
@@ -3826,14 +3828,14 @@ function DragEditor({
                       })
                     }
                   >
-                    Add social link
+                    {et("Add social link")}
                   </Button>
                 </Paper>
               )}
               {selectedHasLogo && (
                 <Paper className="inspector-upload-card" sx={{ mt: 2 }}>
                   <Typography fontWeight={500} fontSize="var(--fs-12)">
-                    Logo
+                    {et("Logo")}
                   </Typography>
                   <Stack direction="row" gap={1} sx={{ mt: 1 }}>
                     <Button
@@ -3848,10 +3850,10 @@ function DragEditor({
                       }}
                     >
                       {uploading
-                        ? "Uploading…"
+                        ? et("Uploading…")
                         : selectedBlock.imageSrc
-                          ? "Replace"
-                          : "Upload logo"}
+                          ? et("Replace")
+                          : et("Upload logo")}
                       <input
                         ref={imageInputRef}
                         hidden
@@ -3869,7 +3871,7 @@ function DragEditor({
                         size="small"
                         onClick={() => removeSelectedImage(selected)}
                       >
-                        Remove
+                        {et("Remove")}
                       </Button>
                     )}
                   </Stack>
@@ -3880,7 +3882,7 @@ function DragEditor({
                         justifyContent="space-between"
                         sx={{ mt: 2 }}
                       >
-                        <Typography fontSize="var(--fs-12)">Size</Typography>
+                        <Typography fontSize="var(--fs-12)">{et("Size")}</Typography>
                         <Typography fontSize="var(--fs-12)" fontWeight={500}>
                           {selectedBlock.logoWidth ?? logoSizes.md}px wide
                         </Typography>
@@ -3914,7 +3916,7 @@ function DragEditor({
                       >
                         <input
                           type="range"
-                          aria-label="Logo width"
+                          aria-label={et("Logo width")}
                           min={40}
                           max={400}
                           step={2}
@@ -3929,8 +3931,8 @@ function DragEditor({
                       <TextField
                         size="small"
                         fullWidth
-                        label="Logo name (alt text)"
-                        placeholder="Your brand name"
+                        label={et("Logo name (alt text)")}
+                        placeholder={et("Your brand name")}
                         value={selectedBlock.logoAlt ?? ""}
                         onChange={(event) =>
                           changeSelected({ logoAlt: event.target.value })
@@ -3939,16 +3941,12 @@ function DragEditor({
                         sx={{ mt: 1 }}
                       />
                       <Typography className="inspector-hint">
-                        Drag the logo in the email to resize it. Readers see the
-                        logo name when images are blocked. Best results: a
-                        transparent PNG at least twice the displayed width.
+                        {et("Drag the logo in the email to resize it. Readers see the logo name when images are blocked. Best results: a transparent PNG at least twice the displayed width.")}
                       </Typography>
                     </>
                   ) : (
                     <Typography className="inspector-hint">
-                      No image yet, so the text logo is shown. Click it in the
-                      email to type your brand name, or upload a logo to replace
-                      it.
+                      {et("No image yet, so the text logo is shown. Click it in the email to type your brand name, or upload a logo to replace it.")}
                     </Typography>
                   )}
                 </Paper>
@@ -3956,7 +3954,7 @@ function DragEditor({
               {selectedHasImage && (
                 <Paper className="inspector-upload-card" sx={{ mt: 2 }}>
                   <Typography fontWeight={500} fontSize="var(--fs-12)">
-                    Image
+                    {et("Image")}
                   </Typography>
                   <Stack direction="row" gap={1} sx={{ mt: 1 }}>
                     <Button
@@ -3971,10 +3969,10 @@ function DragEditor({
                       }}
                     >
                       {uploading
-                        ? "Uploading…"
+                        ? et("Uploading…")
                         : selectedBlock.imageSrc
-                          ? "Replace"
-                          : "Upload image"}
+                          ? et("Replace")
+                          : et("Upload image")}
                       <input
                         ref={imageInputRef}
                         hidden
@@ -3992,7 +3990,7 @@ function DragEditor({
                         size="small"
                         onClick={() => removeSelectedImage(selected)}
                       >
-                        Remove
+                        {et("Remove")}
                       </Button>
                     )}
                   </Stack>
@@ -4012,7 +4010,7 @@ function DragEditor({
                           200);
                       const sliders = [
                         {
-                          label: "Height",
+                          label: et("Height"),
                           value: height,
                           unit: "px",
                           min: 60,
@@ -4022,7 +4020,7 @@ function DragEditor({
                             changeSelectedImage({ height: value }),
                         },
                         {
-                          label: "Width",
+                          label: et("Width"),
                           value: Math.round(
                             selectedBlock.sectionStyle?.imageWidth ?? 100,
                           ),
@@ -4036,7 +4034,7 @@ function DragEditor({
                         ...(frame.fit === "cover"
                           ? [
                               {
-                                label: "Zoom",
+                                label: et("Zoom"),
                                 value: Math.round(frame.zoom * 100),
                                 unit: "%",
                                 min: 100,
@@ -4048,7 +4046,7 @@ function DragEditor({
                             ]
                           : []),
                         {
-                          label: "Corner radius",
+                          label: et("Corner radius"),
                           value: frame.radius,
                           unit: "px",
                           min: 0,
@@ -4077,15 +4075,15 @@ function DragEditor({
                           >
                             <ToggleButton
                               value="cover"
-                              title="Fill the frame and crop the overflow"
+                              title={et("Fill the frame and crop the overflow")}
                             >
-                              Fill and crop
+                              {et("Fill and crop")}
                             </ToggleButton>
                             <ToggleButton
                               value="contain"
-                              title="Show the whole image inside the frame"
+                              title={et("Show the whole image inside the frame")}
                             >
-                              Fit whole image
+                              {et("Fit whole image")}
                             </ToggleButton>
                           </ToggleButtonGroup>
                           {sliders.map((slider) => (
@@ -4126,13 +4124,13 @@ function DragEditor({
                               changeSelectedImage({ x: 50, y: 50, zoom: 1 })
                             }
                           >
-                            Centre and reset zoom
+                            {et("Centre and reset zoom")}
                           </Button>
                           <TextField
                             size="small"
                             fullWidth
-                            label="Image description (alt text)"
-                            placeholder="Describe the image"
+                            label={et("Image description (alt text)")}
+                            placeholder={et("Describe the image")}
                             value={selectedBlock.image?.alt ?? ""}
                             onChange={(event) =>
                               changeSelectedImage({ alt: event.target.value })
@@ -4141,20 +4139,14 @@ function DragEditor({
                             sx={{ mt: 2 }}
                           />
                           <Typography className="inspector-hint">
-                            Use the toolbar on the image to replace, zoom or
-                            delete it. Drag the white handles to resize: sides
-                            change the width, the bottom changes the height,
-                            corners change both. Drag the image itself to choose
-                            which part shows; if it does not move, zoom in
-                            first.
+                            {et("Use the toolbar on the image to replace, zoom or delete it. Drag the white handles to resize: sides change the width, the bottom changes the height, corners change both. Drag the image itself to choose which part shows; if it does not move, zoom in first.")}
                           </Typography>
                         </>
                       );
                     })()
                   ) : (
                     <Typography className="inspector-hint">
-                      Click the grey placeholder in the email or upload an image
-                      here.
+                      {et("Click the grey placeholder in the email or upload an image here.")}
                     </Typography>
                   )}
                 </Paper>
@@ -4162,7 +4154,7 @@ function DragEditor({
               <TextField
                 select
                 fullWidth
-                label="Font"
+                label={et("Font")}
                 value={selectedBlock.sectionStyle?.font || "Arial, sans-serif"}
                 onChange={(event) =>
                   changeSectionStyle({ font: event.target.value })
@@ -4176,10 +4168,10 @@ function DragEditor({
               </TextField>
               {(
                 [
-                  ["headingSize", "Heading size", 18, 64, 1],
-                  ["textSize", "Text size", 10, 28, 1],
-                  ["lineHeight", "Line height", 1, 2.2, 0.1],
-                  ["padding", "Section spacing", 0, 64, 1],
+                  ["headingSize", et("Heading size"), 18, 64, 1],
+                  ["textSize", et("Text size"), 10, 28, 1],
+                  ["lineHeight", et("Line height"), 1, 2.2, 0.1],
+                  ["padding", et("Section spacing"), 0, 64, 1],
                 ] as const
               )
                 .filter(([key]) =>
@@ -4216,10 +4208,10 @@ function DragEditor({
                 ))}
               {(
                 [
-                  ["primary", "Primary color"],
-                  ["heading", "Heading color"],
-                  ["text", "Text color"],
-                  ["background", "Section background"],
+                  ["primary", et("Primary color")],
+                  ["heading", et("Heading color")],
+                  ["text", et("Text color")],
+                  ["background", et("Section background")],
                 ] as const
               ).map(([key, label]) => (
                 <TextField
@@ -4244,7 +4236,7 @@ function DragEditor({
                 onClick={() => changeSelected({ sectionStyle: undefined })}
                 sx={{ mt: 2 }}
               >
-                Reset section style
+                {et("Reset section style")}
               </Button>
             </>
           )}
@@ -4284,6 +4276,7 @@ function CampaignReview({
   onSaveLater: () => void;
   onNotice: (message: string) => void;
 }) {
+  const { et } = useEmailText();
   const [deliveryMode, setDeliveryMode] = useState<"immediately" | "specific">(
     "immediately",
   );
@@ -4333,16 +4326,16 @@ function CampaignReview({
           alignItems="center"
         >
           <Button startIcon={<ArrowBackRounded />} onClick={onBack}>
-            Back to editor
+            {et("Back to editor")}
           </Button>
           <Button
             variant="outlined"
             onClick={() => {
               onSaveLater();
-              onNotice("Campaign saved for later");
+              onNotice(et("Campaign saved for later"));
             }}
           >
-            Save for later
+            {et("Save for later")}
           </Button>
         </Stack>
         <Stack
@@ -4352,17 +4345,17 @@ function CampaignReview({
           gap={2}
         >
           <Box>
-            <Typography className="campaign-eyebrow">Campaign setup</Typography>
-            <Typography variant="h1" component="h2">Review your campaign</Typography>
+            <Typography className="campaign-eyebrow">{et("Campaign setup")}</Typography>
+            <Typography variant="h1" component="h2">{et("Review your campaign")}</Typography>
             <Typography color="text.secondary">
-              Check the details, preview your email, and send when you’re ready.
+              {et("Check the details, preview your email, and send when you’re ready.")}
             </Typography>
           </Box>
           <Chip
             className="campaign-ready"
             color="success"
             size="small"
-            label="Draft ready for review"
+            label={et("Draft ready for review")}
           />
         </Stack>
         <Box className="campaign-review-grid">
@@ -4375,66 +4368,65 @@ function CampaignReview({
                 gap={2}
               >
                 <Box>
-                  <Typography variant="h3">Campaign details</Typography>
+                  <Typography variant="h3">{et("Campaign details")}</Typography>
                   <Typography color="text.secondary" fontSize="var(--fs-12)">
-                    Give your campaign a clear identity.
+                    {et("Give your campaign a clear identity.")}
                   </Typography>
                 </Box>
                 <Chip label={editor} size="small" />
               </Stack>
               <TextField
                 fullWidth
-                label="Campaign name"
+                label={et("Campaign name")}
                 value={name}
                 onChange={(event) => onNameChange(event.target.value)}
               />
               <TextField
                 fullWidth
-                label="Subject line"
+                label={et("Subject line")}
                 value={subject}
-                placeholder="Add a subject"
+                placeholder={et("Add a subject")}
                 onChange={(event) => onSubjectChange(event.target.value)}
               />
               <TextField
                 fullWidth
-                label="Preheader (optional)"
+                label={et("Preheader (optional)")}
                 value={preheader}
-                placeholder="A short preview of your email content"
+                placeholder={et("A short preview of your email content")}
                 onChange={(event) => setPreheader(event.target.value)}
               />
             </Paper>
             <ReviewInfoCard
               icon={<EmailRounded />}
-              title="Sender details"
-              copy="These details come from Email Marketing settings."
+              title={et("Sender details")}
+              copy={et("These details come from Email Marketing settings.")}
             >
               <Box className="review-info-grid">
                 <span>
-                  <small>From name</small>
+                  <small>{et("From name")}</small>
                   <b>PixlPush</b>
                 </span>
                 <span>
-                  <small>From email</small>
+                  <small>{et("From email")}</small>
                   <b>hello@pixlpush.com</b>
                 </span>
               </Box>
             </ReviewInfoCard>
             <ReviewInfoCard
               icon={<InsertEmoticonRounded />}
-              title="Recipients"
-              copy="Who should receive this campaign?"
+              title={et("Recipients")}
+              copy={et("Who should receive this campaign?")}
             >
               <Select fullWidth size="small" value="All eligible users">
                 <MenuItem value="All eligible users">
-                  All eligible users
+                  {et("All eligible users")}
                 </MenuItem>
               </Select>
               <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 1.5 }}>
-                You can change your recipient selection before the campaign is
-                sent.
+                {et("You can change your recipient selection before the campaign is sent.")}
               </Typography>
               <Typography fontWeight={500} fontSize="var(--fs-12)" sx={{ mt: 1 }}>
-                87,493 eligible recipients
+                87,493 {et("eligible recipients")}
               </Typography>
             </ReviewInfoCard>
             <Paper className="campaign-review-card">
@@ -4443,45 +4435,43 @@ function CampaignReview({
                   <ScheduleRounded />
                 </Box>
                 <Box>
-                  <Typography variant="h3">Schedule delivery</Typography>
+                  <Typography variant="h3">{et("Schedule delivery")}</Typography>
                   <Typography color="text.secondary" fontSize="var(--fs-12)">
-                    Leave it blank to start delivery now, or choose a future
-                    time.
+                    {et("Leave it blank to start delivery now, or choose a future time.")}
                   </Typography>
                 </Box>
               </Stack>
               <Tabs
                 value={deliveryMode}
                 onChange={(_, value) => setDeliveryMode(value)}
-                aria-label="Delivery time"
+                aria-label={et("Delivery time")}
               >
-                <Tab value="immediately" label="Immediately" />
-                <Tab value="specific" label="Specific date" />
+                <Tab value="immediately" label={et("Immediately")} />
+                <Tab value="specific" label={et("Specific date")} />
               </Tabs>
               {deliveryMode === "specific" ? (
                 <Box className="review-schedule-panel">
                   <TextField
                     fullWidth
                     type="date"
-                    label="Date"
+                    label={et("Date")}
                     InputLabelProps={{ shrink: true }}
                   />
                   <Stack direction="row" gap={1} sx={{ mt: 1.5 }}>
-                    <TextField size="small" label="Hour" defaultValue="12" />
-                    <TextField size="small" label="Minute" defaultValue="00" />
+                    <TextField size="small" label={et("Hour")} defaultValue="12" />
+                    <TextField size="small" label={et("Minute")} defaultValue="00" />
                     <Select size="small" defaultValue="AM">
                       <MenuItem value="AM">AM</MenuItem>
                       <MenuItem value="PM">PM</MenuItem>
                     </Select>
                   </Stack>
                   <Typography className="review-timezone">
-                    Scheduled using your workspace timezone (UTC+1).
+                    {et("Scheduled using your workspace timezone (UTC+1).")}
                   </Typography>
                 </Box>
               ) : (
                 <Typography className="review-note">
-                  Immediate campaigns start through the background delivery
-                  pipeline.
+                  {et("Immediate campaigns start through the background delivery pipeline.")}
                 </Typography>
               )}
             </Paper>
@@ -4493,13 +4483,13 @@ function CampaignReview({
               alignItems="center"
             >
               <Box>
-                <Typography variant="h3">Email preview</Typography>
+                <Typography variant="h3">{et("Email preview")}</Typography>
                 <Typography color="text.secondary" fontSize="var(--fs-12)">
-                  This is how your campaign will look.
+                  {et("This is how your campaign will look.")}
                 </Typography>
               </Box>
               <Button variant="outlined" onClick={onBack}>
-                Edit content
+                {et("Edit content")}
               </Button>
             </Stack>
             <Paper
@@ -4516,11 +4506,10 @@ function CampaignReview({
         <Paper className="campaign-review-footer">
           <Box>
             <Typography fontWeight={600}>
-              Ready to send this campaign?
+              {et("Ready to send this campaign?")}
             </Typography>
             <Typography color="text.secondary" fontSize="var(--fs-12)">
-              The campaign is prepared locally and can be sent when you are
-              ready.
+              {et("The campaign is prepared locally and can be sent when you are ready.")}
             </Typography>
           </Box>
           <Button
@@ -4529,7 +4518,7 @@ function CampaignReview({
             disabled={!sender.ready || blocksSending(findings)}
             onClick={() => onNotice("Campaign ready to send locally")}
           >
-            Send campaign
+            {et("Send campaign")}
           </Button>
         </Paper>
       </Box>

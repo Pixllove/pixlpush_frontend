@@ -27,18 +27,20 @@ import DnsRecordCard from './DnsRecordCard';
 import { safeDnsUrl } from './DomainAnalysisDialog';
 import DomainStatusBadge from './DomainStatusBadge';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 /** After an automatic connection: how often and how long the records are re-checked on their own. */
 const RECHECK_MS = 15_000;
 const RECHECK_LIMIT = 20;
 
-const STEPS = [
+const STEPS_EN = [
   'Go to your DNS provider',
   'Create the required records',
   'Copy the records exactly',
   'Return to PixlPush',
   'Check the records and sending readiness',
 ];
+const STEPS_DE = ['Zum DNS-Anbieter gehen', 'Erforderliche Einträge erstellen', 'Einträge exakt kopieren', 'Zu PixlPush zurückkehren', 'Einträge und Versandbereitschaft prüfen'];
 
 interface Props {
   projectId: string;
@@ -50,6 +52,7 @@ interface Props {
 
 /** Guided manual setup: records come from the backend, checks reload from it. */
 export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged, onRetryAutomatic }: Props) {
+  const { language, t } = useTranslation();
   const query = useQuery({
     queryKey: ['projects', 'sending-domains', projectId, domainId],
     queryFn: () => getSendingDomain(projectId, domainId),
@@ -156,10 +159,10 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
       <DialogTitle>
         <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1.5}>
           <Stack direction="row" alignItems="center" gap={1.5}>
-            <span>DNS records for {domain?.domain ?? '…'}</span>
+            <span>{language === 'de' ? 'DNS-Einträge für' : 'DNS records for'} {domain?.domain ?? '…'}</span>
             {domain && <DomainStatusBadge status={domain.status} lastError={domain.lastError} />}
           </Stack>
-          <IconButton aria-label="Close" onClick={closeDialog} disabled={checking} size="small">
+          <IconButton aria-label={language === 'de' ? 'Schließen' : 'Close'} onClick={closeDialog} disabled={checking} size="small">
             <CloseRounded />
           </IconButton>
         </Stack>
@@ -171,56 +174,50 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
         {query.isError && (
           <Stack gap={1.5}>
             <Alert severity="error">{domainErrorMessage(query.error)}</Alert>
-            <Button variant="outlined" onClick={() => { trackNamedWebsiteEvent('sending_domain_dns_load_retry_clicked'); void query.refetch(); }} sx={{ alignSelf: 'flex-start' }}>Retry</Button>
+            <Button variant="outlined" onClick={() => { trackNamedWebsiteEvent('sending_domain_dns_load_retry_clicked'); void query.refetch(); }} sx={{ alignSelf: 'flex-start' }}>{t('dashboard.settings.retry')}</Button>
           </Stack>
         )}
         {domain && (
           <Stack gap={2.5}>
-            <Stepper alternativeLabel activeStep={domain.status === 'verified' ? STEPS.length : domain.lastCheckedAt ? 4 : 1}>
-              {STEPS.map((label) => <Step key={label}><StepLabel>{label}</StepLabel></Step>)}
+            <Stepper alternativeLabel activeStep={domain.status === 'verified' ? STEPS_EN.length : domain.lastCheckedAt ? 4 : 1}>
+              {(language === 'de' ? STEPS_DE : STEPS_EN).map((label) => <Step key={label}><StepLabel>{label}</StepLabel></Step>)}
             </Stepper>
 
             {waiting && (
               <Alert severity="info">
-                {domain.providerName ?? 'Your DNS provider'} is publishing the records. We check again every few seconds; this can take a few minutes.
+                {language === 'de' ? `${domain.providerName ?? 'Dein DNS-Anbieter'} veröffentlicht die Einträge. Wir prüfen alle paar Sekunden erneut; das kann einige Minuten dauern.` : `${domain.providerName ?? 'Your DNS provider'} is publishing the records. We check again every few seconds; this can take a few minutes.`}
               </Alert>
             )}
             {!waiting && domain.status !== 'verified' && domain.providerName && dnsUrl && (
-              <Alert severity="info" action={<Button color="inherit" size="small" href={dnsUrl} target="_blank" rel="noopener noreferrer">Open DNS settings</Button>}>
-                Your DNS is hosted at {domain.providerName}. Add the records below there.
+              <Alert severity="info" action={<Button color="inherit" size="small" href={dnsUrl} target="_blank" rel="noopener noreferrer">{t('dashboard.settings.openDnsSettings')}</Button>}>
+                {language === 'de' ? `Dein DNS wird bei ${domain.providerName} gehostet. Füge dort die folgenden Einträge hinzu.` : `Your DNS is hosted at ${domain.providerName}. Add the records below there.`}
               </Alert>
             )}
             {domain.status === 'verified' && (
-              <Alert severity="success">{domain.domain}: Domain authenticated and ready to send. Send yourself a test email under Email.</Alert>
+              <Alert severity="success">{domain.domain}: {language === 'de' ? 'Domain authentifiziert und zum Senden bereit. Sende unter E-Mail eine Test-E-Mail an dich selbst.' : 'Domain authenticated and ready to send. Send yourself a test email under Email.'}</Alert>
             )}
             {domain.status === 'verification_failed' && (isConnectionCode(domain.lastError)
-              ? <Alert severity="warning">PixlPush email delivery is not ready yet. {statusMessage}</Alert>
-              : <Alert severity="error">Verification failed. {statusMessage}</Alert>)}
+              ? <Alert severity="warning">{language === 'de' ? 'Die PixlPush-E-Mail-Zustellung ist noch nicht bereit.' : 'PixlPush email delivery is not ready yet.'} {statusMessage}</Alert>
+              : <Alert severity="error">{language === 'de' ? 'Verifizierung fehlgeschlagen.' : 'Verification failed.'} {statusMessage}</Alert>)}
             {domain.status === 'dns_check_failed' && <Alert severity="error">{messageForCode('DNS_LOOKUP_FAILED')}</Alert>}
             {domain.status === 'dns_pending' && domain.lastCheckedAt && <Alert severity="info">{messageForCode('DNS_RECORD_NOT_FOUND')}</Alert>}
             {needsSesRefresh && (
-              <Alert severity="warning" action={<Button color="inherit" size="small" onClick={refreshRecords} disabled={checking}>Refresh email records</Button>}>
-                This domain still has records from the previous provider-based setup. Refresh the setup to load the current DKIM records.
+              <Alert severity="warning" action={<Button color="inherit" size="small" onClick={refreshRecords} disabled={checking}>{t('dashboard.settings.refreshEmailRecords')}</Button>}>
+                {language === 'de' ? 'Diese Domain enthält noch Einträge aus der vorherigen anbieterbasierten Einrichtung. Aktualisiere die Einrichtung, um die aktuellen DKIM-Einträge zu laden.' : 'This domain still has records from the previous provider-based setup. Refresh the setup to load the current DKIM records.'}
               </Alert>
             )}
             {checkError && (
-              <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => { void runCheck(); }} disabled={checking}>Retry</Button>}>
+              <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => { void runCheck(); }} disabled={checking}>{t('dashboard.settings.retry')}</Button>}>
                 {checkError}
               </Alert>
             )}
 
             <Stack component="ul" gap={0.5} sx={{ m: 0, pl: 2.5, color: 'text.secondary', fontSize: "var(--fs-13)" }}>
-              <li>DNS changes can take several hours to take effect.</li>
-              <li><code>@</code> stands for the root domain ({domain.domain}). Some providers want the name left empty instead.</li>
-              <li>Copy CNAME and TXT values exactly, without extra spaces or quotes.</li>
-              <li>For DKIM, choose <code>CNAME</code> as the DNS record type. DKIM is the email authentication method, not a DNS record type.</li>
-              <li>Copy each record name and target exactly as shown below.</li>
-              <li>DMARC is optional and does not block authentication or sending.</li>
-              <li>The domain stays unauthenticated while any required record is missing.</li>
+              {language === 'de' ? <><li>DNS-Änderungen können mehrere Stunden benötigen.</li><li><code>@</code> steht für die Root-Domain ({domain.domain}). Manche Anbieter erwarten stattdessen einen leeren Namen.</li><li>Kopiere CNAME- und TXT-Werte exakt, ohne zusätzliche Leerzeichen oder Anführungszeichen.</li><li>Wähle für DKIM den DNS-Eintragstyp <code>CNAME</code>. DKIM ist die E-Mail-Authentifizierungsmethode, nicht der DNS-Eintragstyp.</li><li>Kopiere jeden Eintragsnamen und jedes Ziel exakt wie unten angezeigt.</li><li>DMARC ist optional und blockiert Authentifizierung oder Versand nicht.</li><li>Die Domain bleibt nicht authentifiziert, solange ein erforderlicher Eintrag fehlt.</li></> : <><li>DNS changes can take several hours to take effect.</li><li><code>@</code> stands for the root domain ({domain.domain}). Some providers want the name left empty instead.</li><li>Copy CNAME and TXT values exactly, without extra spaces or quotes.</li><li>For DKIM, choose <code>CNAME</code> as the DNS record type. DKIM is the email authentication method, not a DNS record type.</li><li>Copy each record name and target exactly as shown below.</li><li>DMARC is optional and does not block authentication or sending.</li><li>The domain stays unauthenticated while any required record is missing.</li></>}
             </Stack>
 
             {displayRecords.length === 0 ? (
-              <Alert severity="info">No DNS records yet. Choose how to connect this domain first.</Alert>
+              <Alert severity="info">{t('dashboard.settings.noDnsRecords')}</Alert>
             ) : (
               <Stack gap={1.5}>{displayRecords.map((record) => <DnsRecordCard key={record.id} record={record} />)}</Stack>
             )}
@@ -228,39 +225,39 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
             {providerDkim && !providerDkim.verified && (
               <Stack gap={1}>
                 <Typography fontSize="var(--fs-13)" color="text.secondary">
-                  DKIM is enabled at your email provider, not here. We look for the key under the usual selectors. If your provider uses a different one, enter it.
+                  {language === 'de' ? 'DKIM ist bei deinem E-Mail-Anbieter aktiviert, nicht hier. Wir suchen den Schlüssel unter den üblichen Selektoren. Wenn dein Anbieter einen anderen verwendet, gib ihn ein.' : 'DKIM is enabled at your email provider, not here. We look for the key under the usual selectors. If your provider uses a different one, enter it.'}
                 </Typography>
                 <Stack direction="row" gap={1} alignItems="flex-start">
                   <TextField
                     size="small"
-                    label="DKIM selector"
+                    label="DKIM-Selector"
                     placeholder="s1"
                     value={selectorValue}
                     onChange={(e) => setSelector(e.target.value)}
                     error={!selectorValid}
-                    helperText={selectorValid ? `Checked at ${selectorValue.trim() || 'selector'}._domainkey.${domain.domain}` : 'Letters, numbers and hyphens only.'}
+                    helperText={selectorValid ? `${language === 'de' ? 'Geprüft unter' : 'Checked at'} ${selectorValue.trim() || 'selector'}._domainkey.${domain.domain}` : language === 'de' ? 'Nur Buchstaben, Zahlen und Bindestriche.' : 'Letters, numbers and hyphens only.'}
                     disabled={checking}
                   />
-                  <Button variant="outlined" onClick={saveSelector} disabled={checking || !selectorValid || selector === null}>Save and check</Button>
+                  <Button variant="outlined" onClick={saveSelector} disabled={checking || !selectorValid || selector === null}>{language === 'de' ? 'Speichern und prüfen' : 'Save and check'}</Button>
                 </Stack>
               </Stack>
             )}
 
             {domain.status !== 'verified' && displayRecords.length > 0 && (
               <Stack gap={0.75} sx={{ pt: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
-                <Typography fontWeight={600}>Wait for the records to become active</Typography>
+                <Typography fontWeight={600}>{language === 'de' ? 'Warte, bis die Einträge aktiv werden' : 'Wait for the records to become active'}</Typography>
                 <Typography color="text.secondary" fontSize="var(--fs-13)">
-                  It can take up to 24 hours, but usually takes only a couple of hours. We will let you know when your domain is ready.
+                  {language === 'de' ? 'Es kann bis zu 24 Stunden dauern, normalerweise jedoch nur einige Stunden. Wir informieren dich, sobald deine Domain bereit ist.' : 'It can take up to 24 hours, but usually takes only a couple of hours. We will let you know when your domain is ready.'}
                 </Typography>
                 <Stack direction="row" alignItems="center" gap={1} sx={{ bgcolor: '#eef0f3', color: 'text.secondary', px: 1.25, py: 0.85, borderRadius: 0.5, fontSize: "var(--fs-13)" }}>
                   <AccessTimeRounded sx={{ fontSize: 16 }} />
-                  <Typography fontSize="var(--fs-13)">Your records haven’t been authenticated yet.</Typography>
+                  <Typography fontSize="var(--fs-13)">{language === 'de' ? 'Deine Einträge wurden noch nicht authentifiziert.' : 'Your records haven’t been authenticated yet.'}</Typography>
                 </Stack>
               </Stack>
             )}
 
             {domain.lastCheckedAt && (
-              <Typography color="text.secondary" fontSize="var(--fs-12)">Last checked {formatUserDateTime(domain.lastCheckedAt)}</Typography>
+              <Typography color="text.secondary" fontSize="var(--fs-12)">{language === 'de' ? 'Zuletzt geprüft' : 'Last checked'} {formatUserDateTime(domain.lastCheckedAt)}</Typography>
             )}
           </Stack>
         )}
@@ -268,15 +265,15 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
       <DialogActions sx={{ position: 'sticky', bottom: 0, zIndex: 1, bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'divider' }}>
         {automaticProvider && domain?.status !== 'verified' && (
           <Button onClick={() => { trackNamedWebsiteEvent('sending_domain_automatic_connection_retry_clicked'); onRetryAutomatic?.({ ...domain!, provider: automaticProvider! }); }} disabled={checking}>
-            Try automatic connection
+            {language === 'de' ? 'Automatische Verbindung versuchen' : 'Try automatic connection'}
           </Button>
         )}
         {domain && displayRecords.length > 0 && (
           <Button variant="outlined" onClick={() => { void runCheck(); }} disabled={checking}>
-            {checking ? 'Checking DNS…' : 'Check status'}
+            {checking ? t('dashboard.settings.checkingDns') : t('dashboard.settings.checkStatus')}
           </Button>
         )}
-        <Button variant="contained" onClick={closeDialog} disabled={checking}>Done</Button>
+        <Button variant="contained" onClick={closeDialog} disabled={checking}>{t('dashboard.settings.dnsDone')}</Button>
       </DialogActions>
     </Dialog>
   );

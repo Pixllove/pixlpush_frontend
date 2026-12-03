@@ -9,23 +9,25 @@ import { Toast } from '@/components/auth/AuthFeedback';
 import { notificationKeys, useNotificationPreferences, useUpdateNotificationPreference } from '@/hooks/notifications/use-notifications';
 import type { NotificationCategory, NotificationPreference } from '@/types/notifications';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
-const rows: Array<{ category: NotificationCategory; title: string; description: string }> = [
-  { category: 'account', title: 'Account activity', description: 'Welcome messages, profile changes and account lifecycle updates.' },
-  { category: 'security', title: 'Security alerts', description: 'Sign-in, verification and access changes that need your attention.' },
-  { category: 'project', title: 'Project activity', description: 'Project creation, status changes and important workspace health updates.' },
-  { category: 'onboarding', title: 'Onboarding guidance', description: 'Helpful setup milestones and suggestions for your workspace.' },
-  { category: 'team', title: 'Team & access', description: 'Invitations, role changes and membership updates across your Projects.' },
-  { category: 'billing', title: 'Billing & usage', description: 'Plan, payment, usage and subscription updates.' },
-  { category: 'messaging', title: 'Messaging activity', description: 'Campaign, journey and delivery updates from your Projects.' },
-  { category: 'integration', title: 'Integrations', description: 'SDK, Firebase and connected-service status changes.' },
-  { category: 'announcement', title: 'PixlPush announcements', description: 'Product updates and important notices from the PixlPush team.' },
+const rows: Array<{ category: NotificationCategory }> = [
+  { category: 'account' },
+  { category: 'security' },
+  { category: 'project' },
+  { category: 'onboarding' },
+  { category: 'team' },
+  { category: 'billing' },
+  { category: 'messaging' },
+  { category: 'integration' },
+  { category: 'announcement' },
 ];
 
 type NotificationChannel = 'inAppEnabled' | 'emailEnabled';
 type PreferenceToast = { severity: 'success' | 'error'; message: string };
 
 export default function NotificationPreferences({ embedded = false }: { embedded?: boolean }) {
+  const { t } = useTranslation();
   const preferences = useNotificationPreferences();
   const update = useUpdateNotificationPreference();
   const queryClient = useQueryClient();
@@ -60,8 +62,8 @@ export default function NotificationPreferences({ embedded = false }: { embedded
         setToast({
           severity: 'success',
           message: checked
-            ? `You’ll now receive these updates in ${channel === 'inAppEnabled' ? 'PixlPush' : 'your email'}.`
-            : `You won’t receive these updates in ${channel === 'inAppEnabled' ? 'PixlPush' : 'your email'}.`,
+            ? t(channel === 'inAppEnabled' ? 'dashboard.notifications.receiveInPixlPush' : 'dashboard.notifications.receiveByEmail')
+            : t(channel === 'inAppEnabled' ? 'dashboard.notifications.stopInPixlPush' : 'dashboard.notifications.stopByEmail'),
         });
         trackNamedWebsiteEvent('notification_preference_update_succeeded', {
           category,
@@ -71,7 +73,7 @@ export default function NotificationPreferences({ embedded = false }: { embedded
       })
       .catch((error) => {
         setOptimisticValues((current) => removeOptimisticValue(current, key));
-        setToast({ severity: 'error', message: 'We couldn’t save that setting. Please try again.' });
+        setToast({ severity: 'error', message: t('dashboard.notifications.saveError') });
         trackNamedWebsiteEvent('notification_preference_update_failed', {
           category,
           channel: channel === 'inAppEnabled' ? 'in_app' : 'email',
@@ -92,37 +94,37 @@ export default function NotificationPreferences({ embedded = false }: { embedded
     <Box className={`notification-preferences${embedded ? ' is-embedded' : ''}`}>
       <Box className="notification-preferences-header">
         <Box>
-          <Typography variant="h3">Choose how PixlPush contacts you</Typography>
+          <Typography variant="h3">{t('dashboard.notifications.settingsTitle')}</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>
-            Choose where each type of update should go. Your changes save automatically.
+            {t('dashboard.notifications.settingsDescription')}
           </Typography>
         </Box>
         <Box className="notification-preferences-status" role="status">
           <span className="notification-preferences-status-dot" aria-hidden="true" />
-          Saved automatically
+          {t('dashboard.notifications.savedAutomatically')}
         </Box>
         <NotificationsButton />
       </Box>
       <Box className="notification-preferences-explainer">
         <Box className="notification-preferences-explainer-item">
           <span className="notification-preferences-explainer-icon"><NotificationsNoneOutlined fontSize="small" /></span>
-          <span><strong>Inside PixlPush</strong><small>View updates in your notification inbox.</small></span>
+          <span><strong>{t('dashboard.notifications.insidePixlPush')}</strong><small>{t('dashboard.notifications.insidePixlPushDescription')}</small></span>
         </Box>
         <Box className="notification-preferences-explainer-item">
           <span className="notification-preferences-explainer-icon"><EmailOutlined fontSize="small" /></span>
-          <span><strong>By email</strong><small>Get updates at your account email.</small></span>
+          <span><strong>{t('dashboard.notifications.byEmail')}</strong><small>{t('dashboard.notifications.byEmailDescription')}</small></span>
         </Box>
       </Box>
       <Box className="notification-preferences-instruction">
-        <strong>How it works</strong>
-        <span>Use the switches to choose where each update appears. Security alerts stay on to help protect your account.</span>
+        <strong>{t('dashboard.notifications.howItWorks')}</strong>
+        <span>{t('dashboard.notifications.howItWorksDescription')}</span>
       </Box>
-      {preferences.isError && <Alert severity="error" className="notification-preferences-error">Could not load notification preferences.</Alert>}
-      <Box className="notification-preferences-table" role="table" aria-label="Notification preferences">
+      {preferences.isError && <Alert severity="error" className="notification-preferences-error">{t('dashboard.notifications.preferencesLoadError')}</Alert>}
+      <Box className="notification-preferences-table" role="table" aria-label={t('dashboard.notifications.preferencesAria')}>
         <Box className="notification-preferences-columns" role="row">
-          <Typography component="span" role="columnheader">Update type</Typography>
-          <Box component="span" role="columnheader"><strong>Inside PixlPush</strong><small>Notification inbox</small></Box>
-          <Box component="span" role="columnheader"><strong>Email</strong><small>Your account email</small></Box>
+          <Typography component="span" role="columnheader">{t('dashboard.notifications.updateType')}</Typography>
+          <Box component="span" role="columnheader"><strong>{t('dashboard.notifications.insidePixlPush')}</strong><small>{t('dashboard.notifications.notificationInboxColumn')}</small></Box>
+          <Box component="span" role="columnheader"><strong>{t('dashboard.notifications.byEmail')}</strong><small>{t('dashboard.notifications.accountEmail')}</small></Box>
         </Box>
         {preferences.isPending ? [1, 2, 3].map((item) => (
           <Box className="notification-preference-row notification-preference-row-skeleton" key={item} role="row" aria-hidden="true">
@@ -134,33 +136,35 @@ export default function NotificationPreferences({ embedded = false }: { embedded
             <Box className="notification-preference-control"><Skeleton variant="rounded" width={42} height={22} /></Box>
           </Box>
         )) : rows.map((row) => {
+          const title = t(`dashboard.notifications.types.${row.category}.title`);
+          const description = t(`dashboard.notifications.types.${row.category}.description`);
           const preference = stored.get(row.category);
           const protectedCategory = preference?.locked ?? row.category === 'security';
           return (
             <Box className={`notification-preference-row${protectedCategory ? ' is-protected' : ''}`} key={row.category} role="row">
               <Box className="notification-preference-copy" role="cell">
                 <Box className="notification-preference-title">
-                  <Typography component="h4" fontWeight={650} fontSize="var(--fs-14)">{row.title}</Typography>
-                  {protectedCategory && <span className="notification-preference-badge">Always on</span>}
+                  <Typography component="h4" fontWeight={650} fontSize="var(--fs-14)">{title}</Typography>
+                  {protectedCategory && <span className="notification-preference-badge">{t('dashboard.notifications.alwaysOn')}</span>}
                 </Box>
-                <Typography color="text.secondary" fontSize="var(--fs-13)" sx={{ mt: .35 }}>{row.description}</Typography>
-                {protectedCategory && <Typography className="notification-preference-note" color="text.secondary" fontSize="var(--fs-12)">Security alerts are always delivered for your protection.</Typography>}
+                <Typography color="text.secondary" fontSize="var(--fs-13)" sx={{ mt: .35 }}>{description}</Typography>
+                {protectedCategory && <Typography className="notification-preference-note" color="text.secondary" fontSize="var(--fs-12)">{t('dashboard.notifications.securityProtection')}</Typography>}
               </Box>
               <PreferenceSwitch
                 checked={valueFor(row.category, 'inAppEnabled')}
                 disabled={protectedCategory || Boolean(pendingKeys[`${row.category}:inAppEnabled`])}
                 onChange={(checked) => togglePreference(row.category, 'inAppEnabled', checked)}
-                label={`${row.title}: ${protectedCategory ? 'always enabled' : 'show inside PixlPush'}`}
-                channelLabel="In PixlPush"
-                stateLabel={protectedCategory ? 'Always on' : undefined}
+                label={t(protectedCategory ? 'dashboard.notifications.preferenceLabelAlways' : 'dashboard.notifications.preferenceLabelInApp', { title })}
+                channelLabel={t('dashboard.notifications.insidePixlPush')}
+                stateLabel={protectedCategory ? t('dashboard.notifications.alwaysOn') : undefined}
               />
               <PreferenceSwitch
                 checked={valueFor(row.category, 'emailEnabled')}
                 disabled={protectedCategory || Boolean(pendingKeys[`${row.category}:emailEnabled`])}
                 onChange={(checked) => togglePreference(row.category, 'emailEnabled', checked)}
-                label={`${row.title}: ${protectedCategory ? 'always enabled' : 'send by email'}`}
-                channelLabel="By email"
-                stateLabel={protectedCategory ? 'Always on' : undefined}
+                label={t(protectedCategory ? 'dashboard.notifications.preferenceLabelAlways' : 'dashboard.notifications.preferenceLabelEmail', { title })}
+                channelLabel={t('dashboard.notifications.byEmail')}
+                stateLabel={protectedCategory ? t('dashboard.notifications.alwaysOn') : undefined}
               />
             </Box>
           );
@@ -176,6 +180,7 @@ export default function NotificationPreferences({ embedded = false }: { embedded
 }
 
 function PreferenceSwitch({ checked, disabled, onChange, label, channelLabel, stateLabel }: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void; label: string; channelLabel: string; stateLabel?: string }) {
+  const { t } = useTranslation();
   return (
     <Box className={`notification-preference-control${disabled ? ' is-disabled' : ''}`} role="cell">
       <span className="notification-preference-channel">{channelLabel}</span>
@@ -186,7 +191,7 @@ function PreferenceSwitch({ checked, disabled, onChange, label, channelLabel, st
         onChange={(event) => onChange(event.target.checked)}
         inputProps={{ 'aria-label': label }}
       />
-      <span className="notification-preference-state" aria-hidden="true">{stateLabel ?? (checked ? 'On' : 'Off')}</span>
+      <span className="notification-preference-state" aria-hidden="true">{stateLabel ?? (checked ? t('dashboard.notifications.on') : t('dashboard.notifications.off'))}</span>
     </Box>
   );
 }

@@ -10,6 +10,7 @@ import {
   Typography,
 } from "@mui/material";
 import type { MatchStatus, WebhookSample } from "@/lib/projects/api";
+import { useTranslation } from "@/components/i18n/LanguageProvider";
 
 type Campaign = WebhookSample["campaignMatches"][number];
 type Journey = WebhookSample["journeyMatches"][number];
@@ -28,9 +29,11 @@ const CHIP: Record<
   conflict: { label: "Conflict", color: "error" },
   unsupported: { label: "Unsupported", color: "default" },
 };
-const StatusChip = ({ status }: { status: RowStatus }) => (
-  <Chip size="small" label={CHIP[status].label} color={CHIP[status].color} />
-);
+const StatusChip = ({ status }: { status: RowStatus }) => {
+  const de = useTranslation().language === "de";
+  const labels: Record<RowStatus, string> = { matched: "Zugeordnet", suggested: "Vorgeschlagen", needs_mapping: "Zuordnung erforderlich", conflict: "Konflikt", unsupported: "Nicht unterstützt" };
+  return <Chip size="small" label={de ? labels[status] : CHIP[status].label} color={CHIP[status].color} />;
+};
 const mono = {
   fontFamily: "var(--pp-mono)",
   overflowWrap: "anywhere",
@@ -62,6 +65,7 @@ function TargetSelect({
   disabled?: boolean;
   onChange: (value: string | null) => void;
 }) {
+  const de = useTranslation().language === "de";
   return (
     <TextField
       select
@@ -76,7 +80,7 @@ function TargetSelect({
     >
       <MenuItem value="">
         <Typography component="span" color="text.secondary">
-          Keep as history only
+          {de ? "Nur als Verlauf behalten" : "Keep as history only"}
         </Typography>
       </MenuItem>
       {options.map((option) => (
@@ -104,13 +108,14 @@ export function CampaignTable({
   disabled?: boolean;
   onChange: (source: string, target: string | null) => void;
 }) {
+  const de = useTranslation().language === "de";
   const rows = matches.filter((item) => item.channel === channel);
   // Two source campaigns on one PixlPush campaign would merge their recipients.
   const used = rows.map((row) => choices[row.source]?.target).filter(Boolean);
   if (!rows.length) {
     return (
       <Typography variant="body2" color="text.secondary">
-        No {channel} campaigns in your server data yet. Send{" "}
+        {de ? `Noch keine ${channel === "email" ? "E-Mail-Kampagnen" : "Push-Kampagnen"} in deinen Serverdaten. Sende ` : `No ${channel} campaigns in your server data yet. Send `}{" "}
         <code>message_sent</code> (and opens, clicks…) with{" "}
         <code>channel: &quot;{channel}&quot;</code> and a{" "}
         <code>campaign_id</code>.
@@ -157,13 +162,12 @@ export function CampaignTable({
                   color="text.secondary"
                   component="p"
                 >
-                  Not stored: push {row.unsupported.join(", ")} — PixlPush
-                  records push opens only.
+                  {de ? `Nicht gespeichert: Push ${row.unsupported.join(", ")} — PixlPush erfasst nur Push-Öffnungen.` : `Not stored: push ${row.unsupported.join(", ")} — PixlPush records push opens only.`}
                 </Typography>
               )}
             </Box>
             <TargetSelect
-              label={`PixlPush ${channel} campaign`}
+              label={de ? `PixlPush-${channel === "email" ? "E-Mail" : "Push"}-Kampagne` : `PixlPush ${channel} campaign`}
               value={choice?.target ?? null}
               options={targets}
               disabled={disabled}
@@ -196,10 +200,11 @@ export function JourneyTable({
   onJourney: (source: string, target: string | null) => void;
   onStep: (journey: string, step: string, target: string | null) => void;
 }) {
+  const de = useTranslation().language === "de";
   if (!matches.length) {
     return (
       <Typography variant="body2" color="text.secondary">
-        No journeys in your server data yet. Send{" "}
+        {de ? "Noch keine Journeys in deinen Serverdaten. Sende " : "No journeys in your server data yet. Send "}{" "}
         <code>journey_step_entered</code> with a <code>journey_id</code> and{" "}
         <code>step_id</code>.
       </Typography>
@@ -235,7 +240,7 @@ export function JourneyTable({
                   sx={mono}
                   component="p"
                 >
-                  {journey.source} · {journey.records} step entries in sample
+                  {journey.source} · {journey.records} {de ? "Schritteinträge im Beispiel" : "step entries in sample"}
                 </Typography>
                 {!choice?.confirmed && journey.status !== "matched" && (
                   <Typography variant="caption" color="warning.main">
@@ -244,7 +249,7 @@ export function JourneyTable({
                 )}
               </Box>
               <TargetSelect
-                label="PixlPush journey"
+                label={de ? "PixlPush-Journey" : "PixlPush journey"}
                 value={choice?.target ?? null}
                 options={targets}
                 disabled={disabled}
@@ -255,7 +260,7 @@ export function JourneyTable({
             {target && (
               <Stack gap={0.5} sx={{ mt: 1.5, pl: { md: 2 } }}>
                 <Typography variant="caption" color="text.secondary">
-                  Steps
+                  {de ? "Schritte" : "Steps"}
                 </Typography>
                 {journey.steps.map((step) => {
                   const stepChoice = stepChoices[journey.source]?.[step.source];
@@ -275,7 +280,7 @@ export function JourneyTable({
                         {step.name ?? step.source}
                       </Typography>
                       <TargetSelect
-                        label="PixlPush step"
+                        label={de ? "PixlPush-Schritt" : "PixlPush step"}
                         value={stepChoice?.target ?? null}
                         options={target.steps}
                         disabled={disabled}
@@ -298,20 +303,17 @@ export function JourneyTable({
 
 /** Explains what 3.3 imports and what it never does. */
 export function HistoryNotice({ unknownChannel }: { unknownChannel: number }) {
+  const de = useTranslation().language === "de";
   return (
     <Stack gap={1}>
       <Alert severity="info">
-        History from your previous tool is imported into PixlPush only. It shows
-        on user profiles, campaign reports and journey pages marked as imported,
-        is never counted as a PixlPush send, and never sends a message or moves
-        anyone through a journey.
+        {de ? "Der Verlauf deines vorherigen Tools wird ausschließlich in PixlPush importiert. Er erscheint in Benutzerprofilen, Kampagnenberichten und Journey-Seiten als importiert, zählt nie als PixlPush-Versand und sendet keine Nachricht bzw. bewegt niemanden durch eine Journey." : "History from your previous tool is imported into PixlPush only. It shows on user profiles, campaign reports and journey pages marked as imported, is never counted as a PixlPush send, and never sends a message or moves anyone through a journey."}
       </Alert>
       {unknownChannel > 0 && (
         <Alert severity="warning">
-          {unknownChannel} message record{unknownChannel === 1 ? "" : "s"} in
-          the sample have no channel. Send{" "}
+          {de ? `${unknownChannel} Nachrichtenaufzeichnung${unknownChannel === 1 ? "" : "en"} im Beispiel hat keinen Kanal. Sende ` : `${unknownChannel} message record${unknownChannel === 1 ? "" : "s"} in the sample have no channel. Send `}{" "}
           <code>channel: &quot;email&quot;</code> or{" "}
-          <code>&quot;push&quot;</code> so they can be stored.
+          <code>&quot;push&quot;</code>{de ? ", damit sie gespeichert werden können." : " so they can be stored."}
         </Alert>
       )}
     </Stack>

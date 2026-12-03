@@ -1,8 +1,7 @@
-import DashboardFrame from '@/components/dashboard/DashboardFrame';
-import ProjectSettingsCenter from '@/components/dashboard/ProjectSettingsCenter';
+import ProjectSettingsPage from '@/components/dashboard/ProjectSettingsPage';
 
 export const metadata = { title: 'Domain Settings — PixlPush' };
 
 export default function DomainSettingsPage() {
-  return <DashboardFrame requiresProject active="Project Settings" title="Project settings" description="Manage the active Project without changing other Projects in your Account."><ProjectSettingsCenter initialTab="Domain" /></DashboardFrame>;
+  return <ProjectSettingsPage initialTab="Domain" />;
 }

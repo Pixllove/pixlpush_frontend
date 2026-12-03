@@ -5,6 +5,7 @@ import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material'
 import type { ProjectPlatform } from '@/types/project';
 import type { OnboardingUrlField } from '@/lib/onboarding';
 import { channelOptions, platformOptions } from './onboardingStepConfig';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 export type CommonOnboardingStepKind = 'basics' | 'products' | 'channels' | 'domain';
 export type CommonOnboardingLinkCheckState = 'idle' | 'checking' | 'found' | 'not-found' | 'error';
@@ -70,19 +71,46 @@ export default function OnboardingCommonStep({
   onSenderEmailChange,
   onVerifyDomain,
 }: Props) {
-  if (kind === 'basics') return <TextField autoFocus fullWidth label="Project name" placeholder="e.g. Northstar Mobile" value={projectName} disabled={disabled} onChange={(event) => onProjectNameChange?.(event.target.value)} helperText="You can change this any time." />;
+  const { language, t } = useTranslation();
+  const de = language === 'de';
+  const localizeUrlError = (error?: string) => {
+    if (!error || !de) return error;
+    return error
+      .replace('Website URL must point to a public website.', 'Die Website-URL muss auf eine öffentlich erreichbare Website verweisen.')
+      .replace('Android app link must point to a public app listing.', 'Der Android-App-Link muss auf einen öffentlich erreichbaren App-Eintrag verweisen.')
+      .replace('iOS app link must point to a public app listing.', 'Der iOS-App-Link muss auf einen öffentlich erreichbaren App-Eintrag verweisen.')
+      .replace('Please enter a valid URL.', 'Bitte gib eine gültige URL ein.')
+      .replace('Please enter a URL.', 'Bitte gib eine URL ein.');
+  };
+  const localizeProductsError = (error?: string) => {
+    if (!error || !de) return error;
+    return error
+      .replace('Add a website URL for the selected Website product.', 'Füge eine Website-URL für das ausgewählte Website-Produkt hinzu.')
+      .replace('Add an Android or iOS app link for the selected Mobile App product.', 'Füge einen Android- oder iOS-App-Link für das ausgewählte Mobile-App-Produkt hinzu.');
+  };
+  const channelText: Record<string, [string, string]> = {
+    'web-push': [t('dashboard.settings.webPushChannel'), t('dashboard.settings.webPushChannelDescription')],
+    'mobile-push': [t('dashboard.settings.mobilePushChannel'), t('dashboard.settings.mobilePushChannelDescription')],
+    email: [t('dashboard.settings.emailChannel'), t('dashboard.settings.emailChannelDescription')],
+    'in-app': [t('dashboard.settings.inAppChannel'), t('dashboard.settings.inAppChannelDescription')],
+  };
+  const platformText = (id: string, title: string, detail: string): [string, string] => id === 'web'
+    ? [t('dashboard.settings.websitePlatform'), t('dashboard.settings.websitePlatformDescription')]
+    : [t('dashboard.settings.mobileApp'), t('dashboard.settings.mobileAppDescription')];
 
-  if (kind === 'channels') return <div className="onboarding-channel-grid">{channelOptions.filter((option) => !option.platform || platforms.includes(option.platform)).map(({ id, title, detail, icon: Icon }) => <button key={id} type="button" className={`onboarding-channel${channels.includes(id) ? ' selected' : ''}`} onClick={() => onChannelToggle?.(id)} disabled={disabled} aria-pressed={channels.includes(id)}><span className="onboarding-channel-icon"><Icon /></span><span><strong>{title}</strong><small>{detail}</small></span>{channels.includes(id) && <CheckRounded className="onboarding-channel-check" />}</button>)}</div>;
+  if (kind === 'basics') return <TextField autoFocus fullWidth label={t('dashboard.settings.projectName')} placeholder={de ? 'z. B. Northstar Mobile' : 'e.g. Northstar Mobile'} value={projectName} disabled={disabled} onChange={(event) => onProjectNameChange?.(event.target.value)} helperText={de ? 'Du kannst dies jederzeit ändern.' : 'You can change this any time.'} />;
+
+  if (kind === 'channels') return <div className="onboarding-channel-grid">{channelOptions.filter((option) => !option.platform || platforms.includes(option.platform)).map(({ id, title, detail, icon: Icon }) => { const [translatedTitle, translatedDetail] = channelText[id] ?? [title, detail]; return <button key={id} type="button" className={`onboarding-channel${channels.includes(id) ? ' selected' : ''}`} onClick={() => onChannelToggle?.(id)} disabled={disabled} aria-pressed={channels.includes(id)}><span className="onboarding-channel-icon"><Icon /></span><span><strong>{translatedTitle}</strong><small>{translatedDetail}</small></span>{channels.includes(id) && <CheckRounded className="onboarding-channel-check" />}</button>; })}</div>;
 
   if (kind === 'domain') return <Stack gap={2} className="onboarding-domain-step">
-    <Typography className="onboarding-domain-question">Which email address would you like to send from?</Typography>
+    <Typography className="onboarding-domain-question">{de ? 'Von welcher E-Mail-Adresse möchtest du senden?' : 'Which email address would you like to send from?'}</Typography>
     <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.5} alignItems={{ xs: 'stretch', sm: 'flex-start' }}>
-      <TextField fullWidth type="email" label="Sender email" placeholder="info@yourproduct.com" value={senderEmail} disabled={disabled} onChange={(event) => onSenderEmailChange?.(event.target.value)} helperText={senderEmail.includes('@') ? `Sending domain: ${senderEmail.split('@').pop()?.trim().toLowerCase() || '—'}` : undefined} />
+      <TextField fullWidth type="email" label={t('dashboard.settings.senderEmail')} placeholder="info@yourproduct.com" value={senderEmail} disabled={disabled} onChange={(event) => onSenderEmailChange?.(event.target.value)} helperText={senderEmail.includes('@') ? `${de ? 'Versanddomain' : 'Sending domain'}: ${senderEmail.split('@').pop()?.trim().toLowerCase() || '—'}` : undefined} />
       <Button type="button" variant="contained" sx={{ flexShrink: 0, px: 3, whiteSpace: 'nowrap' }} onClick={onVerifyDomain} disabled={disabled || domainVerificationBusy || !senderEmail.trim()}>
-        {domainVerificationBusy ? 'Opening verification…' : 'Verify ownership'}
+        {domainVerificationBusy ? (de ? 'Verifizierung wird geöffnet …' : 'Opening verification…') : (de ? 'Inhaberschaft prüfen' : 'Verify ownership')}
       </Button>
     </Stack>
-    {domainVerificationError && <Alert severity="error">{domainVerificationError}</Alert>}
+    {domainVerificationError && <Alert severity="error">{de ? domainVerificationError.replace('Could not create the sending domain.', 'Die Versanddomain konnte nicht erstellt werden.') : domainVerificationError}</Alert>}
   </Stack>;
 
   const hasMobile = platforms.includes('mobile');
@@ -92,26 +120,26 @@ export default function OnboardingCommonStep({
   );
   const appLinkHelper = (error: string | undefined, fallback: string) => error || fallback;
   return <div className="onboarding-product-links">
-    <div className="onboarding-product-section-heading"><span className="onboarding-product-section-icon"><AutoAwesomeRounded /></span><span><strong>What types of products do you have?</strong><small>Select Website, Mobile App, or both. You can update this anytime in Project Settings.</small></span></div>
-    <div className="onboarding-product-options">{platformOptions.map(({ id, title, detail, icon: Icon }) => <button key={id} type="button" role="checkbox" aria-checked={platforms.includes(id)} className={`onboarding-channel${platforms.includes(id) ? ' selected' : ''}`} onClick={() => onPlatformToggle?.(id)} disabled={disabled}><span className="onboarding-channel-icon"><Icon /></span><span><strong>{title}</strong><small>{detail}</small></span>{platforms.includes(id) && <CheckRounded className="onboarding-channel-check" />}</button>)}</div>
+    <div className="onboarding-product-section-heading"><span className="onboarding-product-section-icon"><AutoAwesomeRounded /></span><span><strong>{t('dashboard.settings.productTypesQuestion')}</strong><small>{t('dashboard.settings.productTypesDescription')}</small></span></div>
+    <div className="onboarding-product-options">{platformOptions.map(({ id, title, detail, icon: Icon }) => { const [translatedTitle, translatedDetail] = platformText(id, title, detail); return <button key={id} type="button" role="checkbox" aria-checked={platforms.includes(id)} className={`onboarding-channel${platforms.includes(id) ? ' selected' : ''}`} onClick={() => onPlatformToggle?.(id)} disabled={disabled}><span className="onboarding-channel-icon"><Icon /></span><span><strong>{translatedTitle}</strong><small>{translatedDetail}</small></span>{platforms.includes(id) && <CheckRounded className="onboarding-channel-check" />}</button>; })}</div>
     {platforms.length > 0 && <>
-      <div className="onboarding-product-section-heading"><span className="onboarding-product-section-icon"><LanguageRounded /></span><span><strong>Website</strong><small>Add the link to your existing website.</small></span></div>
-      <TextField fullWidth label="Website URL" placeholder="https://yourproduct.com" value={websiteUrl} disabled={disabled} error={Boolean(urlErrors.websiteUrl) || websiteCheckState === 'not_found'} helperText={urlErrors.websiteUrl || (websiteCheckState === 'checking' ? 'Checking that this domain exists…' : websiteCheckState === 'valid' ? '✓ Domain found.' : websiteCheckState === 'not_found' ? websiteCheckMessage : websiteCheckState === 'unknown' ? websiteCheckMessage : 'You can enter example.com, www.example.com, or a full http(s) URL.')} FormHelperTextProps={websiteCheckState === 'valid' && !urlErrors.websiteUrl ? { sx: { color: '#24805d !important', fontWeight: 600 } } : undefined} onChange={(event) => onUrlChange?.('websiteUrl', event.target.value)} onBlur={() => onUrlBlur?.('websiteUrl')} />
+      <div className="onboarding-product-section-heading"><span className="onboarding-product-section-icon"><LanguageRounded /></span><span><strong>{t('dashboard.settings.websitePlatform')}</strong><small>{t('dashboard.settings.addWebsiteDescription')}</small></span></div>
+      <TextField fullWidth label={t('dashboard.settings.websiteUrl')} placeholder="https://yourproduct.com" value={websiteUrl} disabled={disabled} error={Boolean(urlErrors.websiteUrl) || websiteCheckState === 'not_found'} helperText={localizeUrlError(urlErrors.websiteUrl) || (websiteCheckState === 'checking' ? t('dashboard.settings.checkDomain') : websiteCheckState === 'valid' ? t('dashboard.settings.domainFound') : websiteCheckState === 'not_found' ? websiteCheckMessage : websiteCheckState === 'unknown' ? websiteCheckMessage : t('dashboard.settings.websiteUrlHint'))} FormHelperTextProps={websiteCheckState === 'valid' && !urlErrors.websiteUrl ? { sx: { color: '#24805d !important', fontWeight: 600 } } : undefined} onChange={(event) => onUrlChange?.('websiteUrl', event.target.value)} onBlur={() => onUrlBlur?.('websiteUrl')} />
     </>}
     {hasMobile && onCheckLinks && <Button type="button" className="onboarding-scan-button" variant="outlined" disabled={disabled || !websiteUrl.trim() || linkCheckState === 'checking'} onClick={onCheckLinks} startIcon={linkCheckState === 'checking' ? <AutoAwesomeRounded className="onboarding-scan-icon" /> : <SearchRounded />}>
-      {linkCheckState === 'checking' ? 'Checking links…' : 'Check links'}
+      {linkCheckState === 'checking' ? t('dashboard.settings.checkingLinks') : t('dashboard.settings.checkLinks')}
     </Button>}
     {hasMobile && linkCheckState !== 'idle' && <div className={`onboarding-link-scan ${linkCheckState}`} role="status">
-      {linkCheckState === 'found' ? <CheckCircleRounded /> : <WarningAmberRounded />}<span><strong>{linkCheckState === 'checking' ? 'Checking for app-store links…' : linkCheckState === 'found' ? 'App links found' : linkCheckState === 'error' ? 'Couldn’t scan for app links' : 'No app links found'}</strong><small>{linkCheckState === 'checking' ? 'Looking for Google Play and App Store links on your website.' : linkCheckState === 'found' ? 'Found links were added to empty fields; your existing links were kept.' : linkCheckState === 'error' ? linkCheckError || 'This scan could not read the website. That does not mean the website is invalid; some sites block automated scans. You can still continue and add app links manually.' : 'The scan completed, but did not find Google Play or App Store links. You can add them manually below.'}</small></span>
+      {linkCheckState === 'found' ? <CheckCircleRounded /> : <WarningAmberRounded />}<span><strong>{linkCheckState === 'checking' ? t('dashboard.settings.checkingAppLinks') : linkCheckState === 'found' ? t('dashboard.settings.appLinksFound') : linkCheckState === 'error' ? t('dashboard.settings.appLinksError') : t('dashboard.settings.noAppLinks')}</strong><small>{linkCheckState === 'checking' ? t('dashboard.settings.lookingForStoreLinks') : linkCheckState === 'found' ? t('dashboard.settings.foundLinksAdded') : linkCheckState === 'error' ? linkCheckError || t('dashboard.settings.scanBlockNotice') : t('dashboard.settings.scanNoneNotice')}</small></span>
     </div>}
     {hasMobile && linkCheckState === 'found' && hasUnappliedDetectedLinks && <Stack gap={1} className="onboarding-detected-links">
-      {detectedLinks.androidAppUrl && detectedLinks.androidAppUrl !== androidAppUrl.trim() && <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }} gap={1}><Box sx={{ minWidth: 0 }}><Typography variant="caption" color="text.secondary">Google Play</Typography><Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{detectedLinks.androidAppUrl}</Typography></Box><Button type="button" size="small" variant="outlined" onClick={() => onApplyDetectedLink?.('androidAppUrl')}>{androidAppUrl.trim() ? 'Replace Android link' : 'Use Android link'}</Button></Stack>}
-      {detectedLinks.iosAppUrl && detectedLinks.iosAppUrl !== iosAppUrl.trim() && <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }} gap={1}><Box sx={{ minWidth: 0 }}><Typography variant="caption" color="text.secondary">Apple App Store</Typography><Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{detectedLinks.iosAppUrl}</Typography></Box><Button type="button" size="small" variant="outlined" onClick={() => onApplyDetectedLink?.('iosAppUrl')}>{iosAppUrl.trim() ? 'Replace iOS link' : 'Use iOS link'}</Button></Stack>}
+      {detectedLinks.androidAppUrl && detectedLinks.androidAppUrl !== androidAppUrl.trim() && <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }} gap={1}><Box sx={{ minWidth: 0 }}><Typography variant="caption" color="text.secondary">Google Play</Typography><Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{detectedLinks.androidAppUrl}</Typography></Box><Button type="button" size="small" variant="outlined" onClick={() => onApplyDetectedLink?.('androidAppUrl')}>{androidAppUrl.trim() ? t('dashboard.settings.replaceAndroidLink') : t('dashboard.settings.useAndroidLink')}</Button></Stack>}
+      {detectedLinks.iosAppUrl && detectedLinks.iosAppUrl !== iosAppUrl.trim() && <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }} gap={1}><Box sx={{ minWidth: 0 }}><Typography variant="caption" color="text.secondary">Apple App Store</Typography><Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{detectedLinks.iosAppUrl}</Typography></Box><Button type="button" size="small" variant="outlined" onClick={() => onApplyDetectedLink?.('iosAppUrl')}>{iosAppUrl.trim() ? t('dashboard.settings.replaceIosLink') : t('dashboard.settings.useIosLink')}</Button></Stack>}
     </Stack>}
     {hasMobile && <>
-      <div className="onboarding-product-section-heading app-links-heading"><span className="onboarding-product-section-icon"><PhoneIphoneRounded /></span><span><strong>Mobile App</strong><small>Add your existing app store links.</small></span></div>
-      <div className="onboarding-app-link-grid"><TextField fullWidth label="Android App URL" inputProps={{ 'aria-label': 'Android app link' }} placeholder="Google Play Store URL" value={androidAppUrl} disabled={disabled} error={Boolean(urlErrors.androidAppUrl)} helperText={appLinkHelper(urlErrors.androidAppUrl, 'Paste a store URL or a Markdown link.')} onChange={(event) => onUrlChange?.('androidAppUrl', event.target.value)} onBlur={() => onUrlBlur?.('androidAppUrl')} /><TextField fullWidth label="iOS App URL" inputProps={{ 'aria-label': 'iOS app link' }} placeholder="Apple App Store URL" value={iosAppUrl} disabled={disabled} error={Boolean(urlErrors.iosAppUrl)} helperText={appLinkHelper(urlErrors.iosAppUrl, 'Paste a store URL or a Markdown link.')} onChange={(event) => onUrlChange?.('iosAppUrl', event.target.value)} onBlur={() => onUrlBlur?.('iosAppUrl')} /></div>
+      <div className="onboarding-product-section-heading app-links-heading"><span className="onboarding-product-section-icon"><PhoneIphoneRounded /></span><span><strong>{t('dashboard.settings.mobileApp')}</strong><small>{t('dashboard.settings.mobileAppDescription')}</small></span></div>
+      <div className="onboarding-app-link-grid"><TextField fullWidth label={t('dashboard.settings.androidAppUrl')} inputProps={{ 'aria-label': t('dashboard.settings.androidAppLink') }} placeholder={t('dashboard.settings.googlePlayStoreUrl')} value={androidAppUrl} disabled={disabled} error={Boolean(urlErrors.androidAppUrl)} helperText={appLinkHelper(localizeUrlError(urlErrors.androidAppUrl), t('dashboard.settings.storeUrlHint'))} onChange={(event) => onUrlChange?.('androidAppUrl', event.target.value)} onBlur={() => onUrlBlur?.('androidAppUrl')} /><TextField fullWidth label={t('dashboard.settings.iosAppUrl')} inputProps={{ 'aria-label': t('dashboard.settings.iosAppLink') }} placeholder={t('dashboard.settings.appleAppStoreUrl')} value={iosAppUrl} disabled={disabled} error={Boolean(urlErrors.iosAppUrl)} helperText={appLinkHelper(localizeUrlError(urlErrors.iosAppUrl), t('dashboard.settings.storeUrlHint'))} onChange={(event) => onUrlChange?.('iosAppUrl', event.target.value)} onBlur={() => onUrlBlur?.('iosAppUrl')} /></div>
     </>}
-    {productsError && <Alert severity="warning" sx={{ mt: 1 }}>{productsError}</Alert>}
+    {productsError && <Alert severity="warning" sx={{ mt: 1 }}>{localizeProductsError(productsError)}</Alert>}
   </div>;
 }

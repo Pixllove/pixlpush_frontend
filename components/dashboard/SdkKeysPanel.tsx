@@ -48,6 +48,7 @@ import SidePanel from './SidePanel';
 import type { ApiError } from '@/types/auth';
 import type { CreatedSdkKey, SdkKey } from '@/types/project';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 const KEY_ROLES = ['owner', 'admin', 'developer'];
 const date = (value: string) => new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -65,6 +66,7 @@ const roundIcon = { border: '1px solid', borderColor: 'divider', width: 30, heig
  * active keys can be revealed and copied any time (each reveal is audited).
  */
 export default function SdkKeysPanel() {
+  const { language, t } = useTranslation();
   const { active } = useActiveProject();
   const canManage = Boolean(active && KEY_ROLES.includes(active.role));
   // The backend refuses the whole list to other roles, so do not ask.
@@ -104,7 +106,7 @@ export default function SdkKeysPanel() {
     await navigator.clipboard.writeText(value);
     trackNamedWebsiteEvent('sdk_key_copy_succeeded', { key_id: id });
     setCopiedId(id);
-    setToast('Key copied to clipboard');
+    setToast(`${t('dashboard.settings.copyKey')} · ${t('dashboard.settings.copied')}`);
     window.setTimeout(() => setCopiedId((current) => (current === id ? undefined : current)), 2000);
   };
 
@@ -153,34 +155,34 @@ export default function SdkKeysPanel() {
     <Stack gap={2.5}>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'flex-start' }} gap={1.5}>
         <Box>
-          <Typography variant="h3">SDK keys</Typography>
+          <Typography variant="h3">{t('dashboard.settings.sdkKeys')}</Typography>
           <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ maxWidth: 640 }}>
-            The project SDK key is shared by your mobile app and website. It is safe to ship inside your app, but keep it private when possible. Creating a new key automatically revokes the previous active key.
+            {t('dashboard.settings.sdkKeysDescription')}
           </Typography>
         </Box>
         {canManage && (
           <Button variant="outlined" startIcon={<AddRounded />} onClick={() => { trackNamedWebsiteEvent('sdk_key_creation_dialog_opened'); setCreating(true); }} sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
-            New SDK key
+            {t('dashboard.settings.newSdkKey')}
           </Button>
         )}
       </Stack>
 
-      {!canManage && active && <Alert severity="info">Only owners, admins and developers can view and manage SDK keys.</Alert>}
+      {!canManage && active && <Alert severity="info">{t('dashboard.settings.onlyOwnersAdminsDevelopers')}</Alert>}
       {query.isError && <Alert severity="error">{query.error.message}</Alert>}
       {error && <Alert severity="error" onClose={() => setError(undefined)}>{error}</Alert>}
-      {canManage && activeKeys.length > 1 && <Alert severity="warning">This project has multiple active SDK keys from an older setup. Create a new SDK key to replace them; the backend will revoke the older active keys automatically.</Alert>}
+      {canManage && activeKeys.length > 1 && <Alert severity="warning">{t('dashboard.settings.multipleKeys')}</Alert>}
 
       {canManage && (
         <Card className="saas-card" sx={{ p: '0 !important', overflow: 'hidden' }}>
           <Box sx={{ display: { xs: 'none', md: 'grid' }, gridTemplateColumns: ROW_GRID.md, gap: 2, px: 2.5, py: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}>
-            {['Name', 'API key', 'Last used', ''].map((label) => (
+            {[t('dashboard.settings.keyName'), 'API key', t('dashboard.settings.lastUsed').replace('{date}', ''), ''].map((label) => (
               <Typography key={label} color="text.secondary" sx={{ ...mono, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase' }}>{label}</Typography>
             ))}
           </Box>
 
           {query.isLoading && <Stack alignItems="center" sx={{ py: 4 }}><CircularProgress size={22} /></Stack>}
           {query.isSuccess && activeKeys.length === 0 && (
-            <EmptyState size="compact" icon={<KeyRounded />} title="No active SDK keys" description="Your apps cannot send events until you create a key." />
+            <EmptyState size="compact" icon={<KeyRounded />} title={t('dashboard.settings.noActiveKeys')} description={t('dashboard.settings.noActiveKeysDescription')} />
           )}
 
           {activeKeys.map((key) => {
@@ -193,18 +195,18 @@ export default function SdkKeysPanel() {
               >
                 <Box sx={{ minWidth: 0 }}>
                   <Typography fontWeight={600} fontSize="var(--fs-13)" noWrap>{key.name}</Typography>
-                  <Typography color="text.secondary" fontSize="var(--fs-12)">Created {date(key.createdAt)}</Typography>
+                  <Typography color="text.secondary" fontSize="var(--fs-12)">{t('dashboard.settings.created')} {date(key.createdAt)}</Typography>
                 </Box>
 
                 <Stack direction="row" alignItems="center" gap={1} sx={{ minWidth: 0, gridColumn: { xs: '1 / -1', md: 'auto' }, gridRow: { xs: 2, md: 'auto' } }}>
                   <Box
                     sx={{ ...mono, minWidth: 0, flex: '0 1 auto', px: 1.5, py: 0.6, border: '1px solid', borderColor: 'divider', borderRadius: 999, bgcolor: 'background.paper', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', userSelect: shown ? 'all' : 'none' }}
-                    aria-label={shown ? 'SDK key' : 'Hidden SDK key'}
+                    aria-label={shown ? t('dashboard.settings.sdkKeys') : `${t('dashboard.settings.sdkKeys')} · ${t('dashboard.settings.hide')}`}
                   >
                     {shown ? values[key.id] : masked(key)}
                   </Box>
                   {!key.revealable ? (
-                    <Tooltip title="This older key was saved in a way that can't be shown again. Create a replacement, put it in your app, then revoke this one.">
+                    <Tooltip title={language === 'de' ? 'Dieser ältere Schlüssel wurde so gespeichert, dass er nicht erneut angezeigt werden kann. Erstelle einen Ersatz, hinterlege ihn in deiner App und widerrufe diesen Schlüssel anschließend.' : "This older key was saved in a way that can't be shown again. Create a replacement, put it in your app, then revoke this one."}>
                       <span>
                         <Button
                           size="small"
@@ -214,7 +216,7 @@ export default function SdkKeysPanel() {
                           onClick={() => replaceKey(key)}
                           sx={{ borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap' }}
                         >
-                          Replace key
+                          {t('dashboard.settings.replaceKeyAction')}
                         </Button>
                       </span>
                     </Tooltip>
@@ -228,11 +230,11 @@ export default function SdkKeysPanel() {
                     startIcon={busy ? <CircularProgress size={14} /> : shown ? <VisibilityOffRounded /> : <VisibilityRounded />}
                     sx={{ borderRadius: 999, borderColor: 'divider', flexShrink: 0, minWidth: 92 }}
                   >
-                    {shown ? 'Hide' : 'Reveal'}
+                    {shown ? t('dashboard.settings.hide') : t('dashboard.settings.reveal')}
                   </Button>
-                  <Tooltip title={copiedId === key.id ? 'Copied' : 'Copy key'}>
+                  <Tooltip title={copiedId === key.id ? t('dashboard.settings.copied') : t('dashboard.settings.copyKey')}>
                     <span>
-                      <IconButton size="small" sx={roundIcon} onClick={() => copyKey(key)} disabled={busy} aria-label="Copy key">
+                      <IconButton size="small" sx={roundIcon} onClick={() => copyKey(key)} disabled={busy} aria-label={t('dashboard.settings.copyKey')}>
                         {copiedId === key.id ? <CheckRounded sx={{ fontSize: 16 }} color="success" /> : <ContentCopyRounded sx={{ fontSize: 16 }} />}
                       </IconButton>
                     </span>
@@ -241,7 +243,7 @@ export default function SdkKeysPanel() {
                 </Stack>
 
                 <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ display: { xs: 'none', md: 'block' } }}>
-                  {key.lastUsedAt ? date(key.lastUsedAt) : 'Never'}
+                  {key.lastUsedAt ? date(key.lastUsedAt) : '—'}
                 </Typography>
 
                 <IconButton size="small" aria-label={`Actions for ${key.name}`} data-firebase-ignore="true" onClick={(event) => { trackNamedWebsiteEvent('sdk_key_actions_menu_opened', { key_id: key.id }); setMenu({ anchor: event.currentTarget, key }); }} sx={{ justifySelf: 'end', gridColumn: { xs: 2, md: 'auto' }, gridRow: { xs: 1, md: 'auto' } }}>
@@ -252,7 +254,7 @@ export default function SdkKeysPanel() {
           })}
 
           <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ px: 2.5, py: 1.25, bgcolor: 'action.hover' }}>
-            SDK keys can be shipped publicly. Every time a key is revealed it is recorded in <Link href="/dashboard/audit-logs">Audit Logs</Link>.
+            {t('dashboard.settings.auditLogNotice').replace('Audit Logs', '').replace('Audit-Logs', '')}<Link href="/dashboard/audit-logs">{language === 'de' ? 'Audit-Logs' : 'Audit Logs'}</Link>.
           </Typography>
         </Card>
       )}
@@ -260,10 +262,10 @@ export default function SdkKeysPanel() {
       {revokedKeys.length > 0 && (
         <Accordion disableGutters className="saas-card" sx={{ '&::before': { display: 'none' } }}>
           <AccordionSummary expandIcon={<ExpandMoreRounded />}>
-            <Typography fontWeight={600}>Revoked keys ({revokedKeys.length})</Typography>
+            <Typography fontWeight={600}>{t('dashboard.settings.revokedKeys')} ({revokedKeys.length})</Typography>
           </AccordionSummary>
           <AccordionDetails>
-            <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mb: 1 }}>These keys are rejected. Requests that still use them fail with “Invalid SDK key”.</Typography>
+            <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mb: 1 }}>{t('dashboard.settings.revokedDescription')}</Typography>
             {revokedKeys.map((key) => (
               <Stack key={key.id} direction="row" alignItems="center" gap={1} sx={{ py: 1, borderTop: '1px solid', borderColor: 'divider' }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -272,8 +274,8 @@ export default function SdkKeysPanel() {
                     {key.keyPrefix}… · revoked {key.revokedAt ? date(key.revokedAt) : ''}{key.lastUsedAt ? ` · last used ${date(key.lastUsedAt)}` : ''}
                   </Typography>
                 </Box>
-                <SettingsStatus tone="neutral">Revoked</SettingsStatus>
-                <Tooltip title="Delete permanently">
+                <SettingsStatus tone="neutral">{t('dashboard.settings.revoked')}</SettingsStatus>
+                <Tooltip title={t('dashboard.settings.deletePermanently')}>
                   <IconButton size="small" data-firebase-ignore="true" onClick={() => { trackNamedWebsiteEvent('sdk_key_delete_dialog_opened', { key_id: key.id }); setDeleting(key); }} aria-label={`Delete ${key.name}`}><DeleteOutlineRounded fontSize="small" /></IconButton>
                 </Tooltip>
               </Stack>
@@ -285,17 +287,17 @@ export default function SdkKeysPanel() {
       {canManage && active && <IdentityVerificationCard projectId={active.id} role={active.role} />}
 
       <Menu anchorEl={menu?.anchor} open={Boolean(menu)} onClose={() => setMenu(undefined)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
-        {menu?.key.revealable !== false && <MenuItem onClick={fromMenu(copyKey)}><ListItemIcon><ContentCopyRounded fontSize="small" /></ListItemIcon>Copy key</MenuItem>}
+        {menu?.key.revealable !== false && <MenuItem onClick={fromMenu(copyKey)}><ListItemIcon><ContentCopyRounded fontSize="small" /></ListItemIcon>{t('dashboard.settings.copyKey')}</MenuItem>}
         {menu?.key.revealable === false ? (
-          <MenuItem onClick={fromMenu(replaceKey)}><ListItemIcon><AutorenewRounded fontSize="small" /></ListItemIcon>Replace key</MenuItem>
+          <MenuItem onClick={fromMenu(replaceKey)}><ListItemIcon><AutorenewRounded fontSize="small" /></ListItemIcon>{t('dashboard.settings.replaceKeyAction')}</MenuItem>
         ) : (
           <MenuItem onClick={fromMenu(toggleReveal)}>
             <ListItemIcon>{menu && revealed[menu.key.id] ? <VisibilityOffRounded fontSize="small" /> : <VisibilityRounded fontSize="small" />}</ListItemIcon>
-            {menu && revealed[menu.key.id] ? 'Hide key' : 'Reveal key'}
+            {menu && revealed[menu.key.id] ? `${t('dashboard.settings.hide')} key` : `${t('dashboard.settings.reveal')} key`}
           </MenuItem>
         )}
         <Divider />
-        <MenuItem onClick={fromMenu(setRevoking)} sx={{ color: 'error.main' }}><ListItemIcon sx={{ color: 'inherit' }}><DeleteOutlineRounded fontSize="small" /></ListItemIcon>Revoke key</MenuItem>
+        <MenuItem onClick={fromMenu(setRevoking)} sx={{ color: 'error.main' }}><ListItemIcon sx={{ color: 'inherit' }}><DeleteOutlineRounded fontSize="small" /></ListItemIcon>{t('dashboard.settings.revokeKey')}</MenuItem>
       </Menu>
 
       <CreateKeyPanel
@@ -342,12 +344,12 @@ export default function SdkKeysPanel() {
       />
 
       <Dialog open={Boolean(deleting)} onClose={() => { if (!remove.isPending && deleting) trackNamedWebsiteEvent('sdk_key_delete_cancelled', { key_id: deleting.id }); if (!remove.isPending) setDeleting(undefined); }} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete revoked key?</DialogTitle>
+        <DialogTitle>{t('dashboard.settings.deleteRevokedKey')}</DialogTitle>
         <DialogContent>
-          <Typography fontSize="var(--fs-13)">“{deleting?.name}” is removed from this list. It already does not work; audit log entries stay.</Typography>
+          <Typography fontSize="var(--fs-13)">{t('dashboard.settings.deleteRevokedDescription').replace('{name}', deleting?.name ?? '')}</Typography>
         </DialogContent>
         <DialogActions>
-          <Button data-firebase-ignore="true" onClick={() => { if (deleting) trackNamedWebsiteEvent('sdk_key_delete_cancelled', { key_id: deleting.id }); setDeleting(undefined); }} disabled={remove.isPending}>Cancel</Button>
+          <Button data-firebase-ignore="true" onClick={() => { if (deleting) trackNamedWebsiteEvent('sdk_key_delete_cancelled', { key_id: deleting.id }); setDeleting(undefined); }} disabled={remove.isPending}>{t('dashboard.settings.cancel')}</Button>
           <Button
             color="error"
             variant="contained"
@@ -359,7 +361,7 @@ export default function SdkKeysPanel() {
               setDeleting(undefined);
             }}
           >
-            {remove.isPending ? 'Deleting…' : 'Delete'}
+            {remove.isPending ? 'Deleting…' : t('dashboard.settings.deletePermanently')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -380,6 +382,7 @@ function CreateKeyPanel({ open, fresh, pending, slug, copied, onCopy, onClose, o
   onClose: () => void;
   onCreate: (name: string) => Promise<void>;
 }) {
+  const { language, t } = useTranslation();
   const [name, setName] = useState('');
   const [error, setError] = useState<string>();
   const close = () => { if (pending) return; setName(''); setError(undefined); onClose(); };
@@ -392,17 +395,17 @@ function CreateKeyPanel({ open, fresh, pending, slug, copied, onCopy, onClose, o
 
   if (fresh) {
     return (
-      <SidePanel open={open} onClose={close} eyebrow="SDK key created" title={fresh.name} footer={<Button variant="contained" onClick={close}>Done</Button>}>
+      <SidePanel open={open} onClose={close} eyebrow={t('dashboard.settings.sdkKeyCreated')} title={fresh.name} footer={<Button variant="contained" onClick={close}>{t('dashboard.settings.done')}</Button>}>
         <Typography fontSize="var(--fs-13)" color="text.secondary">
-          Add this shared project key to your mobile app and website. You can reveal and copy it again from the SDK keys page any time. Any older active project key is revoked automatically when this key is created.
+          {language === 'de' ? 'Füge diesen gemeinsamen Projektschlüssel zu deiner Mobile-App und Website hinzu. Du kannst ihn jederzeit auf der SDK-Schlüssel-Seite erneut anzeigen und kopieren. Jeder ältere aktive Projektschlüssel wird beim Erstellen dieses Schlüssels automatisch widerrufen.' : 'Add this shared project key to your mobile app and website. You can reveal and copy it again from the SDK keys page any time. Any older active project key is revoked automatically when this key is created.'}
         </Typography>
         <Box className="key-field" sx={{ mt: '0 !important' }}>
           <KeyRounded />
           <Typography sx={{ wordBreak: 'break-all' }}>{fresh.key}</Typography>
-          <Button size="small" startIcon={copied ? <CheckRounded /> : <ContentCopyRounded />} onClick={onCopy}>{copied ? 'Copied' : 'Copy'}</Button>
+          <Button size="small" startIcon={copied ? <CheckRounded /> : <ContentCopyRounded />} onClick={onCopy}>{copied ? t('dashboard.settings.copied') : t('dashboard.settings.copy')}</Button>
         </Box>
         <Box>
-          <Typography fontSize="var(--fs-12)" color="text.secondary">Project ID for the SDK</Typography>
+          <Typography fontSize="var(--fs-12)" color="text.secondary">{t('dashboard.settings.projectIdForSdk')}</Typography>
           <Typography fontSize="var(--fs-13)" fontWeight={600} sx={mono}>{slug}</Typography>
         </Box>
       </SidePanel>
@@ -413,18 +416,18 @@ function CreateKeyPanel({ open, fresh, pending, slug, copied, onCopy, onClose, o
     <SidePanel
       open={open}
       onClose={close}
-      eyebrow="New SDK key"
-      title="Create an SDK key"
+      eyebrow={t('dashboard.settings.newSdkKey')}
+      title={t('dashboard.settings.createSdkKey')}
       footer={<>
-        <Button onClick={close} disabled={pending}>Cancel</Button>
-        <Button variant="contained" startIcon={<KeyRounded />} disabled={!name.trim() || pending} onClick={() => submit()}>{pending ? 'Creating…' : 'Create key'}</Button>
+        <Button onClick={close} disabled={pending}>{t('dashboard.settings.cancel')}</Button>
+        <Button variant="contained" startIcon={<KeyRounded />} disabled={!name.trim() || pending} onClick={() => submit()}>{pending ? t('dashboard.settings.creating') : t('dashboard.settings.createKey')}</Button>
       </>}
     >
       <Typography fontSize="var(--fs-13)" color="text.secondary">
-        One project SDK key is shared by the mobile and web integrations. Creating this key automatically revokes every other active SDK key in the project.
+        {language === 'de' ? 'Ein Projektschlüssel wird von den Mobile- und Web-Integrationen gemeinsam verwendet. Beim Erstellen dieses Schlüssels werden alle anderen aktiven SDK-Schlüssel des Projekts automatisch widerrufen.' : 'One project SDK key is shared by the mobile and web integrations. Creating this key automatically revokes every other active SDK key in the project.'}
       </Typography>
       <Box component="form" onSubmit={submit}>
-        <TextField label="Key name" placeholder="Production iOS" value={name} onChange={(e) => setName(e.target.value)} inputProps={{ maxLength: 80 }} autoFocus fullWidth helperText="Only you and your team see this name." />
+        <TextField label={t('dashboard.settings.keyName')} placeholder="Production iOS" value={name} onChange={(e) => setName(e.target.value)} inputProps={{ maxLength: 80 }} autoFocus fullWidth helperText={t('dashboard.settings.keyNameHint')} />
       </Box>
       {error && <Alert severity="error">{error}</Alert>}
     </SidePanel>
@@ -439,6 +442,7 @@ function RevokeDialog({ sdkKey, isLast, pending, onClose, onConfirm }: {
   onClose: () => void;
   onConfirm: (key: SdkKey) => Promise<void>;
 }) {
+  const { language, t } = useTranslation();
   const [typed, setTyped] = useState('');
   const [error, setError] = useState<string>();
   const close = () => { if (pending) return; setTyped(''); setError(undefined); onClose(); };
@@ -446,40 +450,40 @@ function RevokeDialog({ sdkKey, isLast, pending, onClose, onConfirm }: {
 
   return (
     <Dialog open={Boolean(sdkKey)} onClose={close} maxWidth="xs" fullWidth>
-      <DialogTitle>Revoke “{sdkKey?.name}”?</DialogTitle>
+      <DialogTitle>{t('dashboard.settings.revokeKeyQuestion').replace('{name}', sdkKey?.name ?? '')}</DialogTitle>
       <DialogContent>
         <Stack gap={1.5}>
           <Typography fontSize="var(--fs-13)">
-            App versions using this key stop sending events and registering devices immediately. This cannot be undone.
+            {language === 'de' ? 'App-Versionen, die diesen Schlüssel verwenden, senden sofort keine Ereignisse mehr und registrieren keine Geräte mehr. Dies kann nicht rückgängig gemacht werden.' : 'App versions using this key stop sending events and registering devices immediately. This cannot be undone.'}
           </Typography>
-          {sdkKey?.lastUsedAt && <Typography fontSize="var(--fs-12)" color="text.secondary">Last used {date(sdkKey.lastUsedAt)}.</Typography>}
+          {sdkKey?.lastUsedAt && <Typography fontSize="var(--fs-12)" color="text.secondary">{t('dashboard.settings.lastUsed').replace('{date}', date(sdkKey.lastUsedAt))}</Typography>}
           {isLast ? (
             <>
-              <Alert severity="error">This is the only active key. After revoking it, none of your apps can reach PixlPush until you create a new key and release an update.</Alert>
+              <Alert severity="error">{t('dashboard.settings.onlyActiveKeyWarning')}</Alert>
               <Box>
                 <Typography fontSize="var(--fs-13)" sx={{ mb: 0.75 }}>
-                  Type <Box component="b" sx={{ fontWeight: 700, wordBreak: 'break-word' }}>{sdkKey?.name}</Box> to confirm.
+                  {language === 'de' ? 'Gib ' : 'Type '}<Box component="b" sx={{ fontWeight: 700, wordBreak: 'break-word' }}>{sdkKey?.name}</Box>{language === 'de' ? ' zur Bestätigung ein.' : ' to confirm.'}
                 </Typography>
                 <TextField
                   fullWidth
-                  label="Key name"
+                  label={t('dashboard.settings.keyName')}
                   value={typed}
                   onChange={(e) => setTyped(e.target.value)}
                   autoFocus
                   error={typed.length > 0 && typed.trim() !== sdkKey?.name}
-                  helperText={typed.length > 0 && typed.trim() !== sdkKey?.name ? 'The name does not match yet.' : ' '}
+                  helperText={typed.length > 0 && typed.trim() !== sdkKey?.name ? t('dashboard.settings.nameDoesNotMatch') : ' '}
                   inputProps={{ autoComplete: 'off', spellCheck: false }}
                 />
               </Box>
             </>
           ) : (
-            <Alert severity="info">Make sure your released apps already use another active key.</Alert>
+            <Alert severity="info">{t('dashboard.settings.releasedAppsNotice')}</Alert>
           )}
           {error && <Alert severity="error">{error}</Alert>}
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={close} disabled={pending}>Cancel</Button>
+        <Button onClick={close} disabled={pending}>{t('dashboard.settings.cancel')}</Button>
         <Button
           color="error"
           variant="contained"
@@ -489,7 +493,7 @@ function RevokeDialog({ sdkKey, isLast, pending, onClose, onConfirm }: {
             try { await onConfirm(sdkKey!); setTyped(''); } catch (cause) { setError(message(cause)); }
           }}
         >
-          {pending ? 'Revoking…' : 'Revoke key'}
+          {pending ? (language === 'de' ? 'Wird widerrufen …' : 'Revoking…') : t('dashboard.settings.revokeKey')}
         </Button>
       </DialogActions>
     </Dialog>

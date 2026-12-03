@@ -8,6 +8,7 @@ import { tokens } from "@/lib/theme";
 import CodeBlock from "./CodeBlock";
 import { aiPrompts, DOCS_ORIGIN } from "./ai-prompts";
 import { guideHref } from "./registry";
+import { useDocsLanguage } from "./docs-i18n";
 
 /** Chat apps get a short message pointing at the prompt file, so the link never exceeds URL limits. */
 const chatMessage = (platformId: string, label: string) =>
@@ -23,6 +24,7 @@ export default function AiPromptTabs({ initial, base, maxHeight = 460 }: { initi
   const [selected, setSelected] = useState(fallback);
   const id = useId();
   const router = useRouter();
+  const german = useDocsLanguage();
   const choose = (platformId: string) => {
     setSelected(platformId); // instant, before the page arrives
     if (base && platformId !== initial) router.push(guideHref(base, platformId, "ai-setup"), { scroll: false });
@@ -37,11 +39,13 @@ export default function AiPromptTabs({ initial, base, maxHeight = 460 }: { initi
       tabsLabel="SDK" tabs={aiPrompts.map((item) => ({ label: item.label, selected: item.platformId === current.platformId, onSelect: () => choose(item.platformId), id: `${id}-tab-${item.platformId}`, panelId: `${id}-panel` }))} />
     <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} gap={1}>
       <Typography sx={{ color: tokens.textMuted, fontSize: "var(--fs-12)", mr: { sm: "auto" } }}>
-        {current.packageName} {current.version} · paste into Claude Code, Codex, Cursor, Copilot or any coding agent at your project root.
+        {current.packageName} {current.version} · {german
+          ? "Füge den Prompt im Projektstamm in Claude Code, Codex, Cursor, Copilot oder einen beliebigen Coding-Agenten ein."
+          : "paste into Claude Code, Codex, Cursor, Copilot or any coding agent at your project root."}
       </Typography>
       <Stack direction="row" gap={1}>
-        <Button size="small" variant="outlined" endIcon={<OpenInNewRounded fontSize="small" />} href={`https://claude.ai/new?q=${message}`} target="_blank" rel="noopener noreferrer">Open in Claude</Button>
-        <Button size="small" variant="outlined" endIcon={<OpenInNewRounded fontSize="small" />} href={`https://chatgpt.com/?q=${message}`} target="_blank" rel="noopener noreferrer">Open in ChatGPT</Button>
+        <Button size="small" variant="outlined" endIcon={<OpenInNewRounded fontSize="small" />} href={`https://claude.ai/new?q=${message}`} target="_blank" rel="noopener noreferrer">{german ? "In Claude öffnen" : "Open in Claude"}</Button>
+        <Button size="small" variant="outlined" endIcon={<OpenInNewRounded fontSize="small" />} href={`https://chatgpt.com/?q=${message}`} target="_blank" rel="noopener noreferrer">{german ? "In ChatGPT öffnen" : "Open in ChatGPT"}</Button>
       </Stack>
     </Stack>
   </Stack>;

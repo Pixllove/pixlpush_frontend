@@ -28,6 +28,7 @@ import OnboardingActionCard from "@/components/dashboard/OnboardingActionCard";
 import AiInteractionRenderer from "@/components/dashboard/AiInteractionRenderer";
 import AudienceGroupAiFlow from "@/components/dashboard/AudienceGroupAiFlow";
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from "@/lib/analytics/events";
+import { useTranslation } from "@/components/i18n/LanguageProvider";
 
 /** `flow` marks a guided-flow turn (it is re-run, not edited); `error` an answer that never arrived, so nothing was stored for it. */
 type ChatMessage = {
@@ -1239,6 +1240,7 @@ function conversationMatches(conversation: AiConversationPreview, search: string
 }
 
 export default function HomeCommandCenter() {
+  const { t } = useTranslation();
   const { account } = useCurrentUser();
   const { active } = useActiveProject();
   const projectId = active?.id;
@@ -1897,8 +1899,14 @@ export default function HomeCommandCenter() {
   // The API can return generic growth prompts while onboarding is still in
   // progress. Keep the stage-one prompts visible until onboarding is complete,
   // regardless of whether the Conversations side panel is open.
+  const localizedFallbackPrompts: AiSuggestedPrompt[] = [
+    { label: t('dashboard.home.nextSteps'), action: "chat" },
+    { label: t('dashboard.home.completeOnboarding'), action: "chat" },
+    { label: t('dashboard.home.importUsers'), action: "link", href: "/dashboard/users?import=1" },
+    { label: t('dashboard.home.businessAnalysis'), action: "chat" },
+  ];
   const homePrompts = shouldShowStageOnePrompts
-    ? fallbackPrompts
+    ? localizedFallbackPrompts
     : aiContext?.suggestions?.prompts ?? fallbackPrompts;
 
   useEffect(() => {
@@ -2602,7 +2610,7 @@ export default function HomeCommandCenter() {
       value={draft}
       onChange={(event) => setDraft(event.target.value)}
       onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); sendMessage(); } }}
-      placeholder={`Ask ${selectedAgent} about your users, campaigns, or journeys…`}
+      placeholder={t('dashboard.home.askMax').replace('Max', selectedAgent)}
       className="ai-composer-input"
       inputProps={{ "aria-label": `Message ${selectedAgent}` }}
     />
@@ -2780,10 +2788,10 @@ export default function HomeCommandCenter() {
   <Box className="home-experience">
     <Box className="home-backdrop" aria-hidden><span className="home-backdrop-mosaic" /></Box>
     {messages.length === 0 ? <Box className="home-hero">
-      {!historyOpen && recentConversations.length > 0 && <Button className="home-recent-link home-hero-history-link" startIcon={<HistoryRounded />} onClick={toggleRecentHistory}>Recent conversations</Button>}
+      {!historyOpen && recentConversations.length > 0 && <Button className="home-recent-link home-hero-history-link" startIcon={<HistoryRounded />} onClick={toggleRecentHistory}>{t('dashboard.home.recentConversations')}</Button>}
       <MaxMark />
-      <Typography component="h1" className="home-hero-title" suppressHydrationWarning>{greeting()}{firstName && <>, <span>{firstName}</span></>}.</Typography>
-      <Typography className="home-hero-subtitle">Let’s make your next growth move.</Typography>
+      <Typography component="h1" className="home-hero-title" suppressHydrationWarning>{t(greeting() === 'Good morning' ? 'dashboard.home.morning' : greeting() === 'Good afternoon' ? 'dashboard.home.afternoon' : 'dashboard.home.evening')}{firstName && <>, <span>{firstName}</span></>}.</Typography>
+      <Typography className="home-hero-subtitle">{t('dashboard.home.subtitle')}</Typography>
 
       {composer()}
 
@@ -2795,12 +2803,21 @@ export default function HomeCommandCenter() {
       </Stack>
 
       <Stack className="home-feature-intro" alignItems="center" gap={.5}>
-        <Typography>What would you like Max to create for you?</Typography>
+        <Typography>{t('dashboard.home.createForMe')}</Typography>
       </Stack>
       <Box className="home-feature-row">
-        {shortcuts.map(([Icon, title, description, flowId]) => <Button key={title} className="home-feature-card" onClick={() => startFlow(flowId)}><Box className="home-feature-icon"><Icon /></Box><Box className="home-feature-copy"><Typography>{title}</Typography><span>{description}</span></Box><ArrowForwardRounded className="home-feature-arrow" /></Button>)}
+        {shortcuts.map(([Icon, title, description, flowId]) => {
+          const copy = flowId === 'campaigns'
+            ? ['dashboard.home.createCampaign', 'dashboard.home.createCampaignDescription']
+            : flowId === 'journey'
+              ? ['dashboard.home.createJourney', 'dashboard.home.createJourneyDescription']
+              : flowId === 'segment'
+                ? ['dashboard.home.createSegment', 'dashboard.home.createSegmentDescription']
+                : ['dashboard.home.createAudienceGroup', 'dashboard.home.createAudienceGroupDescription'];
+          return <Button key={title} className="home-feature-card" onClick={() => startFlow(flowId)}><Box className="home-feature-icon"><Icon /></Box><Box className="home-feature-copy"><Typography>{t(copy[0])}</Typography><span>{t(copy[1])}</span></Box><ArrowForwardRounded className="home-feature-arrow" /></Button>;
+        })}
       </Box>
-      <Typography className="home-disclaimer">AI can make mistakes. Check important growth decisions.</Typography>
+      <Typography className="home-disclaimer">{t('dashboard.home.disclaimer')}</Typography>
 
     </Box> : <Box className={`chat-experience${!isGuidedFlowStep && !analysisPhase && !journeyBusy ? " is-standard-chat" : ""}`}>
       <Stack direction="row" justifyContent="space-between" className="chat-topbar">

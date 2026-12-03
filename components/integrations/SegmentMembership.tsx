@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslation } from "@/components/i18n/LanguageProvider";
 import { EditRounded, InfoOutlined } from "@mui/icons-material";
 import {
   Alert,
@@ -91,6 +92,24 @@ const STATE_LABEL: Record<string, string> = {
   expired: "expired",
   refunded: "refunded",
   revoked: "revoked",
+};
+const PERIOD_LABEL_DE: Record<string, string> = {
+  weekly: "Wöchentliches Abonnement",
+  monthly: "Monatliches Abonnement",
+  quarterly: "Vierteljährliches Abonnement",
+  yearly: "Jährliches Abonnement",
+  one_time: "Einmalige Zahlung",
+};
+const STATE_LABEL_DE: Record<string, string> = {
+  active: "aktiv",
+  restored: "wiederhergestellt",
+  trialing: "im Testzeitraum",
+  grace_period: "in der Kulanzfrist",
+  billing_retry: "Zahlungswiederholung läuft",
+  cancellation_scheduled: "gekündigt (Zugriff bis zum Ende des Zeitraums)",
+  expired: "abgelaufen",
+  refunded: "erstattet",
+  revoked: "widerrufen",
 };
 
 /** The subscription states a rule accepts; an active rule also accepts restored, as the backend does. */
@@ -247,6 +266,8 @@ export function MembershipEditor({
   disabled?: boolean;
   onChange: (membership: Membership | undefined) => void;
 }) {
+  const { language } = useTranslation();
+  const de = language === "de";
   const usable =
     suggestion && suggestion.products.length && suggestion.signals.length
       ? suggestion
@@ -292,59 +313,66 @@ export function MembershipEditor({
       aria-label={`${segmentName} membership rules`}
     >
       <ChipField
-        label="Product"
+        label={de ? "Produkt" : "Product"}
         value={rule.products}
         options={products}
         freeSolo
         disabled={disabled}
         placeholder={
-          products.length ? "Choose a product id" : "e.g. premium_monthly"
+          products.length ? (de ? "Produkt-ID auswählen" : "Choose a product id") : "z. B. premium_monthly"
         }
-        describe={(product) => PERIOD_LABEL[productPeriods[product] ?? ""] ?? null}
+        describe={(product) => (de ? PERIOD_LABEL_DE : PERIOD_LABEL)[productPeriods[product] ?? ""] ?? null}
         onChange={(next) => update({ ...rule, products: next })}
       />
       <ChipField
-        label="Event / data"
+        label={de ? "Ereignis / Daten" : "Event / data"}
         value={rule.signals}
         options={signalOptions}
         disabled={disabled}
-        placeholder="e.g. subscription_renewed"
+        placeholder={de ? "z. B. subscription_renewed" : "e.g. subscription_renewed"}
         onChange={(next) => update({ ...rule, signals: next })}
       />
       <ChipField
-        label="User type"
+        label={de ? "Benutzertyp" : "User type"}
         value={rule.userTypes}
         options={userTypes}
         freeSolo
         disabled={disabled}
-        placeholder="Any"
+        placeholder={de ? "Beliebig" : "Any"}
         onChange={(next) => update({ ...rule, userTypes: next })}
       />
       {states.length > 0 && rule.products.length > 0 && (
         <Tooltip
           arrow
           title={
+            de ? (
+              <Box component="ul" sx={{ m: 0, pl: 2 }}>
+                <li><b>Eintritt und Verbleib</b> solange ein {rule.products.join(" oder ")} Abonnement den Status {states.map((s) => STATE_LABEL_DE[s] ?? s).join(", ")}{rule.userTypes.length ? ` und der Benutzertyp ${rule.userTypes.join(" oder ")} ist` : ""} hat.</li>
+                <li><b>Austritt</b> bei jedem anderen Status dieses Produkts oder wenn der Benutzertyp nicht mehr übereinstimmt.</li>
+                <li>Andere Produkte ändern dieses Segment nie.</li>
+              </Box>
+            ) : (
             <Box component="ul" sx={{ m: 0, pl: 2 }}>
               <li>
                 <b>Enters and stays</b> while a {rule.products.join(" or ")}{" "}
-                subscription is{" "}
-                {states.map((s) => STATE_LABEL[s] ?? s).join(", ")}
+                {de ? "Abonnement hat den Status " : "subscription is "}
+                {states.map((s) => (de ? STATE_LABEL_DE : STATE_LABEL)[s] ?? s).join(", ")}
                 {rule.userTypes.length
-                  ? ` and user type is ${rule.userTypes.join(" or ")}`
+                  ? de ? ` und der Benutzertyp ${rule.userTypes.join(" oder ")} ist` : ` and user type is ${rule.userTypes.join(" or ")}`
                   : ""}
                 .
               </li>
               <li>
-                <b>Exits</b> on any other state for that product, or when the
-                user type no longer matches.
+                <b>{de ? "Austritt" : "Exits"}</b>{de ? " bei jedem anderen Status dieses Produkts oder wenn der Benutzertyp nicht mehr übereinstimmt." : " on any other state for that product, or when the user type no longer matches."}
               </li>
-              <li>Other products never change this segment.</li>
+              <li>{de ? "Andere Produkte ändern dieses Segment nie." : "Other products never change this segment."}</li>
             </Box>
+            )
           }
         >
           <IconButton
             size="small"
-            aria-label="How membership works"
+            aria-label={de ? "So funktioniert die Mitgliedschaft" : "How membership works"}
             sx={{ position: "absolute", top: 4, right: 4 }}
           >
             <InfoOutlined fontSize="small" />
@@ -353,7 +381,13 @@ export function MembershipEditor({
       )}
       {issues.map((issue) => (
         <Alert key={issue} severity="warning" sx={{ py: 0 }}>
-          {issue}
+          {de
+            ? issue === "Choose at least one product."
+              ? "Wähle mindestens ein Produkt aus."
+              : issue === "Choose at least one event or state."
+                ? "Wähle mindestens ein Ereignis oder einen Status aus."
+                : issue
+            : issue}
         </Alert>
       ))}
     </Stack>
@@ -371,6 +405,7 @@ export function LifecyclePicker({
   predefined,
   suggested,
   defaultCustomName,
+  displayLabel,
   disabled,
   onChange,
 }: {
@@ -378,9 +413,12 @@ export function LifecyclePicker({
   predefined: string[];
   suggested?: string;
   defaultCustomName: string;
+  displayLabel?: (label: string) => string;
   disabled?: boolean;
   onChange: (value: string | undefined) => void;
 }) {
+  const { language } = useTranslation();
+  const de = language === "de";
   const custom = Boolean(value) && !predefined.includes(value!);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value ?? "");
@@ -396,7 +434,7 @@ export function LifecyclePicker({
       component="p"
       sx={{ mb: 0.5 }}
     >
-      PixlPush lifecycle segment
+      {de ? "PixlPush-Lifecycle-Segment" : "PixlPush lifecycle segment"}
     </Typography>
   );
   if (custom) {
@@ -413,7 +451,7 @@ export function LifecyclePicker({
             <TextField
               size="small"
               autoFocus
-              label="Custom lifecycle segment"
+              label={de ? "Benutzerdefiniertes Lifecycle-Segment" : "Custom lifecycle segment"}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onBlur={commit}
@@ -462,7 +500,7 @@ export function LifecyclePicker({
             disabled={disabled}
             onClick={() => onChange(undefined)}
           >
-            Change
+            {de ? "Ändern" : "Change"}
           </Button>
         </Stack>
       </Box>
@@ -486,19 +524,19 @@ export function LifecyclePicker({
           }
           onChange(next || undefined);
         }}
-        SelectProps={{ displayEmpty: true }}
-        inputProps={{ "aria-label": "PixlPush lifecycle segment" }}
+        SelectProps={{ displayEmpty: true, renderValue: (selected) => selected ? displayLabel?.(String(selected)) ?? String(selected) : undefined }}
+        inputProps={{ "aria-label": de ? "PixlPush-Lifecycle-Segment" : "PixlPush lifecycle segment" }}
         sx={{ width: "100%", minWidth: 0 }}
       >
         <MenuItem value="">
           <Typography component="span" color="text.secondary">
-            Not associated
+            {de ? "Nicht zugeordnet" : "Not associated"}
           </Typography>
         </MenuItem>
         {predefined.map((label) => (
           <MenuItem key={label} value={label}>
-            {label}
-            {label === suggested ? " (suggested)" : ""}
+            {displayLabel?.(label) ?? label}
+            {label === suggested ? (de ? " (vorgeschlagen)" : " (suggested)") : ""}
           </MenuItem>
         ))}
         <MenuItem
@@ -509,7 +547,7 @@ export function LifecyclePicker({
             borderColor: "divider",
           }}
         >
-          + Create custom lifecycle segment
+          + {de ? "Benutzerdefiniertes Lifecycle-Segment erstellen" : "Create custom lifecycle segment"}
         </MenuItem>
       </TextField>
     </Box>
