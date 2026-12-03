@@ -16,6 +16,7 @@ import {
   CheckCircleRounded,
   CloseRounded,
   CloudUploadRounded,
+  ErrorOutlineRounded,
   DeleteOutlineRounded,
   FileUploadRounded,
   KeyRounded,
@@ -147,6 +148,9 @@ const localizedFieldLabel = (field: Field, german: boolean, fallback: string) =>
   return labels[field] ?? fallback;
 };
 const localizedHeaderLanguage = (label: string, german: boolean) => german ? ({ English: "Englisch", German: "Deutsch", French: "Französisch", Spanish: "Spanisch", Italian: "Italienisch", Portuguese: "Portugiesisch", Arabic: "Arabisch", Turkish: "Türkisch", Russian: "Russisch", Indonesian: "Indonesisch", Japanese: "Japanisch", Korean: "Koreanisch", Persian: "Persisch", Thai: "Thailändisch", Vietnamese: "Vietnamesisch" }[label] ?? label) : label;
+/** A ready-to-fill file for customers who do not have an export yet. */
+const SAMPLE_CSV = `data:text/csv;charset=utf-8,${encodeURIComponent("user_id,email,name,phone,country\n1001,anna@example.com,Anna Smith,+491512345678,DE\n")}`;
+
 const localizedImportStatus = (status: string, german: boolean) => german ? ({ completed: "Abgeschlossen", uploaded: "Hochgeladen", mapped: "Zugeordnet", previewed: "Vorschau erstellt", committing: "Wird importiert", failed: "Fehlgeschlagen" }[status] ?? status) : status;
 
 /** The import cannot be completed until the customer vouches for the consent of every contact in it. */
@@ -361,6 +365,18 @@ export default function UserImportDialog({
       setBusy(false);
     }
   };
+
+  /** Reopens an unfinished import from the history: back to the uploaded file, or to its progress. */
+  const resumeImport = (record: { id: string }) =>
+    run(async () => {
+      const job = await userImportApi.get(projectId, record.id);
+      setImportJob(job);
+      setFileName(job.fileName);
+      setFileSize(job.fileSize ? `${(job.fileSize / 1024).toFixed(1)} KB` : "");
+      setHeaders(job.headers);
+      setRows((job.sampleRows ?? []).map((row) => job.headers.map((header) => row[header] ?? "")));
+      setStep(job.status === "committing" ? 3 : 0);
+    });
 
   const uploadFile = async (file: File) => {
     if (!projectId) return;
@@ -683,6 +699,17 @@ export default function UserImportDialog({
                   >
                     {fileName ? importText(german, "Replace CSV file", "CSV-Datei ersetzen") : importText(german, "Choose CSV file", "CSV-Datei auswählen")}
                   </Button>
+                  {!fileName && (
+                    <Button
+                      size="small"
+                      component="a"
+                      href={SAMPLE_CSV}
+                      download="pixlpush-users-sample.csv"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      {importText(german, "Download a sample CSV", "Beispiel-CSV herunterladen")}
+                    </Button>
+                  )}
                 </>
               )}
             </Box>
@@ -812,6 +839,11 @@ export default function UserImportDialog({
                               />
                             </TableCell>
                             <TableCell align="right">
+                              {["uploaded", "mapped", "previewed", "committing"].includes(record.status) && (
+                                <Button size="small" disabled={busy} onClick={() => resumeImport(record)}>
+                                  {record.status === "committing" ? importText(german, "View progress", "Fortschritt ansehen") : importText(german, "Continue", "Fortsetzen")}
+                                </Button>
+                              )}
                               {["completed", "uploaded", "mapped", "previewed"].includes(record.status) && (
                                 <Tooltip title={record.status === "completed" ? importText(german, "Delete the users this import created", "Die durch diesen Import erstellten Nutzer löschen") : importText(german, "Delete this unfinished import", "Diesen unvollständigen Import löschen")}>
                                   <span>
@@ -1171,7 +1203,13 @@ export default function UserImportDialog({
             gap={1.5}
             className="import-finish"
           >
-            <CheckCircleRounded className="import-finish-icon" />
+            {importJob?.status === "completed" ? (
+              <CheckCircleRounded className="import-finish-icon" />
+            ) : importJob?.status === "failed" ? (
+              <ErrorOutlineRounded color="error" sx={{ fontSize: 56 }} />
+            ) : (
+              <CircularProgress size={52} aria-label={importText(german, "Importing", "Wird importiert")} />
+            )}
             <Typography variant="h3">
               {importJob?.status === "completed"
                 ? importText(german, "Import complete", "Import abgeschlossen")
@@ -1198,7 +1236,8 @@ export default function UserImportDialog({
               importJob?.status !== "failed" && (
                 <Box sx={{ width: "100%", maxWidth: 420 }}>
                   <LinearProgress
-                    variant={totalRows ? "determinate" : "indeterminate"}
+                    // Indeterminate until the first rows are saved, so it never looks stuck at 0%.
+                    variant={totalRows && (importJob?.processedRows ?? 0) > 0 ? "determinate" : "indeterminate"}
                     value={
                       totalRows
                         ? Math.min(
@@ -1217,11 +1256,16 @@ export default function UserImportDialog({
                     fontSize="var(--fs-12)"
                     sx={{ mt: 0.5 }}
                   >
-                    {totalRows
+                    {totalRows && (importJob?.processedRows ?? 0) > 0
                       ? `${Math.min(100, Math.round(((importJob?.processedRows ?? 0) / totalRows) * 100))}%`
                       : importText(german, "Starting…", "Wird gestartet…")}{" "}
                     · {importText(german, "you can close this window, the import keeps running.", "du kannst dieses Fenster schließen, der Import läuft weiter.")}
                   </Typography>
+                  {importJob?.errorMessage && (
+                    <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 0.5 }}>
+                      {importText(german, "Taking longer than usual, retrying automatically…", "Dauert länger als üblich, wird automatisch erneut versucht…")}
+                    </Typography>
+                  )}
                 </Box>
               )}
             <Chip label={importText(german, "PixlPush users", "PixlPush-Nutzer")} />

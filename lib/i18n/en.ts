@@ -1067,7 +1067,7 @@ const en = {
       aiCreditsDescription: 'One shared pool for PixlPush AI features. Credits are actions, not raw AI-provider tokens.',
       creditPurchaseConfirming: 'Stripe is confirming the purchase. The balance updates only after payment confirmation; delayed payment methods can take longer.',
       creditDetailsError: 'AI Credit details could not be loaded. Refresh the page to try again.',
-      users: 'users', emails: 'emails', pushes: 'pushes', journeys: 'journeys', reachableUsers: 'Reachable users', emailSends: 'Email sends', pushSends: 'Push sends', activeJourneys: 'Active journeys', aiCreditsFeature: 'AI credits', aiEmailCreator: 'AI Email Creator', smartTranslation: 'Smart Translation', aiJourneyAnalysis: 'AI Journey Analysis', journeyOptimization: 'Journey Optimization', aiCustomizedJourney: 'AI Customized Journey',
+      users: 'users', emails: 'emails', pushes: 'pushes', journeys: 'journeys', events: 'events', reachableUsers: 'Reachable users', emailSends: 'Email sends', pushSends: 'Push sends', activeJourneys: 'Active journeys', aiCreditsFeature: 'AI credits', aiEmailCreator: 'AI Email Creator', smartTranslation: 'Smart Translation', aiJourneyAnalysis: 'AI Journey Analysis', journeyOptimization: 'Journey Optimization', aiCustomizedJourney: 'AI Customized Journey',
       packageCurrency: 'Package currency',
       usdPricesEstimate: '{{currency}} prices are estimates. You pay in USD, and Stripe shows the amount in your currency at checkout.',
       purchasedCredits: 'PURCHASED CREDITS · DO NOT EXPIRE',

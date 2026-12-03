@@ -626,6 +626,7 @@ export type UserImportStatus =
 export interface UserImport {
   id: string;
   fileName: string;
+  fileSize?: number;
   status: UserImportStatus;
   headers: string[];
   sampleRows?: Record<string, string>[];

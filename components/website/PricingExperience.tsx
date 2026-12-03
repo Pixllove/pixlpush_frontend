@@ -41,7 +41,7 @@ import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 type Currency = string;
 type PlanKey = 'free' | PaidPlan | 'enterprise';
-type FeatureValue = 'Included' | 'Limited' | 'Not included' | 'Custom' | 'Upgrade' | 'Basic' | 'Advanced' | 'Partial' | 'Priority' | 'Optional' | 'Unlimited' | 'Multiple' | '1' | '3' | '5' | '10' | '20' | '2,000' | '5,000' | '10,000' | '20,000' | '25,000' | '50,000' | '250,000' | '1,000,000' | '100' | '500' | '$0.01' | '$0.008' | '20,000\n+ $1 / 1,000 additional emails' | '50,000\n+ $1 / 1,000 additional emails' | '250,000\n+ $1 / 1,000 additional emails' | 'Talk to Sales';
+type FeatureValue = 'Included' | 'Limited' | 'Not included' | 'Custom' | 'Upgrade' | 'Basic' | 'Advanced' | 'Partial' | 'Priority' | 'Optional' | 'Unlimited' | 'Multiple' | '1' | '3' | '5' | '10' | '20' | '2,000' | '5,000' | '10,000' | '20,000' | '25,000' | '50,000' | '250,000' | '1,000,000' | '100' | '500' | '$0.01' | '$0.008' | '20,000\n+ $1 / 1,000 additional emails' | '50,000\n+ $1 / 1,000 additional emails' | '250,000\n+ $1 / 1,000 additional emails' | '250,000\n+ $5 / 250,000 additional events' | '1,000,000\n+ $10 / 1M additional events' | 'Talk to Sales';
 
 
 /** Everything priced on this page, in one currency. Amounts in the smallest unit. */
@@ -92,7 +92,7 @@ const comparisonGroups: { group: string; rows: [string, Record<PlanKey, FeatureV
   { group: 'Usage & Reachability', rows: [
     ['Reachable Users included', { free: '2,000', starter: '5,000', pro: '10,000', enterprise: 'Custom' }],
     ['Additional Reachable User', { free: 'Upgrade', starter: '$0.01', pro: '$0.008', enterprise: 'Custom' }],
-    ['Custom App Events / month', { free: '50,000', starter: '250,000', pro: '1,000,000', enterprise: 'Custom' }],
+    ['Custom App Events / month', { free: '50,000', starter: '250,000\n+ $5 / 250,000 additional events', pro: '1,000,000\n+ $10 / 1M additional events', enterprise: 'Custom' }],
     ['Emails / month', { free: '10,000', starter: '20,000\n+ $1 / 1,000 additional emails', pro: 'Unlimited', enterprise: 'Custom' }],
     ['Mobile Push Notifications', { free: 'Unlimited', starter: 'Unlimited', pro: 'Unlimited', enterprise: 'Custom' }],
   ] },
@@ -160,6 +160,15 @@ const money = (minor: number, currency: Currency) => new Intl.NumberFormat('en-U
 const moneyExact = (minor: number, currency: Currency) => minor === 0 ? money(0, currency) : new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase(), minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(minor / 100);
 const moneyPerUser = (rate: number, currency: Currency) => new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase(), minimumFractionDigits: rate < 0.01 ? 3 : 2, maximumFractionDigits: 3 }).format(rate);
 const number = (value: number) => value.toLocaleString('en-US');
+/** Shows the table's USD amounts ($0.01, $5, …) in the selected currency, using the page's USD rate. */
+const localizeUsd = (text: string, pricing: Pricing) => {
+  if (pricing.currency === 'usd') return text;
+  const rate = pricing.reachableRate.starter / USD_PRICING.reachableRate.starter;
+  return text.replace(/\$(\d+(?:\.\d+)?)/g, (_, usd: string) => {
+    const amount = Number(usd) * rate;
+    return Number(usd) < 1 ? moneyPerUser(amount, pricing.currency) : money(Math.round(amount * 100), pricing.currency);
+  });
+};
 const pricingValueBand = (value: number) => value <= 2000 ? '0_2k' : value <= 10000 ? '2k_10k' : value <= 50000 ? '10k_50k' : value <= 250000 ? '50k_250k' : '250k_plus';
 
 function CostTooltip({ title, children }: { title: string; children: ReactNode }) {
@@ -218,7 +227,7 @@ const categoryDescriptions: Record<string, string> = {
 const featureDescriptions: Record<string, string> = {
   'Reachable Users included': 'The number of people your plan can reach through supported channels such as mobile push.',
   'Additional Reachable User': 'The charge applied to each reachable person above the plan allowance.',
-  'Custom App Events / month': 'The monthly number of custom app log events your app can send to PixlPush. These events can be used to build audiences, trigger journeys, personalize messages, and measure behavior.',
+  'Custom App Events / month': 'The monthly number of custom app log events your app can send to PixlPush. These events can be used to build audiences, trigger journeys, personalize messages, and measure behavior. Starter includes 250,000 and charges $5 per additional 250,000; Pro includes 1 million and charges $10 per additional 1 million. Enterprise volume and pricing are custom.',
   'Emails / month': 'Free includes 10,000 emails, Starter includes 20,000 and charges $1 per additional 1,000 emails; Pro includes unlimited emails.',
   'Mobile Push Notifications': 'Mobile push messages are unlimited within your Reachable User allowance and subject to fair-use protections.',
   'Active Journeys': 'The number of automated journeys that can be active and running at the same time.',
@@ -552,7 +561,7 @@ function ComparisonTable({ interval, pricing, currency, authenticated, onSales }
         </TableCell>
         {(['free', 'starter', 'pro', 'enterprise'] as PlanKey[]).map((key) => (
           <TableCell align="center" key={key} sx={{ px: 1.2, py: 1.35, color: statusColor(values[key]), fontSize: "var(--fs-13)", fontWeight: 500, verticalAlign: 'middle' }}>
-            {values[key] === 'Included' ? <CheckCircleRounded aria-label={t('site.pricing.values.included')} sx={{ color: '#2b9862', fontSize: 19, verticalAlign: 'middle' }} /> : <Typography component="span" sx={{ whiteSpace: 'pre-line', fontSize: 'inherit', fontWeight: 'inherit' }}>{localizedFeatureValue(values[key], t)}</Typography>}
+            {values[key] === 'Included' ? <CheckCircleRounded aria-label={t('site.pricing.values.included')} sx={{ color: '#2b9862', fontSize: 19, verticalAlign: 'middle' }} /> : <Typography component="span" sx={{ whiteSpace: 'pre-line', fontSize: 'inherit', fontWeight: 'inherit' }}>{localizeUsd(localizedFeatureValue(values[key], t), pricing)}</Typography>}
           </TableCell>
         ))}
       </TableRow>

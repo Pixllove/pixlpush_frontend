@@ -19,8 +19,10 @@ type Offer = {
   expiresAt: string;
   project: { id: string; name: string; logoUrl: string | null };
   billedTo: { name: string | null; email: string };
-  offer: { name: string; description: string | null; price: { amount: string; currency: string; interval: "month" | "year" } | null; features: { key: string; label: string; value: string }[] } | null;
+  offer: { name: string; description: string | null; price: { amount: string; currency: string; interval: "month" | "year" } | null; features: { key: string; label: string; value: string }[]; startsAt?: string | null; endsAt?: string | null } | null;
 };
+/** Starts later: the card is saved now and Stripe charges it on the start date (same 10-minute rule as the server). */
+const startsLater = (offer: Offer) => Boolean(offer.offer?.startsAt && new Date(offer.offer.startsAt).getTime() > Date.now() + 10 * 60_000);
 type Totals = { currency: string; subtotal: number; tax: number | null; discount: number; total: number };
 type Address = { name: string; country: string; line1: string; line2?: string; city?: string; state?: string; postalCode?: string };
 type AddressForm = { name: string; country: string; line1: string; line2: string; city: string; state: string; postalCode: string };
@@ -65,7 +67,9 @@ export default function EnterpriseCheckout() {
         : offer.state !== "open" || !offer.offer?.price ? <Closed title={closedTitle(offer.state)} message={closedMessage(offer.state)} />
         : !stripePromise ? <Alert severity="warning">Payments are not available right now. Please contact PixlPush.</Alert>
         : (
-          <Elements stripe={stripePromise} options={{ mode: "subscription", amount: minor(offer.offer.price.amount), currency: offer.offer.price.currency, appearance, fonts }}>
+          <Elements stripe={stripePromise} options={startsLater(offer)
+            ? { mode: "setup", currency: offer.offer.price.currency, appearance, fonts }
+            : { mode: "subscription", amount: minor(offer.offer.price.amount), currency: offer.offer.price.currency, appearance, fonts }}>
             <PayForm token={token} offer={offer} onPaid={() => setPaid(true)} />
           </Elements>
         )}
@@ -115,6 +119,7 @@ function Closed({ title, message }: { title: string; message: string }) {
 
 /** Shown after payment. Enterprise is switched on by Stripe's webhook, so the page waits briefly for it. */
 function ThankYou({ token, offer, waitForActivation }: { token: string; offer: Offer; waitForActivation: boolean }) {
+  const later = startsLater(offer);
   const [active, setActive] = useState(!waitForActivation);
   useEffect(() => {
     if (active) return;
@@ -131,9 +136,11 @@ function ThankYou({ token, offer, waitForActivation }: { token: string; offer: O
   return (
     <Card sx={{ ...sectionSx, maxWidth: 560, mx: "auto", textAlign: "center", p: { xs: 3, md: 5 } }}>
       <CheckCircleRounded sx={{ fontSize: 56, color: "#18a677" }} />
-      <Typography fontSize="var(--fs-28, 28px)" fontWeight={600} sx={{ mt: 1.5 }}>Thank you for your payment</Typography>
+      <Typography fontSize="var(--fs-28, 28px)" fontWeight={600} sx={{ mt: 1.5 }}>{later ? "You're all set" : "Thank you for your payment"}</Typography>
       <Typography color="text.secondary" sx={{ mt: 1 }}>
-        {active
+        {later
+          ? <>Your card is saved. Enterprise for <strong>{offer.project.name}</strong> starts on {dateOf(offer.offer!.startsAt!)}, when the first payment is taken.</>
+          : active
           ? <>Enterprise is now active for <strong>{offer.project.name}</strong>.</>
           : <>Your payment went through. We&apos;re activating Enterprise for <strong>{offer.project.name}</strong>; this takes a few seconds.</>}
       </Typography>
@@ -161,6 +168,7 @@ function PayForm({ token, offer, onPaid }: { token: string; offer: Offer; onPaid
   const [taxError, setTaxError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const previewId = useRef(0);
+  const later = startsLater(offer);
 
   // Tax follows the address, so Stripe recalculates the total whenever it changes.
   const addressKey = useMemo(() => JSON.stringify(address), [address]);
@@ -170,7 +178,7 @@ function PayForm({ token, offer, onPaid }: { token: string; offer: Offer; onPaid
     setPreviewing(true);
     const timer = window.setTimeout(() => {
       call<Totals>(`/api/enterprise-offers/${token}/preview`, { address })
-        .then((next) => { if (id === previewId.current) { setTotals(next); setTaxError(null); elements?.update({ amount: next.total }); } })
+        .then((next) => { if (id === previewId.current) { setTotals(next); setTaxError(null); if (!later) elements?.update({ amount: next.total }); } })
         .catch((failure: Error) => { if (id === previewId.current) { setTotals(null); setTaxError(failure instanceof OfferError && failure.status === 409 ? failure.message : "We could not calculate tax for this address. Check the country and postal code."); } })
         .finally(() => { if (id === previewId.current) setPreviewing(false); });
     }, 500);
@@ -194,7 +202,9 @@ function PayForm({ token, offer, onPaid }: { token: string; offer: Offer; onPaid
       }
       // 3D Secure may redirect away; Stripe brings the browser back to this page with paid=1.
       const returnUrl = `${window.location.origin}/dashboard/billing/enterprise?token=${encodeURIComponent(token)}&project=${encodeURIComponent(offer.project.id)}&paid=1`;
-      const { error: payError } = await stripe.confirmPayment({ elements, clientSecret, confirmParams: { return_url: returnUrl }, redirect: "if_required" });
+      const { error: payError } = later
+        ? await stripe.confirmSetup({ elements, clientSecret, confirmParams: { return_url: returnUrl }, redirect: "if_required" })
+        : await stripe.confirmPayment({ elements, clientSecret, confirmParams: { return_url: returnUrl }, redirect: "if_required" });
       if (payError) {
         setError(payError.type === "card_error" || payError.type === "validation_error" ? payError.message ?? "Your payment was not completed." : "Your payment was not completed. Please try again.");
         return;
@@ -265,12 +275,17 @@ function PayForm({ token, offer, onPaid }: { token: string; offer: Offer; onPaid
             {Boolean(totals?.discount) && <Row label="Discount" value={`− ${formatMoney(totals!.discount, currency)}`} />}
             <Row label="Tax" value={previewing ? "Calculating…" : totals ? formatMoney(totals.tax ?? 0, currency) : "Added after you enter your address"} muted={!totals} />
             <Divider />
-            <Row label="Total due today" value={totals ? formatMoney(totals.total, currency) : "—"} strong />
-            <Typography color="text.secondary" fontSize="var(--fs-12)">Then {totals ? formatMoney(totals.total, currency) : `${formatMoney(unitAmount, currency)} plus tax`} every {price.interval} until cancelled.</Typography>
+            {later ? <>
+              <Row label="Due today" value={formatMoney(0, currency)} strong />
+              <Row label={`First charge on ${dateOf(plan!.startsAt!)}`} value={totals ? formatMoney(totals.total, currency) : "—"} />
+            </> : <Row label="Total due today" value={totals ? formatMoney(totals.total, currency) : "—"} strong />}
+            <Typography color="text.secondary" fontSize="var(--fs-12)">
+              {later ? `Your plan starts on ${dateOf(plan!.startsAt!)}. Then` : "Then"} {totals ? formatMoney(totals.total, currency) : `${formatMoney(unitAmount, currency)} plus tax`} every {price.interval} {plan!.endsAt ? `until ${dateOf(plan!.endsAt)}, when the plan ends` : "until cancelled"}.
+            </Typography>
           </Stack>
           {(taxError || error) && <Alert severity="error" sx={{ mt: 2, borderRadius: 1.5 }}>{taxError ?? error}</Alert>}
           <Button variant="contained" fullWidth size="large" startIcon={<LockRounded />} disabled={!canPay} onClick={pay} sx={{ mt: 2, textTransform: "none", borderRadius: 1.5 }}>
-            {paying ? "Processing payment…" : totals ? `Pay ${formatMoney(totals.total, currency)}` : "Pay securely"}
+            {paying ? "Processing…" : later ? "Save card and confirm" : totals ? `Pay ${formatMoney(totals.total, currency)}` : "Pay securely"}
           </Button>
           <Stack direction="row" gap={1} alignItems="center" justifyContent="center" sx={{ mt: 1.5 }}>
             <ShieldRounded sx={{ fontSize: 16, color: "#8e8798" }} />

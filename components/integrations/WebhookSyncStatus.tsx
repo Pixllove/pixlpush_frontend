@@ -96,7 +96,7 @@ export default function WebhookSyncStatus({
   const reachable = c.reachableUsers ?? 0;
   const next =
     phase === "off" ? (de ? "Automatischer Abgleich ist deaktiviert" : "Automatic sync is off")
-    : phase === "limit" ? (de ? "Wird nach dem Tarifupgrade fortgesetzt" : "Resumes after you upgrade")
+    : phase === "limit" ? (de ? "Wird nach dem Tarifupgrade fortgesetzt" : "New users are added after you upgrade")
     : phase === "importing" ? (de ? "Kontinuierlich, bis der Verlauf importiert ist" : "Continuous until history is imported")
     : c.nextSyncAt && new Date(c.nextSyncAt).getTime() > now ? `${de ? "Nächster Abgleich" : "Next sync"} ${relativeTime(c.nextSyncAt, now, de ? "de" : "en")}`
     : live ? (de ? "Läuft gerade" : "Running now") : (de ? "Nächster Abgleich innerhalb einer Minute" : "Next sync within a minute");
@@ -104,7 +104,7 @@ export default function WebhookSyncStatus({
     phase === "importing" ? (applying > 0 ? (de ? `${applying.toLocaleString()} Ereignisse werden angewendet` : `${applying.toLocaleString()} events being applied`) : (de ? "Nächsten Stapel von deinem Server lesen" : "Reading the next batch from your server"))
     : phase === "syncing" ? (applying > 0 ? (de ? `${applying.toLocaleString()} Ereignisse werden angewendet` : `Applying ${applying.toLocaleString()} events`) : (de ? "Deinen Server auf Änderungen prüfen" : "Checking your server for changes"))
     : phase === "error" ? (de ? "Der letzte Lauf ist fehlgeschlagen. Er wird automatisch erneut versucht." : "The last run failed. It retries automatically.")
-    : phase === "limit" ? (de ? "Es werden keine weiteren Nutzer importiert, bis dein Tarif wieder Platz bietet." : "No more users are imported until your plan has room.")
+    : phase === "limit" ? (de ? "Bestehende Nutzer bleiben aktuell. Neue Nutzer warten auf dein Tarifupgrade." : "Existing users keep updating. New users wait until you choose a paid plan.")
     : phase === "off" ? (de ? "Aktiviere den automatischen Abgleich, damit Nutzer aktuell bleiben." : "Turn automatic sync on to keep users up to date.")
     : (de ? "Alle Änderungen von deinem Server sind in PixlPush angekommen." : "All changes from your server are in PixlPush.");
 
@@ -147,7 +147,7 @@ export default function WebhookSyncStatus({
           <Button
             size="small"
             variant="contained"
-            disabled={!canEdit || !c.syncEnabled || live || phase === "limit" || syncNowPending}
+            disabled={!canEdit || !c.syncEnabled || live || syncNowPending}
             onClick={onSyncNow}
             startIcon={syncNowPending || live ? <CircularProgress size={14} color="inherit" /> : undefined}
           >

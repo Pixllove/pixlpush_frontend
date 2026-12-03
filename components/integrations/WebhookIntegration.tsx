@@ -347,12 +347,12 @@ export default function WebhookIntegration() {
           sx={{ width: "100%", alignItems: "center" }}
         >
           <AlertTitle sx={{ mb: 0.25 }}>
-            {de ? "Webhook-Abgleich pausiert: Tariflimit erreicht" : "Webhook sync paused: plan limit reached"}
+            {de ? "Webhook-Abgleich pausiert: Tariflimit erreicht" : "Webhook sync paused: free plan limit reached"}
           </AlertTitle>
           {limitText ? `${limitText}. ` : ""}
           {de
-            ? "Keine weiteren Nutzer werden importiert. Upgrade deinen Tarif, damit der Abgleich automatisch fortgesetzt wird."
-            : "No more users are imported. Upgrade your plan and syncing resumes automatically."}
+            ? "Bestehende Nutzer werden weiter aktualisiert. Upgrade deinen Tarif, damit zurückgehaltene Nutzer automatisch importiert werden."
+            : "Existing users keep updating. Upgrade your plan and the users held back are imported automatically."}
         </Alert>
       </Snackbar>
       {error && (
@@ -619,8 +619,8 @@ export default function WebhookIntegration() {
                             ? "PixlPush importiert keine weiteren Nutzer aus deinem Webhook. Deine bestehenden Nutzer bleiben unverändert. Upgrade deinen Tarif, damit der Abgleich automatisch an dieser Stelle fortgesetzt wird."
                             : "PixlPush stopped importing users from your webhook. Your existing users are unchanged. Upgrade your plan to raise the limit: syncing resumes automatically where it stopped."
                           : de
-                            ? "Der Webhook-Abgleich wird pausiert, sobald ein weiterer Nutzer hinzugefügt würde. Upgrade deinen Tarif, um den Import fortzusetzen."
-                            : "Webhook sync stops as soon as it would add another user. Upgrade your plan to keep importing."}
+                            ? "Der Webhook-Abgleich wird pausiert, sobald ein weiterer Nutzer hinzugefügt würde. Bestehende Nutzer bleiben aktuell. Upgrade deinen Tarif, um den Import fortzusetzen."
+                            : "Webhook sync stops as soon as it would add another user. Existing users keep updating. Upgrade your plan to keep importing."}
                       </Alert>
                     )}
                     {connected && (
