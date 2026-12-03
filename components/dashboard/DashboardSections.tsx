@@ -116,6 +116,7 @@ import HomeCommandCenter from "./HomeCommandCenter";
 import PremiumWorkspaceTabs from "./PremiumWorkspaceTabs";
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from "@/lib/analytics/events";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
+import { pushText } from "@/components/dashboard/pushI18n";
 
 const safeFormAudienceReturnTo = (value: string | null) =>
   value && /^\/dashboard\/forms\/[^/?]+\/edit\?step=audience$/.test(value) ? value : null;
@@ -2272,6 +2273,9 @@ function EmailSection() {
 }
 
 function PushSection() {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const pt = (value: string) => pushText(value, german);
   const router = useRouter();
   const { active } = useActiveProject();
   const queryClient = useQueryClient();
@@ -2352,7 +2356,7 @@ function PushSection() {
       kind: "duplicate" | "remove";
       id: string;
     }) => {
-      if (!active?.id) throw new Error("Select a project first.");
+      if (!active?.id) throw new Error(pt("Select a project first."));
       if (kind === "duplicate")
         return pushApi.templates.duplicate(active.id, id);
       if (tab === "send") return pushApi.campaigns.cancel(active.id, id);
@@ -2366,8 +2370,8 @@ function PushSection() {
       setToast({
         message:
           variables.kind === "remove"
-            ? "Deleted successfully."
-            : "Duplicated successfully.",
+            ? pt("Deleted successfully.")
+            : pt("Duplicated successfully."),
         severity: "success",
       });
       queryClient.invalidateQueries({ queryKey: ["push"] });
@@ -2379,7 +2383,7 @@ function PushSection() {
     onError: (cause: Error, variables) => {
       trackNamedWebsiteEvent(variables.kind === "duplicate" ? "push_item_duplicate_failed" : "push_item_remove_failed", { item_id: variables.id, view_name: tab, error_category: analyticsErrorCategory(cause) });
       return setToast({
-        message: cause.message || "Could not delete this item.",
+        message: pt(cause.message || "Could not delete this item."),
         severity: "error",
       });
     },
@@ -2456,11 +2460,11 @@ function PushSection() {
       message: item.body,
       category:
         item.category === "push_notification"
-          ? "Push notification"
-          : "Reusable notification",
+          ? pt("Push notification")
+          : pt("Reusable notification"),
       created: formatDate(item.updatedAt),
-      status: item.status === "active" ? "Active" : (item.status ?? "Active"),
-      target: "Reusable notification",
+      status: item.status === "active" ? pt("Active") : pt(item.status ?? "Active"),
+      target: pt("Reusable notification"),
       sends: item.sends === undefined ? "—" : item.sends.toLocaleString(),
       clicks: item.opens === undefined ? "—" : item.opens.toLocaleString(),
     }),
@@ -2469,24 +2473,24 @@ function PushSection() {
     (tab === "drafts" ? draftsQuery.data?.items : sentQuery.data?.items) ?? []
   ).map((item: PushCampaign) => {
     const audienceLabel = item.audience?.allUsers
-      ? "All eligible users"
+      ? pt("All eligible users")
       : item.audience?.audienceGroupIds?.length
-        ? "Audience group"
+        ? pt("Audience group")
         : item.audience?.lifecycleSegmentIds?.length
-          ? "Lifecycle segment"
-          : "Selected users";
+          ? pt("Lifecycle segment")
+          : pt("Selected users");
     const channels = effectivePushCampaignChannels(item);
     const deliveryLabel = channels === null
-      ? "All push channels"
-      : channels.map((channel: PushDeliveryChannel) => channel === "web" ? "Web Notification" : "Mobile Push").join(" + ");
+      ? pt("All push channels")
+      : channels.map((channel: PushDeliveryChannel) => pt(channel === "web" ? "Web Notification" : "Mobile Push")).join(" + ");
     return {
       id: item.id,
       name: item.name,
       title: item.template?.title ?? "—",
       message: item.template?.body ?? "—",
-      category: item.category === "template" ? "Reusable notification" : "Push notification",
+      category: item.category === "template" ? pt("Reusable notification") : pt("Push notification"),
       created: formatDate(item.updatedAt),
-      status: item.status.charAt(0).toUpperCase() + item.status.slice(1),
+      status: pt(item.status.charAt(0).toUpperCase() + item.status.slice(1)),
       target: `${audienceLabel} · ${deliveryLabel}`,
       sends:
         item.stats?.sent === undefined ? "—" : item.stats.sent.toLocaleString(),
@@ -2506,7 +2510,7 @@ function PushSection() {
   const pushColumns: DataTableColumn<PushRow>[] = [
     {
       key: "name",
-      label: "Notification name",
+      label: pt("Notification name"),
       render: (row) => (
         <Box>
           <Typography
@@ -2524,7 +2528,7 @@ function PushSection() {
               }
             }}
             aria-label={
-              tab === "templates" ? `Edit ${row.name}` : `Open ${row.name}`
+              tab === "templates" ? `${pt("Edit")} ${row.name}` : `${pt("Open")} ${row.name}`
             }
             sx={{
               display: "block",
@@ -2548,24 +2552,24 @@ function PushSection() {
     },
     {
       key: "title",
-      label: "Title",
+      label: pt("Title"),
       render: (row) => <Typography fontSize="var(--fs-12)">{row.title}</Typography>,
     },
     {
       key: "message",
-      label: "Message",
+      label: pt("Message"),
       render: (row) => <Typography fontSize="var(--fs-12)">{row.message}</Typography>,
     },
     {
       key: "category",
-      label: "Category",
+      label: pt("Category"),
       render: (row) => (
         <Chip label={row.category} size="small" className="neutral-chip" />
       ),
     },
     {
       key: "created",
-      label: "Created / updated",
+      label: pt("Created / updated"),
       render: (row) => (
         <Typography color="text.secondary" fontSize="var(--fs-12)">
           {row.created}
@@ -2574,15 +2578,15 @@ function PushSection() {
     },
     {
       key: "status",
-      label: "Status",
+      label: pt("Status"),
       render: (row) => (
         <Chip
           label={row.status}
           size="small"
           className={
-            row.status === "Sent"
+            row.status === pt("Sent")
               ? "active-chip"
-              : row.status === "Draft"
+              : row.status === pt("Draft")
                 ? "warning-chip"
                 : "neutral-chip"
           }
@@ -2591,7 +2595,7 @@ function PushSection() {
     },
     {
       key: "target",
-      label: "Target",
+      label: pt("Target"),
       render: (row) => (
         <Typography color="text.secondary" fontSize="var(--fs-12)">
           {row.target}
@@ -2600,7 +2604,7 @@ function PushSection() {
     },
     {
       key: "sends",
-      label: "Sends",
+      label: pt("Sends"),
       align: "right",
       render: (row) => (
         <Typography
@@ -2614,7 +2618,7 @@ function PushSection() {
     },
     {
       key: "clicks",
-      label: "Opens",
+      label: pt("Opens"),
       align: "right",
       render: (row) => (
         <Typography color="text.secondary" fontSize="var(--fs-12)">
@@ -2637,7 +2641,7 @@ function PushSection() {
             <IconButton
               size="small"
               className="edit-action"
-              aria-label={`Edit ${row.name}`}
+              aria-label={`${pt("Edit")} ${row.name}`}
               onClick={() => tab === "templates" ? openTemplate(row.id) : openDraft(row.id)}
               disabled={actionMutation.isPending}
             >
@@ -2648,7 +2652,7 @@ function PushSection() {
             <IconButton
               size="small"
               className="duplicate-action"
-              aria-label={`Duplicate ${row.name}`}
+              aria-label={`${pt("Duplicate")} ${row.name}`}
               onClick={() => { trackNamedWebsiteEvent("push_item_duplicate_started", { item_id: row.id, view_name: tab }); actionMutation.mutate({ kind: "duplicate", id: row.id }); }}
               disabled={actionMutation.isPending}
             >
@@ -2659,7 +2663,7 @@ function PushSection() {
             size="small"
             className="delete-action"
             aria-label={
-              tab === "send" ? `Cancel ${row.name}` : `Delete ${row.name}`
+              tab === "send" ? `${pt("Cancel")} ${row.name}` : `${pt("Delete")} ${row.name}`
             }
             onClick={() => { trackNamedWebsiteEvent("push_item_remove_started", { item_id: row.id, view_name: tab }); setDeleteTarget({ id: row.id, name: row.name }); }}
             disabled={actionMutation.isPending}
@@ -2673,7 +2677,7 @@ function PushSection() {
   const pushTabs = [
     {
       id: "send" as const,
-      label: "Send",
+      label: pt("Send"),
       count: String(
         sentQuery.data?.tabCounts?.send ?? sentQuery.data?.total ?? 0,
       ),
@@ -2681,7 +2685,7 @@ function PushSection() {
     },
     {
       id: "drafts" as const,
-      label: "Drafts",
+      label: pt("Drafts"),
       count: String(
         draftsQuery.data?.tabCounts?.drafts ?? draftsQuery.data?.total ?? 0,
       ),
@@ -2689,7 +2693,7 @@ function PushSection() {
     },
     {
       id: "templates" as const,
-      label: "Reusable Notifications",
+      label: pt("Reusable Notifications"),
       count: String(
         templatesQuery.data?.tabCounts?.templates ??
           templatesQuery.data?.total ??
@@ -2715,7 +2719,7 @@ function PushSection() {
               openNewComposer("campaign");
             }}
           >
-            Create push campaign
+            {pt("Create push campaign")}
           </Button>
           <Button
             variant="outlined"
@@ -2725,7 +2729,7 @@ function PushSection() {
               openNewComposer("template");
             }}
           >
-            Create reusable notification
+            {pt("Create reusable notification")}
           </Button>
         </Stack>
       </Stack>
@@ -2740,7 +2744,7 @@ function PushSection() {
             refetchType: "active",
           });
         }}
-        ariaLabel="Push notification views"
+        ariaLabel={pt("Push notification views")}
         className="premium-workspace-tabs-spaced"
         options={pushTabs.map(({ id, ...option }) => ({
           value: id,
@@ -2757,17 +2761,17 @@ function PushSection() {
           <Box>
             <Typography variant="h3">
               {tab === "templates"
-                ? "Reusable Notifications"
+                ? pt("Reusable Notifications")
                 : tab === "drafts"
-                  ? "Draft notifications"
-                  : "Sent notifications"}
+                  ? pt("Draft notifications")
+                  : pt("Sent notifications")}
             </Typography>
             <Typography color="text.secondary" fontSize="var(--fs-12)">
               {tab === "templates"
-                ? "Reusable push content ready for your next campaign."
+                ? pt("Reusable push content ready for your next campaign.")
                 : tab === "drafts"
-                  ? "Continue editing saved push notification drafts."
-                  : "Track delivery and click performance for sent notifications."}
+                  ? pt("Continue editing saved push notification drafts.")
+                  : pt("Track delivery and click performance for sent notifications.")}
             </Typography>
           </Box>
           <Stack direction="row" gap={1} className="data-toolbar email-toolbar">
@@ -2783,7 +2787,7 @@ function PushSection() {
                 setAppliedSearch(value);
                 setPage(1);
               }}
-              placeholder="Search by name, title or message"
+              placeholder={pt("Search by name, title or message")}
             />
             <Select
               size="small"
@@ -2794,14 +2798,14 @@ function PushSection() {
                 sort_by: event.target.value,
               })}
             >
-              <MenuItem value="recent">Recently updated</MenuItem>
-              <MenuItem value="name">Name</MenuItem>
+              <MenuItem value="recent">{pt("Recently updated")}</MenuItem>
+              <MenuItem value="name">{pt("Name")}</MenuItem>
             </Select>
           </Stack>
         </Stack>
         {activeQuery.isError && (
           <Typography color="warning.main" fontSize="var(--fs-12)">
-            The push API is unavailable. Refresh after the backend is reachable.
+            {pt("The push API is unavailable. Refresh after the backend is reachable.")}
           </Typography>
         )}
         <ReusableDataTable
@@ -2813,25 +2817,25 @@ function PushSection() {
           }
           noun={
             tab === "templates"
-          ? "reusable notifications"
+          ? german ? "wiederverwendbare Benachrichtigungen" : "reusable notifications"
               : tab === "drafts"
-                ? "drafts"
-                : "campaigns"
+                ? german ? "Entwürfe" : "drafts"
+                : german ? "Kampagnen" : "campaigns"
           }
           empty={listEmpty({
             icon: <NotificationsNoneRounded />,
             noun:
               tab === "templates"
-              ? "reusable notifications"
+              ? german ? "wiederverwendbare Benachrichtigungen" : "reusable notifications"
                 : tab === "drafts"
-                  ? "drafts"
-                  : "sent notifications",
+                  ? german ? "Entwürfe" : "drafts"
+                  : german ? "gesendete Benachrichtigungen" : "sent notifications",
             description:
               tab === "templates"
-                ? "Reusable notifications you save are kept here to reuse in campaigns and journeys."
+                ? german ? "Hier werden gespeicherte wiederverwendbare Benachrichtigungen für Kampagnen und Journeys aufbewahrt." : "Reusable notifications you save are kept here to reuse in campaigns and journeys."
                 : tab === "drafts"
-                  ? "Notifications you start and save appear here until they are sent."
-                  : "Notifications appear here once they have been sent.",
+                  ? german ? "Hier erscheinen Benachrichtigungen, die du beginnst und speicherst, bis sie gesendet werden." : "Notifications you start and save appear here until they are sent."
+                  : german ? "Benachrichtigungen erscheinen hier, sobald sie gesendet wurden." : "Notifications appear here once they have been sent.",
             search: appliedSearch,
             onClear: () => {
               trackNamedWebsiteEvent("push_empty_search_cleared", { view_name: tab });
@@ -2839,7 +2843,7 @@ function PushSection() {
               setAppliedSearch("");
               setPage(1);
             },
-            error: activeQuery.isError && "Could not load push notifications",
+            error: activeQuery.isError && pt("Could not load push notifications"),
             onRetry: () => {
               trackNamedWebsiteEvent("push_workspace_retry_clicked", { view_name: tab });
               return activeQuery.refetch();
@@ -2880,10 +2884,10 @@ function PushSection() {
             actionMutation.mutate({ kind: "remove", id: deleteTarget.id });
           }
         }}
-        title={`Delete "${deleteTarget?.name ?? "item"}"?`}
+        title={german ? `„${deleteTarget?.name ?? "Element"}“ löschen?` : `Delete "${deleteTarget?.name ?? "item"}"?`}
         description={tab === "templates"
-          ? "This reusable notification will be hidden from your workspace. Existing journeys and sends keep their content, and platform admins retain its details."
-          : "This item will be deleted from your workspace."}
+          ? german ? "Diese wiederverwendbare Benachrichtigung wird in deinem Workspace ausgeblendet. Bestehende Journeys und Sendungen behalten ihren Inhalt, und Plattformadministratoren behalten die Details." : "This reusable notification will be hidden from your workspace. Existing journeys and sends keep their content, and platform admins retain its details."
+          : german ? "Dieses Element wird aus deinem Workspace gelöscht." : "This item will be deleted from your workspace."}
       />
       <Toast
         message={toast?.message ?? null}
