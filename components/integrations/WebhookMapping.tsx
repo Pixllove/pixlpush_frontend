@@ -242,7 +242,6 @@ function Section({
 }) {
   return (
     <Accordion
-      defaultExpanded
       disableGutters
       elevation={0}
       sx={{
