@@ -226,7 +226,7 @@ const mappingSwitchLabelSx = {
   },
 } as const;
 
-/** A numbered, collapsible part of step 3 ("3.1 Segments and user association"). */
+/** A numbered, collapsible part of step 3 ("3.2 Segments and user association"). */
 function Section({
   number,
   icon,
@@ -332,7 +332,7 @@ function existingSegmentMatch(name: string, segments: SyncExternalSegment[]) {
   );
 }
 
-/** Step 3 of the Webhook page. `activity` and `journeys` add the one-off tools under 3.2 and 3.3. */
+/** Step 3 of the Webhook page. `activity` and `journeys` add the one-off tools under 3.1 and 3.3. */
 export default function WebhookMapping({
   projectId,
   sourceId,
@@ -740,7 +740,7 @@ export default function WebhookMapping({
     if (allSegments.some((other) => other.sourceName !== segment.sourceName && other.enabled !== false && lifecycleOf(other) === segment.lifecycle)) return segment;
     return { ...segment, membership: { products: suggestion.products, signals: suggestion.signals, userTypes: suggestion.userTypes } };
   };
-  // 3.1 membership rules: one rule set per lifecycle segment. Every product is processed automatically.
+  // 3.2 membership rules: one rule set per lifecycle segment. Every product is processed automatically.
   const segmentProblems = allSegments
     .map(withSuggestion)
     .filter((segment) => segment.enabled !== false && segment.membership)
@@ -907,161 +907,8 @@ export default function WebhookMapping({
 
       <Section
         number="3.1"
-        icon={<GroupsRounded fontSize="small" />}
-        title={tr("Segments and user association", "Segmente und Benutzerzuordnung")}
-        detail={tr("Users are matched by user_id. Map the segment names your server sends to PixlPush segments.", "Benutzer werden über user_id zugeordnet. Ordne die von deinem Server gesendeten Segmentnamen den PixlPush-Segmenten zu.")}
-      >
-        <FormControlLabel
-          sx={mappingSwitchLabelSx}
-          control={
-            <Switch
-              size="small"
-              sx={webhookSwitchSx}
-              checked={categories.userAndSegments.ongoingSync}
-              disabled={!canEdit || busy}
-              onChange={(_, on) =>
-                setCategory("userAndSegments", "ongoingSync", on)
-              }
-            />
-          }
-          label={tr("Sync users and segments from your server", "Benutzer und Segmente von deinem Server synchronisieren")}
-        />
-        <Typography variant="subtitle2" sx={{ mt: 1 }}>
-          {tr("Segments", "Segmente")}
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          {tr("Every segment your server sends is listed here, turned off. Turn one on, choose a predefined PixlPush lifecycle segment or create a custom one, and set its membership rules: the product, the events or data, and the user type that put users in and take them out. Rules are prefilled from your webhook data; review them, then publish.", "Jedes von deinem Server gesendete Segment wird hier zunächst deaktiviert aufgelistet. Aktiviere ein Segment, wähle ein vordefiniertes PixlPush-Lifecycle-Segment oder erstelle ein eigenes und lege die Mitgliedschaftsregeln fest: Produkt, Ereignisse oder Daten sowie der Benutzertyp, durch die Benutzer aufgenommen oder entfernt werden. Die Regeln werden aus deinen Webhook-Daten vorausgefüllt. Prüfe sie und veröffentliche sie anschließend.")}
-        </Typography>
-        {allSegments.length > 0 && (
-          <Box
-            sx={{
-              display: { xs: "none", lg: "grid" },
-              gridTemplateColumns: segmentGrid,
-              gap: 2,
-              px: 1.5,
-              py: 1,
-              mt: 1,
-              borderRadius: 1.5,
-              bgcolor: "var(--pp-primary-soft, rgba(91, 33, 182, 0.06))",
-            }}
-          >
-            {[tr("External segment", "Externes Segment"), tr("PixlPush lifecycle segment", "PixlPush-Lifecycle-Segment"), tr("Membership rules", "Mitgliedschaftsregeln"), ""].map((label) => (
-              <Typography key={label || "switch"} variant="caption" fontWeight={600}>
-                {label}
-              </Typography>
-            ))}
-          </Box>
-        )}
-        {allSegments.map((segment) => {
-          const enabled = segment.enabled !== false;
-          const suggested = suggestLifecycle(segment.sourceName);
-          const predefined = LIFECYCLE_TARGETS.some((item) => item.label === lifecycleOf(segment));
-          const status = lifecycleOf(segment)
-            ? predefined
-              ? { label: "Associated", color: "success" as const }
-              : { label: "Custom", color: "secondary" as const }
-            : { label: "Not associated", color: "default" as const };
-          return (
-            <Box
-              key={segment.sourceName}
-              sx={{
-                display: "grid",
-                gridTemplateColumns: { xs: "1fr", lg: segmentGrid },
-                gap: { xs: 1.25, lg: 2 },
-                alignItems: "center",
-                px: { lg: 1.5 },
-                py: 1.5,
-                borderTop: "1px solid",
-                borderColor: "divider",
-              }}
-            >
-              <Typography
-                variant="body2"
-                fontWeight={600}
-                sx={{ fontFamily: "var(--pp-mono)", overflowWrap: "anywhere" }}
-              >
-                {segment.sourceName}
-              </Typography>
-              <Stack direction="row" gap={1} alignItems="center" sx={{ minWidth: 0 }}>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <LifecyclePicker
-                    value={lifecycleOf(segment)}
-                    predefined={LIFECYCLE_TARGETS.map((item) => item.label)}
-                    displayLabel={lifecycleLabel}
-                    suggested={suggested}
-                    defaultCustomName={segment.sourceName}
-                    disabled={!canEdit || busy}
-                    // Associating never turns import on; only the switch does.
-                    onChange={(lifecycle) => updateSegment(segment.sourceName, { lifecycle: lifecycle ?? "" })}
-                  />
-                </Box>
-                {status.label !== "Custom" && (
-                  <Chip size="small" label={status.label === "Associated" ? tr("Associated", "Zugeordnet") : tr("Not associated", "Nicht zugeordnet")} color={status.color} />
-                )}
-              </Stack>
-              <MembershipEditor
-                segmentName={segment.sourceName}
-                membership={segment.membership}
-                products={products}
-                observedSignals={sample.data?.billingEvents ?? []}
-                productPeriods={sample.data?.productPeriods ?? {}}
-                userTypes={sample.data?.userTypes ?? []}
-                suggestion={suggestionFor(segment.sourceName)}
-                disabled={!canEdit || busy}
-                onChange={(membership) => updateSegment(segment.sourceName, { membership })}
-              />
-              <FormControlLabel
-                sx={mappingSwitchLabelSx}
-                control={
-                  <Switch
-                    size="small"
-                    sx={webhookSwitchSx}
-                    checked={enabled}
-                    disabled={!canEdit || busy}
-                    onChange={(_, on) =>
-                      updateSegment(segment.sourceName, {
-                        enabled: on,
-                        // Turning a segment on: a row with prefilled membership rules gets its own
-                        // custom segment (so "VIP Cancelled" never merges into a generic one);
-                        // otherwise the matching predefined segment. Both can be changed.
-                        ...(on && !segment.lifecycle
-                          ? hasRuleSuggestion(segment.sourceName)
-                            ? { lifecycle: segment.sourceName }
-                            : suggested
-                              ? { lifecycle: suggested }
-                              : {}
-                          : {}),
-                      })
-                    }
-                  />
-                }
-                label={enabled ? tr("Enabled", "Aktiviert") : tr("Disabled", "Deaktiviert")}
-              />
-            </Box>
-          );
-        })}
-        {allSegments.some((segment) => segment.membership) && (
-          <Alert severity="info" sx={{ mt: 1 }}>
-            {tr("Membership rules match only the selected products and user types, so Premium and VIP stay separate. Products are processed automatically.", "Mitgliedschaftsregeln berücksichtigen nur die ausgewählten Produkte und Benutzertypen, sodass Premium und VIP getrennt bleiben. Produkte werden automatisch verarbeitet.")}
-          </Alert>
-        )}
-        {segmentProblems.length > 0 && (
-          <Alert severity="warning" sx={{ mt: 1 }}>
-            {tr("Fix before publishing: ", "Vor der Veröffentlichung beheben: ")}{segmentProblems[0]}
-            {segmentProblems.length > 1 ? ` (+${segmentProblems.length - 1} more)` : ""}
-          </Alert>
-        )}
-        {!allSegments.length && (
-          <Typography variant="body2" color="text.secondary">
-            {tr("No segments found in your server data yet. They appear here, turned off, as soon as your feed sends segment_entered or segment_exited.", "In deinen Serverdaten wurden noch keine Segmente gefunden. Sie erscheinen hier deaktiviert, sobald dein Feed segment_entered oder segment_exited sendet.")}
-          </Typography>
-        )}
-      </Section>
-
-      <Section
-        number="3.2"
         icon={<InsightsRounded fontSize="small" />}
-        title={tr("Historical user activity data", "Historische Benutzerdaten und Aktivitäten")}
+        title={tr("User data", "Benutzerdaten")}
         detail={tr("Profile fields, plans and events from your server. New events can start journeys; older ones are stored but never send anything.", "Profilfelder, Abonnements und Ereignisse von deinem Server. Neue Ereignisse können Journeys starten; ältere werden gespeichert, lösen aber niemals einen Versand aus.")}
       >
         <FormControlLabel
@@ -1382,6 +1229,159 @@ export default function WebhookMapping({
           }}
         />
       )}
+
+      <Section
+        number="3.2"
+        icon={<GroupsRounded fontSize="small" />}
+        title={tr("Segments and user association", "Segmente und Benutzerzuordnung")}
+        detail={tr("Users are matched by user_id. Map the segment names your server sends to PixlPush segments.", "Benutzer werden über user_id zugeordnet. Ordne die von deinem Server gesendeten Segmentnamen den PixlPush-Segmenten zu.")}
+      >
+        <FormControlLabel
+          sx={mappingSwitchLabelSx}
+          control={
+            <Switch
+              size="small"
+              sx={webhookSwitchSx}
+              checked={categories.userAndSegments.ongoingSync}
+              disabled={!canEdit || busy}
+              onChange={(_, on) =>
+                setCategory("userAndSegments", "ongoingSync", on)
+              }
+            />
+          }
+          label={tr("Sync users and segments from your server", "Benutzer und Segmente von deinem Server synchronisieren")}
+        />
+        <Typography variant="subtitle2" sx={{ mt: 1 }}>
+          {tr("Segments", "Segmente")}
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          {tr("Every segment your server sends is listed here, turned off. Turn one on, choose a predefined PixlPush lifecycle segment or create a custom one, and set its membership rules: the product, the events or data, and the user type that put users in and take them out. Rules are prefilled from your webhook data; review them, then publish.", "Jedes von deinem Server gesendete Segment wird hier zunächst deaktiviert aufgelistet. Aktiviere ein Segment, wähle ein vordefiniertes PixlPush-Lifecycle-Segment oder erstelle ein eigenes und lege die Mitgliedschaftsregeln fest: Produkt, Ereignisse oder Daten sowie der Benutzertyp, durch die Benutzer aufgenommen oder entfernt werden. Die Regeln werden aus deinen Webhook-Daten vorausgefüllt. Prüfe sie und veröffentliche sie anschließend.")}
+        </Typography>
+        {allSegments.length > 0 && (
+          <Box
+            sx={{
+              display: { xs: "none", lg: "grid" },
+              gridTemplateColumns: segmentGrid,
+              gap: 2,
+              px: 1.5,
+              py: 1,
+              mt: 1,
+              borderRadius: 1.5,
+              bgcolor: "var(--pp-primary-soft, rgba(91, 33, 182, 0.06))",
+            }}
+          >
+            {[tr("External segment", "Externes Segment"), tr("PixlPush lifecycle segment", "PixlPush-Lifecycle-Segment"), tr("Membership rules", "Mitgliedschaftsregeln"), ""].map((label) => (
+              <Typography key={label || "switch"} variant="caption" fontWeight={600}>
+                {label}
+              </Typography>
+            ))}
+          </Box>
+        )}
+        {allSegments.map((segment) => {
+          const enabled = segment.enabled !== false;
+          const suggested = suggestLifecycle(segment.sourceName);
+          const predefined = LIFECYCLE_TARGETS.some((item) => item.label === lifecycleOf(segment));
+          const status = lifecycleOf(segment)
+            ? predefined
+              ? { label: "Associated", color: "success" as const }
+              : { label: "Custom", color: "secondary" as const }
+            : { label: "Not associated", color: "default" as const };
+          return (
+            <Box
+              key={segment.sourceName}
+              sx={{
+                display: "grid",
+                gridTemplateColumns: { xs: "1fr", lg: segmentGrid },
+                gap: { xs: 1.25, lg: 2 },
+                alignItems: "center",
+                px: { lg: 1.5 },
+                py: 1.5,
+                borderTop: "1px solid",
+                borderColor: "divider",
+              }}
+            >
+              <Typography
+                variant="body2"
+                fontWeight={600}
+                sx={{ fontFamily: "var(--pp-mono)", overflowWrap: "anywhere" }}
+              >
+                {segment.sourceName}
+              </Typography>
+              <Stack direction="row" gap={1} alignItems="center" sx={{ minWidth: 0 }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <LifecyclePicker
+                    value={lifecycleOf(segment)}
+                    predefined={LIFECYCLE_TARGETS.map((item) => item.label)}
+                    displayLabel={lifecycleLabel}
+                    suggested={suggested}
+                    defaultCustomName={segment.sourceName}
+                    disabled={!canEdit || busy}
+                    // Associating never turns import on; only the switch does.
+                    onChange={(lifecycle) => updateSegment(segment.sourceName, { lifecycle: lifecycle ?? "" })}
+                  />
+                </Box>
+                {status.label !== "Custom" && (
+                  <Chip size="small" label={status.label === "Associated" ? tr("Associated", "Zugeordnet") : tr("Not associated", "Nicht zugeordnet")} color={status.color} />
+                )}
+              </Stack>
+              <MembershipEditor
+                segmentName={segment.sourceName}
+                membership={segment.membership}
+                products={products}
+                observedSignals={sample.data?.billingEvents ?? []}
+                productPeriods={sample.data?.productPeriods ?? {}}
+                userTypes={sample.data?.userTypes ?? []}
+                suggestion={suggestionFor(segment.sourceName)}
+                disabled={!canEdit || busy}
+                onChange={(membership) => updateSegment(segment.sourceName, { membership })}
+              />
+              <FormControlLabel
+                sx={mappingSwitchLabelSx}
+                control={
+                  <Switch
+                    size="small"
+                    sx={webhookSwitchSx}
+                    checked={enabled}
+                    disabled={!canEdit || busy}
+                    onChange={(_, on) =>
+                      updateSegment(segment.sourceName, {
+                        enabled: on,
+                        // Turning a segment on: a row with prefilled membership rules gets its own
+                        // custom segment (so "VIP Cancelled" never merges into a generic one);
+                        // otherwise the matching predefined segment. Both can be changed.
+                        ...(on && !segment.lifecycle
+                          ? hasRuleSuggestion(segment.sourceName)
+                            ? { lifecycle: segment.sourceName }
+                            : suggested
+                              ? { lifecycle: suggested }
+                              : {}
+                          : {}),
+                      })
+                    }
+                  />
+                }
+                label={enabled ? tr("Enabled", "Aktiviert") : tr("Disabled", "Deaktiviert")}
+              />
+            </Box>
+          );
+        })}
+        {allSegments.some((segment) => segment.membership) && (
+          <Alert severity="info" sx={{ mt: 1 }}>
+            {tr("Membership rules match only the selected products and user types, so Premium and VIP stay separate. Products are processed automatically.", "Mitgliedschaftsregeln berücksichtigen nur die ausgewählten Produkte und Benutzertypen, sodass Premium und VIP getrennt bleiben. Produkte werden automatisch verarbeitet.")}
+          </Alert>
+        )}
+        {segmentProblems.length > 0 && (
+          <Alert severity="warning" sx={{ mt: 1 }}>
+            {tr("Fix before publishing: ", "Vor der Veröffentlichung beheben: ")}{segmentProblems[0]}
+            {segmentProblems.length > 1 ? ` (+${segmentProblems.length - 1} more)` : ""}
+          </Alert>
+        )}
+        {!allSegments.length && (
+          <Typography variant="body2" color="text.secondary">
+            {tr("No segments found in your server data yet. They appear here, turned off, as soon as your feed sends segment_entered or segment_exited.", "In deinen Serverdaten wurden noch keine Segmente gefunden. Sie erscheinen hier deaktiviert, sobald dein Feed segment_entered oder segment_exited sendet.")}
+          </Typography>
+        )}
+      </Section>
 
       <Section
         number="3.3"
