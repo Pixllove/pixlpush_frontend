@@ -9,6 +9,7 @@ import {
 import { IconButton, ListItemIcon, Menu, MenuItem, Tooltip } from '@mui/material';
 import { updateBlock, type Block, type FormDraft } from './model';
 import type { Update } from './inspectors';
+import { useFormText } from './i18n';
 
 type Align = 'left' | 'center' | 'right' | 'full';
 const alignIcon: Record<Align, ReactNode> = {
@@ -48,41 +49,42 @@ function ColorTool({ title, icon, value, onChange }: { title: string; icon: Reac
 
 /** Quick styling for the selected block, shown on the canvas next to it. Everything else lives in the side panel. */
 export default function BlockToolbar({ block, part, draft, update, openPanel }: { block: Block; part?: string | null; draft: FormDraft; update: Update; openPanel: (tab: 'design' | 'settings') => void }) {
+  const { german, ft } = useFormText();
   const set = (patch: Partial<Block>, key?: string) => update((current) => updateBlock(current, block.id, patch), key && `${block.id}.${key}`);
   const d = draft.design;
   const tools: ReactNode[] = [];
   const t = block.type;
 
   const align = (choices: Align[], current: Align, pick: (value: Align) => void) => tools.push(
-    <MenuTool key="align" title="Alignment" icon={alignIcon[current]} value={current} onPick={pick}
-      options={choices.map((value) => ({ value, label: alignLabel[value], icon: alignIcon[value] }))} />,
+    <MenuTool key="align" title={ft('Alignment')} icon={alignIcon[current]} value={current} onPick={pick}
+      options={choices.map((value) => ({ value, label: ft(alignLabel[value]), icon: alignIcon[value] }))} />,
   );
 
   /** Text size: A- / A+ in 1px steps, the same on every block that has text. */
   const sizeTools = (size: number, min: number, max: number, onSize: (size: number) => void) => tools.push(
-    <Tooltip key="smaller" title={`Smaller text (${size}px)`}><span><IconButton aria-label="Smaller text" disabled={size <= min} onClick={() => onSize(size - 1)}><TextDecreaseRounded /></IconButton></span></Tooltip>,
-    <Tooltip key="bigger" title={`Bigger text (${size}px)`}><span><IconButton aria-label="Bigger text" disabled={size >= max} onClick={() => onSize(size + 1)}><TextIncreaseRounded /></IconButton></span></Tooltip>,
+    <Tooltip key="smaller" title={`${german ? 'Kleinere Schrift' : 'Smaller text'} (${size}px)`}><span><IconButton aria-label={german ? 'Kleinere Schrift' : 'Smaller text'} disabled={size <= min} onClick={() => onSize(size - 1)}><TextDecreaseRounded /></IconButton></span></Tooltip>,
+    <Tooltip key="bigger" title={`${german ? 'Größere Schrift' : 'Bigger text'} (${size}px)`}><span><IconButton aria-label={german ? 'Größere Schrift' : 'Bigger text'} disabled={size >= max} onClick={() => onSize(size + 1)}><TextIncreaseRounded /></IconButton></span></Tooltip>,
   );
 
   /** One tool set for every button (a Button block or the signup form's submit button). */
   type Look = { variant: 'filled' | 'outline'; align: Align; radius: number; size: number; bg: string; text: string };
   const buttonTools = (look: Look, change: (patch: Partial<Look>, key?: string) => void) => {
-    tools.push(<MenuTool key="style" title="Button style" icon={<span className="pp-form-tool-text">{look.variant === 'outline' ? 'Outline' : 'Filled'}</span>} value={look.variant}
-      onPick={(variant) => change({ variant })} options={[{ value: 'filled', label: 'Filled' }, { value: 'outline', label: 'Outline' }]} />);
+    tools.push(<MenuTool key="style" title={ft('Button style')} icon={<span className="pp-form-tool-text">{ft(look.variant === 'outline' ? 'Outline' : 'Filled')}</span>} value={look.variant}
+      onPick={(variant) => change({ variant })} options={[{ value: 'filled', label: ft('Filled') }, { value: 'outline', label: ft('Outline') }]} />);
     align(['left', 'center', 'right', 'full'], look.align, (value) => change({ align: value }));
-    tools.push(<MenuTool key="corners" title="Corners" icon={<RoundedCornerRounded />} value={look.radius} onPick={(radius) => change({ radius })}
-      options={[{ value: 0, label: 'Square' }, { value: 6, label: 'Rounded' }, { value: 12, label: 'More rounded' }, { value: 24, label: 'Pill' }]} />);
+    tools.push(<MenuTool key="corners" title={ft('Corners')} icon={<RoundedCornerRounded />} value={look.radius} onPick={(radius) => change({ radius })}
+      options={[{ value: 0, label: ft('Square') }, { value: 6, label: ft('Rounded') }, { value: 12, label: ft('More rounded') }, { value: 24, label: ft('Pill') }]} />);
     sizeTools(look.size, 11, 24, (size) => change({ size }, 'size'));
-    tools.push(<ColorTool key="bg" title={look.variant === 'outline' ? 'Outline colour' : 'Button colour'} icon={<FormatColorFillRounded />} value={look.bg} onChange={(bg) => change({ bg }, 'bg')} />);
-    if (look.variant !== 'outline') tools.push(<ColorTool key="text" title="Text colour" icon={<FormatColorTextRounded />} value={look.text} onChange={(text) => change({ text }, 'text')} />);
+    tools.push(<ColorTool key="bg" title={ft(look.variant === 'outline' ? 'Outline colour' : 'Button colour')} icon={<FormatColorFillRounded />} value={look.bg} onChange={(bg) => change({ bg }, 'bg')} />);
+    if (look.variant !== 'outline') tools.push(<ColorTool key="text" title={ft('Text colour')} icon={<FormatColorTextRounded />} value={look.text} onChange={(text) => change({ text }, 'text')} />);
   };
 
   if (t === 'heading' || t === 'text') {
     const weight = block.weight ?? (t === 'heading' ? 700 : 400);
     align(['left', 'center', 'right'], block.align ?? 'left', (value) => set({ align: value as Block['align'] }));
-    tools.push(<Tooltip key="bold" title="Bold"><IconButton aria-label="Bold" aria-pressed={weight >= 600} className={weight >= 600 ? 'is-on' : ''} onClick={() => set({ weight: weight >= 600 ? 400 : 700 })}><FormatBoldRounded /></IconButton></Tooltip>);
+    tools.push(<Tooltip key="bold" title={ft('Bold')}><IconButton aria-label={ft('Bold')} aria-pressed={weight >= 600} className={weight >= 600 ? 'is-on' : ''} onClick={() => set({ weight: weight >= 600 ? 400 : 700 })}><FormatBoldRounded /></IconButton></Tooltip>);
     sizeTools(block.size ?? (t === 'heading' ? 24 : 15), 11, 48, (size) => set({ size }, 'size'));
-    tools.push(<ColorTool key="color" title="Text colour" icon={<FormatColorTextRounded />} value={block.color ?? (t === 'heading' ? d.headingColor : d.textColor)} onChange={(color) => set({ color }, 'color')} />);
+    tools.push(<ColorTool key="color" title={ft('Text colour')} icon={<FormatColorTextRounded />} value={block.color ?? (t === 'heading' ? d.headingColor : d.textColor)} onChange={(color) => set({ color }, 'color')} />);
   }
 
   if (t === 'button') {
@@ -99,12 +101,12 @@ export default function BlockToolbar({ block, part, draft, update, openPanel }: 
 
   if (t === 'image') {
     align(['left', 'center', 'right'], block.align ?? 'center', (value) => set({ align: value as Block['align'] }));
-    tools.push(<MenuTool key="width" title="Width" icon={<PhotoSizeSelectLargeRounded />} value={block.width ?? 100} onPick={(width) => set({ width })}
+    tools.push(<MenuTool key="width" title={ft('Width')} icon={<PhotoSizeSelectLargeRounded />} value={block.width ?? 100} onPick={(width) => set({ width })}
       options={[25, 50, 75, 100].map((value) => ({ value, label: `${value}%` }))} />);
   }
 
   if (t === 'countdown' || t === 'social') align(['left', 'center', 'right'], block.align ?? 'center', (value) => set({ align: value as Block['align'] }));
-  if (t === 'list' || t === 'social' || t === 'imageText') tools.push(<ColorTool key="color" title="Colour" icon={<FormatColorTextRounded />} value={block.color ?? (t === 'social' ? d.headingColor : d.textColor)} onChange={(color) => set({ color }, 'color')} />);
+  if (t === 'list' || t === 'social' || t === 'imageText') tools.push(<ColorTool key="color" title={ft('Colour')} icon={<FormatColorTextRounded />} value={block.color ?? (t === 'social' ? d.headingColor : d.textColor)} onChange={(color) => set({ color }, 'color')} />);
 
   const setDesign = (patch: Partial<FormDraft['design']>, key?: string) => update((current) => ({ ...current, design: { ...current.design, ...patch } }), key);
   if (t === 'fields' && part === 'submit') {
@@ -118,17 +120,17 @@ export default function BlockToolbar({ block, part, draft, update, openPanel }: 
     );
   } else if (t === 'fields') {
     const row = d.display === 'horizontal';
-    if (draft.options.labelsAbove) tools.push(<MenuTool key="labelAlign" title="Label alignment" icon={alignIcon[d.labelAlign]} value={d.labelAlign} onPick={(labelAlign) => setDesign({ labelAlign })}
-      options={(['left', 'center', 'right'] as const).map((value) => ({ value, label: `Labels ${alignLabel[value].toLowerCase()}`, icon: alignIcon[value] }))} />);
+    if (draft.options.labelsAbove) tools.push(<MenuTool key="labelAlign" title={ft('Label alignment')} icon={alignIcon[d.labelAlign]} value={d.labelAlign} onPick={(labelAlign) => setDesign({ labelAlign })}
+      options={(['left', 'center', 'right'] as const).map((value) => ({ value, label: `${german ? 'Beschriftungen ' : 'Labels '}${ft(alignLabel[value]).toLowerCase()}`, icon: alignIcon[value] }))} />);
     tools.push(
-      <Tooltip key="layout" title={row ? 'Stack fields' : 'Put fields in one row'}><IconButton aria-label={row ? 'Stack fields' : 'Put fields in one row'} onClick={() => setDesign({ display: row ? 'stacked' : 'horizontal' })}>{row ? <ViewStreamRounded /> : <ViewColumnRounded />}</IconButton></Tooltip>,
-      <Tooltip key="labels" title={draft.options.labelsAbove ? 'Hide labels' : 'Show labels above fields'}><IconButton aria-label="Labels above fields" aria-pressed={draft.options.labelsAbove} className={draft.options.labelsAbove ? 'is-on' : ''} onClick={() => update((current) => ({ ...current, options: { ...current.options, labelsAbove: !current.options.labelsAbove } }))}><LabelOutlined /></IconButton></Tooltip>,
-      <ColorTool key="fieldBg" title="Field background" icon={<FormatColorFillRounded />} value={d.inputBg} onChange={(inputBg) => setDesign({ inputBg }, 'design.inputBg')} />,
+      <Tooltip key="layout" title={ft(row ? 'Stack fields' : 'Put fields in one row')}><IconButton aria-label={ft(row ? 'Stack fields' : 'Put fields in one row')} onClick={() => setDesign({ display: row ? 'stacked' : 'horizontal' })}>{row ? <ViewStreamRounded /> : <ViewColumnRounded />}</IconButton></Tooltip>,
+      <Tooltip key="labels" title={ft(draft.options.labelsAbove ? 'Hide labels' : 'Show labels above fields')}><IconButton aria-label={ft('Labels above fields')} aria-pressed={draft.options.labelsAbove} className={draft.options.labelsAbove ? 'is-on' : ''} onClick={() => update((current) => ({ ...current, options: { ...current.options, labelsAbove: !current.options.labelsAbove } }))}><LabelOutlined /></IconButton></Tooltip>,
+      <ColorTool key="fieldBg" title={ft('Field background')} icon={<FormatColorFillRounded />} value={d.inputBg} onChange={(inputBg) => setDesign({ inputBg }, 'design.inputBg')} />,
     );
   }
 
   tools.push(
-    <Tooltip key="design" title="Edit in the side panel"><IconButton aria-label="Edit in the side panel" onClick={() => openPanel('design')}><PaletteOutlined /></IconButton></Tooltip>,
+    <Tooltip key="design" title={ft('Edit in the side panel')}><IconButton aria-label={ft('Edit in the side panel')} onClick={() => openPanel('design')}><PaletteOutlined /></IconButton></Tooltip>,
   );
 
   return <>{tools}<span className="pp-form-tool-sep" aria-hidden /></>;

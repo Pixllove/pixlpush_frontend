@@ -13,6 +13,7 @@ import { SaveStatus } from './shared';
 import BlockToolbar from './BlockToolbar';
 import { BlockSections, FieldsDesign, FieldsSettings, FormSettings, StylePanel, SuccessDesignInspector, SuccessInspector, type Update } from './inspectors';
 import { blockLabel, blockTypes, duplicateBlock, insertBlock, makeBlock, makeField, moveBlock, removeBlock, updateBlock, updateField, withFieldsBlock, type Block, type BlockType, type EditorAction, type EditorState, type FieldType, type FormDraft } from './model';
+import { useFormText } from './i18n';
 
 export type SaveState = 'saved' | 'saving' | 'error';
 type Device = 'desktop' | 'tablet' | 'mobile';
@@ -48,6 +49,7 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
   projectId: string;
   doneLabel?: string;
 }) {
+  const { german, ft } = useFormText();
   const theme = useTheme();
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
   const draft = state.draft;
@@ -176,7 +178,7 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
         className={`pp-form-block${active ? ' is-selected' : ''}${drop?.id === block.id ? (drop.after ? ' drop-after' : ' drop-before') : ''}`}
         role="button"
         tabIndex={0}
-        aria-label={`${blockLabel[block.type]} block`}
+        aria-label={`${ft(blockLabel[block.type])} block`}
         aria-pressed={active}
         draggable={!active}
         onDragStart={(event) => { event.dataTransfer.setData('text/plain', block.id); event.dataTransfer.effectAllowed = 'move'; }}
@@ -193,14 +195,14 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
         }}
       >
         <span className={`pp-form-block-bar${active && part === 'submit' ? ' is-below' : ''}`} onClick={(event) => event.stopPropagation()}>
-        <span className="pp-form-block-chip" aria-hidden draggable onDragStart={(event) => { event.dataTransfer.setData('text/plain', block.id); event.dataTransfer.effectAllowed = 'move'; }}><DragIndicatorRounded />{blockLabel[block.type]}</span>
+        <span className="pp-form-block-chip" aria-hidden draggable onDragStart={(event) => { event.dataTransfer.setData('text/plain', block.id); event.dataTransfer.effectAllowed = 'move'; }}><DragIndicatorRounded />{ft(blockLabel[block.type])}</span>
         {active && (
           <span className="pp-form-block-tools">
             <BlockToolbar block={block} part={part} draft={draft} update={update} openPanel={(next) => { setTab(next); if (!desktop) setDrawer('right'); }} />
-            <Tooltip title="Move up (Alt+↑)"><span><IconButton aria-label="Move block up" disabled={index === 0} onClick={() => move(block.id, -1)}><ArrowUpwardRounded /></IconButton></span></Tooltip>
-            <Tooltip title="Move down (Alt+↓)"><span><IconButton aria-label="Move block down" disabled={index === draft.blocks.length - 1} onClick={() => move(block.id, 1)}><ArrowDownwardRounded /></IconButton></span></Tooltip>
-            {block.type !== 'fields' && <Tooltip title="Duplicate"><IconButton aria-label="Duplicate block" onClick={() => { const result = duplicateBlock(draft, block.id); update(() => result.draft); setSelected(result.id ?? null); }}><ContentCopyRounded /></IconButton></Tooltip>}
-            {block.type !== 'fields' && <Tooltip title="Delete (Del)"><IconButton aria-label="Delete block" onClick={() => remove(block.id)}><DeleteOutlineRounded /></IconButton></Tooltip>}
+            <Tooltip title={german ? 'Block nach oben verschieben (Alt+↑)' : 'Move up (Alt+↑)'}><span><IconButton aria-label={german ? 'Block nach oben verschieben' : 'Move block up'} disabled={index === 0} onClick={() => move(block.id, -1)}><ArrowUpwardRounded /></IconButton></span></Tooltip>
+            <Tooltip title={german ? 'Block nach unten verschieben (Alt+↓)' : 'Move down (Alt+↓)'}><span><IconButton aria-label={german ? 'Block nach unten verschieben' : 'Move block down'} disabled={index === draft.blocks.length - 1} onClick={() => move(block.id, 1)}><ArrowDownwardRounded /></IconButton></span></Tooltip>
+            {block.type !== 'fields' && <Tooltip title={ft('Duplicate')}><IconButton aria-label={`${ft('Duplicate')} block`} onClick={() => { const result = duplicateBlock(draft, block.id); update(() => result.draft); setSelected(result.id ?? null); }}><ContentCopyRounded /></IconButton></Tooltip>}
+            {block.type !== 'fields' && <Tooltip title={`${ft('Delete')} (Del)`}><IconButton aria-label={`${ft('Delete')} block`} onClick={() => remove(block.id)}><DeleteOutlineRounded /></IconButton></Tooltip>}
           </span>
         )}
         </span>
@@ -211,21 +213,21 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
 
   const elements = (
     <Box className="pp-form-palette">
-      <Typography className="pp-form-hint" sx={{ px: 2, pt: 2 }}>Click to add, or drag onto the form.</Typography>
-      <Typography className="pp-form-section-title" sx={{ px: 2, pt: 2 }}>Form fields</Typography>
-      <Typography className="pp-form-hint" sx={{ px: 2 }}>Inputs people fill in. Email is always included.</Typography>
+      <Typography className="pp-form-hint" sx={{ px: 2, pt: 2 }}>{german ? 'Klicke zum Hinzufügen oder ziehe Elemente auf das Formular.' : 'Click to add, or drag onto the form.'}</Typography>
+      <Typography className="pp-form-section-title" sx={{ px: 2, pt: 2 }}>{german ? 'Formularfelder' : 'Form fields'}</Typography>
+      <Typography className="pp-form-hint" sx={{ px: 2 }}>{german ? 'Eingaben, die Personen ausfüllen. E-Mail ist immer enthalten.' : 'Inputs people fill in. Email is always included.'}</Typography>
       <Box className="pp-form-palette-grid">
         {paletteFields.map((item) => (
           <button key={item.type} type="button" className="pp-form-palette-item" draggable onDragStart={(event) => event.dataTransfer.setData(NEW_FIELD, item.type)} onClick={() => addField(item.type)}>
-            {item.icon}<span>{item.label}</span>
+            {item.icon}<span>{ft(item.label)}</span>
           </button>
         ))}
       </Box>
-      <Typography className="pp-form-section-title" sx={{ px: 2, pt: 1 }}>Content</Typography>
+      <Typography className="pp-form-section-title" sx={{ px: 2, pt: 1 }}>{german ? 'Inhalt' : 'Content'}</Typography>
       <Box className="pp-form-palette-grid">
         {blockTypes.filter((type) => type !== 'fields').map((type) => (
           <button key={type} type="button" className="pp-form-palette-item" draggable onDragStart={(event) => event.dataTransfer.setData(NEW_BLOCK, type)} onClick={() => addBlock(type)}>
-            {blockIcon[type]}<span>{blockLabel[type]}</span>
+            {blockIcon[type]}<span>{ft(blockLabel[type])}</span>
           </button>
         ))}
       </Box>
@@ -233,16 +235,16 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
   );
 
   const leftPanel = (
-    <Box className="pp-form-panel" component="aside" aria-label="Elements">
-      <Box className="pp-form-panel-head"><Typography className="pp-form-panel-title">Elements</Typography></Box>
+    <Box className="pp-form-panel" component="aside" aria-label={german ? 'Elemente' : 'Elements'}>
+      <Box className="pp-form-panel-head"><Typography className="pp-form-panel-title">{german ? 'Elemente' : 'Elements'}</Typography></Box>
       {elements}
     </Box>
   );
   const successPanel = (
-    <Box className="pp-form-panel" component="aside" aria-label="Success page">
+    <Box className="pp-form-panel" component="aside" aria-label={german ? 'Erfolgsseite' : 'Success page'}>
       <Box className="pp-form-panel-head">
-        <Typography className="pp-form-panel-title">Success page</Typography>
-        <Typography className="pp-form-hint">Click the thank-you message in the preview to edit its words.</Typography>
+        <Typography className="pp-form-panel-title">{german ? 'Erfolgsseite' : 'Success page'}</Typography>
+        <Typography className="pp-form-hint">{german ? 'Klicke in der Vorschau auf die Dankesnachricht, um den Text zu bearbeiten.' : 'Click the thank-you message in the preview to edit its words.'}</Typography>
       </Box>
     </Box>
   );
@@ -251,9 +253,9 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
   const activeId = view === 'form' ? selectedBlock?.id ?? null : null;
   const fieldsBlock = draft.blocks.find((block) => block.type === 'fields');
   const rightPanel = (
-    <Box className="pp-form-panel pp-form-sidebar" component="aside" aria-label="Design and settings">
+    <Box className="pp-form-panel pp-form-sidebar" component="aside" aria-label={ft('Design and settings')}>
       <Box className="pp-form-panel-tabs">
-        <Tabs value={tab} onChange={(_, value) => setTab(value)} variant="fullWidth" aria-label="Design and settings" sx={{
+        <Tabs value={tab} onChange={(_, value) => setTab(value)} variant="fullWidth" aria-label={ft('Design and settings')} sx={{
           // Plain underline tabs here, not the theme's segmented pill.
           '&&': { display: 'flex', width: '100%', m: 0, p: 0, border: 0, borderRadius: 0, bgcolor: 'transparent' },
           '& .MuiTabs-flexContainer': { gap: 0 },
@@ -261,31 +263,31 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
           '& .MuiTab-root': { minHeight: 48, borderRadius: 0 },
           '& .MuiTab-root.Mui-selected': { color: 'var(--pp-accent)' },
         }}>
-          <Tab value="design" label="Design" icon={<PaletteOutlined />} iconPosition="start" />
-          <Tab value="settings" label="Settings" icon={<TuneRounded />} iconPosition="start" />
+          <Tab value="design" label={ft('Design')} icon={<PaletteOutlined />} iconPosition="start" />
+          <Tab value="settings" label={ft('Settings')} icon={<TuneRounded />} iconPosition="start" />
         </Tabs>
       </Box>
       {view === 'success' ? tab === 'design' ? (
         <>
           <Box className="pp-form-panel-head">
-            <Typography className="pp-form-panel-title">Success page design</Typography>
-            <Typography className="pp-form-hint">Choose what appears with your thank-you message. Click the preview to edit its words.</Typography>
+            <Typography className="pp-form-panel-title">{german ? 'Design der Erfolgsseite' : 'Success page design'}</Typography>
+            <Typography className="pp-form-hint">{german ? 'Wähle, was zusammen mit deiner Dankesnachricht erscheint. Klicke auf die Vorschau, um den Text zu bearbeiten.' : 'Choose what appears with your thank-you message. Click the preview to edit its words.'}</Typography>
           </Box>
           <SuccessDesignInspector draft={draft} update={update} />
         </>
       ) : (
         <>
           <Box className="pp-form-panel-head">
-            <Typography className="pp-form-panel-title">After sign-up</Typography>
-            <Typography className="pp-form-hint">Choose what people see after they join.</Typography>
+            <Typography className="pp-form-panel-title">{german ? 'Nach der Anmeldung' : 'After sign-up'}</Typography>
+            <Typography className="pp-form-hint">{german ? 'Wähle, was Personen nach ihrer Anmeldung sehen.' : 'Choose what people see after they join.'}</Typography>
           </Box>
           <Box sx={{ p: 2 }}><SuccessInspector draft={draft} update={update} onMode={followMode} /></Box>
         </>
       ) : tab === 'design' ? (
         <>
           <Box className="pp-form-panel-head">
-            <Typography className="pp-form-panel-title">Design</Typography>
-            <Typography className="pp-form-hint">How the form looks, and the content of each block. Click anything on the form to jump to it.</Typography>
+            <Typography className="pp-form-panel-title">{ft('Design')}</Typography>
+            <Typography className="pp-form-hint">{german ? 'Wie das Formular aussieht und welcher Inhalt in den einzelnen Blöcken steht. Klicke auf dem Formular auf ein Element, um dorthin zu springen.' : 'How the form looks, and the content of each block. Click anything on the form to jump to it.'}</Typography>
           </Box>
           <StylePanel draft={draft} update={update} projectId={projectId} />
           {/* Signup form: clicking the button highlights the button section, clicking anywhere else the fields. */}
@@ -296,8 +298,8 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
       ) : (
         <>
           <Box className="pp-form-panel-head">
-            <Typography className="pp-form-panel-title">Settings</Typography>
-            <Typography className="pp-form-hint">Your form name, privacy choices and subscriber tags.</Typography>
+            <Typography className="pp-form-panel-title">{ft('Settings')}</Typography>
+            <Typography className="pp-form-hint">{german ? 'Dein Formularname, Datenschutzauswahl und Abonnenten-Tags.' : 'Your form name, privacy choices and subscriber tags.'}</Typography>
           </Box>
           <FormSettings draft={draft} update={update} />
         </>
@@ -306,49 +308,49 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
   );
 
   return (
-    <Dialog fullScreen open transitionDuration={0} PaperProps={{ className: 'pp-form-editor' }} aria-label={`Form editor: ${draft.name}`} disableEscapeKeyDown>
+    <Dialog fullScreen open transitionDuration={0} PaperProps={{ className: 'pp-form-editor' }} aria-label={`${german ? 'Formulareditor' : 'Form editor'}: ${draft.name}`} disableEscapeKeyDown>
       <Box component="header" className="pp-form-topbar">
         <Stack direction="row" alignItems="center" gap={1.5} className="pp-form-topbar-left">
-          <Tooltip title="Save and go back to forms"><IconButton aria-label="Back to forms" onClick={onBack} className="pp-form-topbar-back"><ArrowBackRounded /></IconButton></Tooltip>
+          <Tooltip title={german ? 'Speichern und zu den Formularen zurückkehren' : 'Save and go back to forms'}><IconButton aria-label={ft('Back to forms')} onClick={onBack} className="pp-form-topbar-back"><ArrowBackRounded /></IconButton></Tooltip>
           <span className="pp-form-topbar-divider" aria-hidden />
           <Box sx={{ minWidth: 0 }} className="pp-form-topbar-title">
-            <Typography className="pp-form-topbar-overline">Form builder</Typography>
+            <Typography className="pp-form-topbar-overline">{german ? 'Formular-Builder' : 'Form builder'}</Typography>
             <Typography className="pp-form-topbar-name" noWrap>{draft.name}</Typography>
           </Box>
         </Stack>
         <Stack direction="row" alignItems="center" gap={1.5} className="pp-form-topbar-centre">
-          <ToggleButtonGroup size="small" exclusive value={view} onChange={(_, value) => { if (!value) return; setView(value); setSelected(null); setPart(null); if (value === 'success') setTab('design'); }} aria-label="Editing">
-            <ToggleButton value="form">Form</ToggleButton>
-            <ToggleButton value="success">Success</ToggleButton>
+          <ToggleButtonGroup size="small" exclusive value={view} onChange={(_, value) => { if (!value) return; setView(value); setSelected(null); setPart(null); if (value === 'success') setTab('design'); }} aria-label={german ? 'Bearbeitungsansicht' : 'Editing'}>
+            <ToggleButton value="form">{ft('Form')}</ToggleButton>
+            <ToggleButton value="success">{ft('Success')}</ToggleButton>
           </ToggleButtonGroup>
           {desktop && (
-            <ToggleButtonGroup size="small" exclusive value={device} onChange={(_, value) => value && setDevice(value)} aria-label="Preview size" className="pp-form-topbar-devices">
-              <ToggleButton value="desktop" aria-label="Desktop"><Tooltip title="Desktop"><DesktopWindowsOutlined /></Tooltip></ToggleButton>
-              <ToggleButton value="tablet" aria-label="Tablet"><Tooltip title="Tablet"><TabletMacOutlined /></Tooltip></ToggleButton>
-              <ToggleButton value="mobile" aria-label="Mobile"><Tooltip title="Mobile"><PhoneIphoneOutlined /></Tooltip></ToggleButton>
+            <ToggleButtonGroup size="small" exclusive value={device} onChange={(_, value) => value && setDevice(value)} aria-label={ft('Preview size')} className="pp-form-topbar-devices">
+              <ToggleButton value="desktop" aria-label={ft('Desktop')}><Tooltip title={ft('Desktop')}><DesktopWindowsOutlined /></Tooltip></ToggleButton>
+              <ToggleButton value="tablet" aria-label={ft('Tablet')}><Tooltip title={ft('Tablet')}><TabletMacOutlined /></Tooltip></ToggleButton>
+              <ToggleButton value="mobile" aria-label={ft('Mobile')}><Tooltip title={ft('Mobile')}><PhoneIphoneOutlined /></Tooltip></ToggleButton>
             </ToggleButtonGroup>
           )}
         </Stack>
         <Stack direction="row" alignItems="center" gap={1} justifyContent="flex-end" className="pp-form-topbar-right">
-          <Stack direction="row" className="pp-form-history" aria-label="History">
-            <Tooltip title="Undo (Ctrl+Z)"><span><IconButton aria-label="Undo" disabled={state.past.length === 0} onClick={() => dispatch({ type: 'undo' })}><UndoRounded /></IconButton></span></Tooltip>
-            <Tooltip title="Redo (Ctrl+Shift+Z)"><span><IconButton aria-label="Redo" disabled={state.future.length === 0} onClick={() => dispatch({ type: 'redo' })}><RedoRounded /></IconButton></span></Tooltip>
+          <Stack direction="row" className="pp-form-history" aria-label={ft('History')}>
+            <Tooltip title={`${ft('Undo')} (Ctrl+Z)`}><span><IconButton aria-label={ft('Undo')} disabled={state.past.length === 0} onClick={() => dispatch({ type: 'undo' })}><UndoRounded /></IconButton></span></Tooltip>
+            <Tooltip title={`${ft('Redo')} (Ctrl+Shift+Z)`}><span><IconButton aria-label={ft('Redo')} disabled={state.future.length === 0} onClick={() => dispatch({ type: 'redo' })}><RedoRounded /></IconButton></span></Tooltip>
           </Stack>
           <SaveStatus state={saveState} />
           <span className="pp-form-topbar-divider" aria-hidden />
-          <Tooltip title="Preview">
-            <IconButton aria-label="Preview" onClick={() => setPreview(true)} className="pp-form-topbar-back pp-form-preview-icon"><VisibilityOutlined /></IconButton>
+          <Tooltip title={ft('Preview')}>
+            <IconButton aria-label={ft('Preview')} onClick={() => setPreview(true)} className="pp-form-topbar-back pp-form-preview-icon"><VisibilityOutlined /></IconButton>
           </Tooltip>
-          <Button variant="outlined" startIcon={<VisibilityOutlined />} onClick={() => setPreview(true)} className="pp-form-preview-full">Preview</Button>
-          <Button variant="contained" endIcon={<ArrowForwardRounded />} onClick={onDone} className="pp-form-done">{doneLabel}</Button>
+          <Button variant="outlined" startIcon={<VisibilityOutlined />} onClick={() => setPreview(true)} className="pp-form-preview-full">{ft('Preview')}</Button>
+          <Button variant="contained" endIcon={<ArrowForwardRounded />} onClick={onDone} className="pp-form-done">{ft(doneLabel)}</Button>
         </Stack>
       </Box>
 
       {!desktop && (
         <Stack direction="row" gap={1} className="pp-form-mobilebar">
-          {view === 'form' && <Button variant="outlined" size="small" startIcon={<WidgetsOutlined />} onClick={() => setDrawer('left')}>Add element</Button>}
-          <Button variant="outlined" size="small" startIcon={<TuneRounded />} onClick={() => setDrawer('right')}>Design and settings</Button>
-          <Button variant="outlined" size="small" startIcon={<VisibilityOutlined />} onClick={() => setPreview(true)}>Preview</Button>
+          {view === 'form' && <Button variant="outlined" size="small" startIcon={<WidgetsOutlined />} onClick={() => setDrawer('left')}>{ft('Add element')}</Button>}
+          <Button variant="outlined" size="small" startIcon={<TuneRounded />} onClick={() => setDrawer('right')}>{ft('Design and settings')}</Button>
+          <Button variant="outlined" size="small" startIcon={<VisibilityOutlined />} onClick={() => setPreview(true)}>{ft('Preview')}</Button>
         </Stack>
       )}
 
@@ -364,7 +366,7 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
 
       {!desktop && (
         <Drawer anchor="bottom" open={drawer !== null} onClose={() => setDrawer(null)} PaperProps={{ className: 'pp-form-drawer' }} sx={{ zIndex: (theme) => theme.zIndex.modal + 1 }}>
-          <Stack direction="row" justifyContent="flex-end" sx={{ px: 1, pt: 1 }}><IconButton aria-label="Close panel" onClick={() => setDrawer(null)}><CloseRounded /></IconButton></Stack>
+          <Stack direction="row" justifyContent="flex-end" sx={{ px: 1, pt: 1 }}><IconButton aria-label={ft('Close panel')} onClick={() => setDrawer(null)}><CloseRounded /></IconButton></Stack>
           {drawer === 'left' && view === 'form' ? leftPanel : rightPanel}
         </Drawer>
       )}
@@ -376,27 +378,28 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
 
 /** A working preview: fields accept input and submitting shows the success view. */
 export function FormPreview({ draft, open, onClose }: { draft: FormDraft; open: boolean; onClose: () => void }) {
+  const { ft } = useFormText();
   const [device, setDevice] = useState<Device>('desktop');
   const [view, setView] = useState<'form' | 'success' | 'closed'>('form');
   useEffect(() => { if (open) setView('form'); }, [open]);
   return (
-    <Dialog fullScreen open={open} onClose={onClose} PaperProps={{ className: 'pp-form-editor' }} aria-label="Form preview">
+    <Dialog fullScreen open={open} onClose={onClose} PaperProps={{ className: 'pp-form-editor' }} aria-label={`${ft('Form')} ${ft('Preview').toLowerCase()}`}>
       <Box component="header" className="pp-form-topbar" sx={{ display: 'grid !important', gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)' }}>
         <Typography className="pp-form-topbar-name" noWrap>Preview: {draft.name}</Typography>
-        <ToggleButtonGroup size="small" exclusive value={device} onChange={(_, value) => value && setDevice(value)} aria-label="Preview size" sx={{ justifySelf: 'center' }}>
-          <ToggleButton value="desktop">Desktop</ToggleButton>
-          <ToggleButton value="tablet">Tablet</ToggleButton>
-          <ToggleButton value="mobile">Mobile</ToggleButton>
+        <ToggleButtonGroup size="small" exclusive value={device} onChange={(_, value) => value && setDevice(value)} aria-label={ft('Preview')} sx={{ justifySelf: 'center' }}>
+          <ToggleButton value="desktop">{ft('Desktop')}</ToggleButton>
+          <ToggleButton value="tablet">{ft('Tablet')}</ToggleButton>
+          <ToggleButton value="mobile">{ft('Mobile')}</ToggleButton>
         </ToggleButtonGroup>
         <Stack direction="row" gap={1} justifyContent="flex-end">
-          {view !== 'form' && <Button variant="outlined" onClick={() => setView('form')}>Start again</Button>}
-          <Button variant="contained" startIcon={<CloseRounded />} onClick={onClose}>Close preview</Button>
+          {view !== 'form' && <Button variant="outlined" onClick={() => setView('form')}>{ft('Start again')}</Button>}
+          <Button variant="contained" startIcon={<CloseRounded />} onClick={onClose}>{ft('Close preview')}</Button>
         </Stack>
       </Box>
       <Box className="pp-form-canvas">
         <DeviceFrame device={device}>
           {view === 'closed'
-            ? <Stack alignItems="center" justifyContent="center" sx={{ minHeight: 320 }} gap={1}><Typography color="text.secondary">The visitor closed the form.</Typography><Button onClick={() => setView('form')}>Show it again</Button></Stack>
+            ? <Stack alignItems="center" justifyContent="center" sx={{ minHeight: 320 }} gap={1}><Typography color="text.secondary">{ft('The visitor closed the form.')}</Typography><Button onClick={() => setView('form')}>{ft('Show it again')}</Button></Stack>
             : <FormStage draft={draft} view={view} mode="preview" narrow={device === 'mobile'} onSubmit={() => setView('success')} onClose={() => setView('closed')} />}
         </DeviceFrame>
       </Box>
@@ -418,8 +421,9 @@ function DeviceFrame({ device, children }: { device: Device; children: ReactNode
 
 /** What a reload of the editor paints first: the editor's own shape, never the dashboard. */
 export function EditorSkeleton() {
+  const { ft } = useFormText();
   return (
-    <Box className="pp-form-editor" sx={{ position: 'fixed', inset: 0, zIndex: (theme) => theme.zIndex.modal }} aria-busy aria-label="Loading the form editor">
+    <Box className="pp-form-editor" sx={{ position: 'fixed', inset: 0, zIndex: (theme) => theme.zIndex.modal }} aria-busy aria-label={ft('Loading the form editor')}>
       <Box component="header" className="pp-form-topbar">
         <Stack direction="row" gap={1.5} alignItems="center"><Skeleton variant="rounded" width={40} height={40} /><Skeleton width={140} /></Stack>
         <Skeleton variant="rounded" width={260} height={36} />

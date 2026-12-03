@@ -84,7 +84,9 @@ export default function DashboardFrame({
   const { data: currentUser, isPending: userPending } = useCurrentUser();
   const { language } = useTranslation();
   const german = language === "de";
-  const renderedTitle = german && title === "Users" ? "Nutzer" : title;
+  const renderedTitle = german
+    ? ({ Users: "Nutzer", Forms: "Formulare" }[title] ?? title)
+    : title;
   useEffect(() => {
     setAppealFormOpen(false);
     setAppealDetails("");
@@ -221,7 +223,9 @@ export default function DashboardFrame({
   const projectName = activeProject?.name ?? (isEmpty ? "No project" : "");
   const renderedDescription =
     typeof description === "string"
-      ? description.replace("PixlTrace", projectName)
+      ? (german && description === "Create signup experiences that turn visitors into engaged subscribers."
+        ? "Erstelle Anmeldeformulare, die Besucher zu engagierten Abonnenten machen."
+        : description).replace("PixlTrace", projectName)
       : description;
   return (
     <>

@@ -7,6 +7,7 @@ import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { DateCalendar } from '@mui/x-date-pickers/DateCalendar';
+import { useFormText } from './i18n';
 
 /**
  * A date field styled like the form's other inputs that opens the Material calendar.
@@ -15,6 +16,7 @@ import { DateCalendar } from '@mui/x-date-pickers/DateCalendar';
 export default function DateField({ id, name, required, disabled, placeholder, style, accent }: {
   id: string; name: string; required: boolean; disabled: boolean; placeholder: string; style: CSSProperties; accent: string;
 }) {
+  const { ft } = useFormText();
   const [value, setValue] = useState<Dayjs | null>(null);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const theme = createTheme({ palette: { primary: { main: accent } } });
@@ -22,7 +24,7 @@ export default function DateField({ id, name, required, disabled, placeholder, s
 
   return (
     <>
-      <input id={id} type="text" readOnly required={required} disabled={disabled} aria-haspopup="dialog" placeholder={placeholder || 'Pick a date'}
+      <input id={id} type="text" readOnly required={required} disabled={disabled} aria-haspopup="dialog" placeholder={placeholder || ft('Pick a date')}
         value={value ? value.toDate().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : ''}
         onClick={(event) => open(event.currentTarget)}
         onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') { event.preventDefault(); open(event.currentTarget); } }}
