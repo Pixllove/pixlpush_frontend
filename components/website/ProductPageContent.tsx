@@ -27,7 +27,7 @@ function ProductWorkspacePreview() {
 }
 
 export default function ProductPageContent() {
-  const { t } = useTranslation();
+  const { language, t } = useTranslation();
   const capabilityItems = capabilityMeta.map((item, index) => ({
     ...item,
     title: t(`site.product.capabilities.items.${index}.title`),
@@ -46,7 +46,7 @@ export default function ProductPageContent() {
 
   return (
     <>
-      <Box component="header" className="prd-hero">
+      <Box component="header" className={`prd-hero${language === 'de' ? ' is-german' : ''}`}>
         <Container maxWidth="lg" className="prd-hero-inner">
           <Box className="prd-hero-copy">
             <Typography className="prd-eyebrow"><span /> {t('site.product.hero.eyebrow')}</Typography>

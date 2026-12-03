@@ -30,6 +30,14 @@ const en = {
       description: 'Understand what makes your users stay. Your AI marketing team turns customer data into automated, personalized journeys that keep users engaged and grow retention, so you can focus on results.',
       startFree: 'Start for free',
       bookDemo: 'Book a Demo',
+      team: {
+        ariaLabel: 'Meet your AI marketing team',
+        heading: 'Meet the AI team',
+        maxRole: 'Growth Concierge',
+        benRole: 'Lifecycle & Campaign Data Analyst',
+        novaRole: 'Campaign & Journey Creator',
+        annaRole: 'Cross-Sell & Marketing Expert',
+      },
     },
     footer: {
       description: 'Behavior-aware journeys for digital products that want retention to compound.',
