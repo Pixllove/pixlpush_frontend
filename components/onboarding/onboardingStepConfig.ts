@@ -56,3 +56,52 @@ export const onboardingPromptByKind = {
   'app-sdk': 'Install the SDK in your app when you’re ready to send product events and register devices. Here’s a starter prompt you can share with your coding assistant.',
   'web-sdk': 'Now add PixlPush to your website so it can track visitors and send Web Push. Here’s a starter prompt you can share with your coding assistant.',
 } as const satisfies Record<OnboardingStepKind, string>;
+
+export const onboardingTitleByKindDe: Record<OnboardingStepKind, string> = {
+  basics: 'Projektgrundlagen',
+  products: 'Deine Produkte',
+  channels: 'Kanäle',
+  domain: 'Domain',
+  'mobile-push': 'Mobile-Push-Einrichtung',
+  'app-sdk': 'App-SDK',
+  'web-sdk': 'Web-SDK',
+};
+
+export const onboardingGuideCopyByKindDe: Record<OnboardingStepKind, [string, string]> = {
+  basics: ['Wähle einen eindeutigen Namen für diesen Produktarbeitsbereich.', 'Projektname'],
+  products: ['Füge einen Website- oder App-Store-Link als Kontext für die Einrichtung hinzu.', 'Produktlink'],
+  channels: ['Wähle Push, E-Mail oder In-App-Nachrichten für dein Team.', 'Kanaleinstellungen'],
+  domain: ['Bereite eine Versanddomain vor und prüfe die DNS-Schritte.', 'E-Mail-Zustellung'],
+  'mobile-push': ['Verbinde Firebase oder einen APNs-Schlüssel für iOS-Apps ohne Firebase, damit deine App Push-Benachrichtigungen senden kann.', 'Push-Zustellung'],
+  'app-sdk': ['Installiere das SDK in deiner App und sende dein erstes Produktsignal.', 'Produkt-Events'],
+  'web-sdk': ['Füge PixlPush zu deiner Website hinzu, um Events und Web-Push zu nutzen.', 'Produkt-Events'],
+};
+
+export const onboardingHeadingByKindDe: Record<OnboardingStepKind, string> = {
+  basics: 'Wie soll dein Projekt heißen?',
+  products: 'Erzähl uns von deinen Produkten',
+  channels: 'Welche Kanäle möchtest du nutzen?',
+  domain: 'Bereiten wir deine Domain vor.',
+  'mobile-push': 'Richte Push für deine App ein.',
+  'app-sdk': 'Füge das PixlPush-SDK zu deiner App hinzu.',
+  'web-sdk': 'Füge PixlPush zu deiner Website hinzu.',
+};
+
+export const onboardingPromptByKindDe: Record<OnboardingStepKind, string> = {
+  basics: 'Ich bin Max, dein Einrichtungsassistent. Beginnen wir mit einem Namen für das Produkt oder den Arbeitsbereich, den du einrichtest.',
+  products: 'Wähle die Produkttypen aus, die du bereits hast, und füge ihre Links hinzu. Wir passen die nächsten Einrichtungsschritte an dein Produktportfolio an.',
+  channels: 'Wähle alle Kanäle aus, die du verwenden möchtest. Wir passen die restliche Einrichtung an deine Auswahl an.',
+  domain: 'Gib die E-Mail-Adresse ein, die du zum Senden verwenden möchtest (z. B. info@deinemarke.de). Diese Adresse sehen deine Empfänger beim Erhalt deiner E-Mails.',
+  'mobile-push': 'Mobile Apps senden Push über Firebase Cloud Messaging oder Apple Push (APNs) für iOS-Apps ohne Firebase. Lade den Schlüssel hoch, und ich prüfe ihn sicher.',
+  'app-sdk': 'Installiere das SDK in deiner App, sobald du Produktereignisse senden und Geräte registrieren möchtest. Hier ist ein Start-Prompt für deinen Coding-Assistenten.',
+  'web-sdk': 'Füge PixlPush jetzt zu deiner Website hinzu, damit Besucher erfasst und Web-Push-Benachrichtigungen gesendet werden können. Hier ist ein Start-Prompt für deinen Coding-Assistenten.',
+};
+
+export const sdkOptionCopyDe: Record<SdkId, [string, string]> = {
+  'react-native': ['React Native / Expo', 'Mobile Apps mit React Native oder Expo.'],
+  flutter: ['Flutter', 'Plattformübergreifende Mobile Apps mit Flutter.'],
+  web: ['Web / JavaScript', 'Websites und JavaScript-Anwendungen.'],
+  wordpress: ['WordPress', 'WordPress-Websites und WooCommerce-Shops.'],
+  php: ['PHP', 'PHP-Anwendungen und serverseitig gerenderte Produkte.'],
+  other: ['Anderes Framework', 'Fordere Unterstützung für ein anderes Framework an.'],
+};

@@ -10,13 +10,15 @@ import { authApi, authKeys } from '@/lib/auth/api';
 import { useCurrentUser } from '@/hooks/auth/use-current-user';
 import type { ApiError } from '@/types/auth';
 import { analyticsErrorCategory, trackNamedWebsiteEvent, trackProfileAction } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 type DialogMode = 'enroll' | 'recovery' | 'disable' | 'regenerate' | null;
 type LoadingAction = 'start' | 'confirm' | 'disable' | 'regenerate' | null;
 
-const errorMessage = (error: unknown) => (error as ApiError)?.message ?? 'Something went wrong. Please try again.';
+const errorMessage = (error: unknown, t: (key: string) => string) => (error as ApiError)?.message ?? t('dashboard.account.somethingWentWrong');
 
 export default function TwoFactorSettings() {
+  const { t } = useTranslation();
   const { account } = useCurrentUser();
   const queryClient = useQueryClient();
   const status = useQuery({ queryKey: [...authKeys.all, 'mfa-status'], queryFn: authApi.mfaStatus, enabled: Boolean(account), staleTime: 60_000 });
@@ -58,7 +60,7 @@ export default function TwoFactorSettings() {
     } catch (reason) {
       trackProfileAction('mfa_enrollment', 'failed', { error_category: analyticsErrorCategory(reason) });
       trackNamedWebsiteEvent('mfa_enrollment_failed', { error_category: analyticsErrorCategory(reason) });
-      setError(errorMessage(reason));
+      setError(errorMessage(reason, t));
     } finally {
       setLoadingAction(null);
     }
@@ -97,7 +99,7 @@ export default function TwoFactorSettings() {
     } catch (reason) {
       trackProfileAction('mfa_enrollment_confirmation', 'failed', { error_category: analyticsErrorCategory(reason) });
       trackNamedWebsiteEvent('mfa_confirmation_failed', { error_category: analyticsErrorCategory(reason) });
-      setError(errorMessage(reason));
+      setError(errorMessage(reason, t));
     } finally {
       setLoadingAction(null);
     }
@@ -130,7 +132,7 @@ export default function TwoFactorSettings() {
     } catch (reason) {
       trackProfileAction('regenerate_recovery_codes', 'failed', { error_category: analyticsErrorCategory(reason) });
       trackNamedWebsiteEvent('mfa_recovery_regeneration_failed', { error_category: analyticsErrorCategory(reason) });
-      setError(errorMessage(reason));
+      setError(errorMessage(reason, t));
     } finally {
       setLoadingAction(null);
     }
@@ -151,33 +153,33 @@ export default function TwoFactorSettings() {
     } catch (reason) {
       trackProfileAction('disable_mfa', 'failed', { error_category: analyticsErrorCategory(reason) });
       trackNamedWebsiteEvent('mfa_disable_failed', { error_category: analyticsErrorCategory(reason) });
-      setError(errorMessage(reason));
+      setError(errorMessage(reason, t));
       setLoadingAction(null);
     }
   };
 
   const actionNeedsPassword = Boolean(account?.hasPassword);
   const actionBlocked = actionNeedsPassword && currentPassword.length === 0;
-  const statusLabel = status.isPending ? 'Checking…' : enabled ? 'Enabled' : 'Not enabled';
+  const statusLabel = status.isPending ? t('dashboard.account.checking') : enabled ? t('dashboard.account.enabled') : t('dashboard.account.notEnabled');
 
   return (
     <section className="pp-profile-section">
       <div>
-        <Typography variant="h3">Two-factor authentication</Typography>
+        <Typography variant="h3">{t('dashboard.account.twoFactor')}</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-          Add an authenticator app as an extra verification step for your PixlPush account.
+          {t('dashboard.account.twoFactorDescription')}
         </Typography>
       </div>
       <Stack alignItems="flex-start" gap={1.25}>
         <Chip size="small" label={`2FA: ${statusLabel}`} color={enabled ? 'success' : 'default'} />
         {!enabled ? (
           <Button variant="outlined" data-firebase-button="set_up_authenticator" data-firebase-event="set_up_authenticator_clicked" data-firebase-section="profile" startIcon={loadingAction === 'start' ? <CircularProgress size={16} thickness={5} sx={{ color: 'inherit' }} /> : <SecurityRounded />} onClick={openEnrollment} disabled={pending || status.isPending}>
-            {loadingAction === 'start' ? 'Preparing…' : 'Set up an authenticator'}
+            {loadingAction === 'start' ? t('dashboard.account.preparing') : t('dashboard.account.setUpAuthenticator')}
           </Button>
         ) : (
           <Stack direction={{ xs: 'column', sm: 'row' }} gap={1}>
             <Button variant="outlined" data-firebase-button="regenerate_recovery_codes" data-firebase-event="regenerate_recovery_codes_clicked" data-firebase-section="profile" onClick={() => { setError(undefined); setMode('regenerate'); trackNamedWebsiteEvent('mfa_recovery_regeneration_opened'); }} disabled={pending}>
-              Regenerate recovery codes
+              {t('dashboard.account.regenerateRecoveryCodes')}
             </Button>
             <Button
               color="error"
@@ -189,40 +191,40 @@ export default function TwoFactorSettings() {
               disabled={pending}
               sx={{ color: '#fff', fontWeight: 600, boxShadow: 'none', '&:hover': { color: '#fff', boxShadow: 'none' } }}
             >
-              Turn off 2FA
+              {t('dashboard.account.turnOffTwoFactor')}
             </Button>
           </Stack>
         )}
-        {!enabled && <Typography variant="caption" color="text.secondary">Use Google Authenticator, 1Password, Authy, or another TOTP app.</Typography>}
-        {status.isError && <Alert severity="error">Could not load 2FA status. Refresh and try again.</Alert>}
+        {!enabled && <Typography variant="caption" color="text.secondary">{t('dashboard.account.authenticatorApps')}</Typography>}
+        {status.isError && <Alert severity="error">{t('dashboard.account.twoFactorStatusError')}</Alert>}
       </Stack>
 
       <Dialog open={mode !== null} onClose={() => close()} fullWidth maxWidth="sm" aria-labelledby="mfa-dialog-title">
         {mode === 'enroll' && (
           <>
-            <DialogTitle id="mfa-dialog-title">Set up your authenticator</DialogTitle>
+            <DialogTitle id="mfa-dialog-title">{t('dashboard.account.setupAuthenticator')}</DialogTitle>
             <DialogContent dividers>
               <Stack gap={2}>
-                <Typography color="text.secondary">Scan this QR code with your authenticator app, or enter the setup key manually.</Typography>
-                {start.isPending && <Typography role="status">Preparing a secure setup…</Typography>}
+                <Typography color="text.secondary">{t('dashboard.account.scanQrCode')}</Typography>
+                {start.isPending && <Typography role="status">{t('dashboard.account.preparingSecureSetup')}</Typography>}
                 {enrollment && (
                   <>
                     <Box sx={{ alignSelf: 'center', p: 1, border: 1, borderColor: 'divider', borderRadius: 1, lineHeight: 0 }}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={enrollment.qrCodeDataUrl} alt="QR code for PixlPush authenticator setup" width={240} height={240} />
+                      <img src={enrollment.qrCodeDataUrl} alt={t('dashboard.account.qrCodeAlt')} width={240} height={240} />
                     </Box>
-                    <TextField label="Setup key" value={enrollment.secret} InputProps={{ readOnly: true }} fullWidth helperText="Keep this key private. It can configure another authenticator app." />
+                    <TextField label={t('dashboard.account.setupKey')} value={enrollment.secret} InputProps={{ readOnly: true }} fullWidth helperText={t('dashboard.account.keepKeyPrivate')} />
                     <Divider />
-                    <TextField label="Authenticator code" value={code} onChange={(event) => setCode(event.target.value)} autoComplete="one-time-code" inputMode="numeric" autoFocus fullWidth helperText="Enter the current 6-digit code to finish setup." disabled={pending} />
+                    <TextField label={t('dashboard.account.authenticatorCode')} value={code} onChange={(event) => setCode(event.target.value)} autoComplete="one-time-code" inputMode="numeric" autoFocus fullWidth helperText={t('dashboard.account.enterSixDigitCode')} disabled={pending} />
                   </>
                 )}
                 {error && <Alert severity="error">{error}</Alert>}
               </Stack>
             </DialogContent>
             <DialogActions>
-              <Button onClick={() => close()} disabled={pending}>Cancel</Button>
+              <Button onClick={() => close()} disabled={pending}>{t('dashboard.account.cancel')}</Button>
               <Button variant="contained" onClick={confirmEnrollment} disabled={!enrollment || code.trim().length < 6 || pending} startIcon={loadingAction === 'confirm' ? <CircularProgress size={16} thickness={5} sx={{ color: 'inherit' }} /> : undefined}>
-                {loadingAction === 'confirm' ? 'Confirming…' : 'Confirm setup'}
+                {loadingAction === 'confirm' ? t('dashboard.account.confirming') : t('dashboard.account.confirmSetup')}
               </Button>
             </DialogActions>
           </>
@@ -230,38 +232,38 @@ export default function TwoFactorSettings() {
 
         {mode === 'recovery' && (
           <>
-            <DialogTitle id="mfa-dialog-title">Save your recovery codes</DialogTitle>
+            <DialogTitle id="mfa-dialog-title">{t('dashboard.account.saveRecoveryCodes')}</DialogTitle>
             <DialogContent dividers>
               <Stack gap={2}>
-                <Alert severity="warning" icon={<WarningAmberRounded />}>These codes are shown once. Store them in a password manager or another secure location.</Alert>
+                <Alert severity="warning" icon={<WarningAmberRounded />}>{t('dashboard.account.recoveryCodesWarning')}</Alert>
                 <Box component="pre" sx={{ m: 0, p: 2, bgcolor: 'action.hover', borderRadius: 1, fontFamily: 'monospace', whiteSpace: 'pre-wrap', letterSpacing: 1 }}>{recoveryCodes.join('\n')}</Box>
-                <Button variant="outlined" startIcon={<ContentCopyRounded />} onClick={copyRecoveryCodes}>{copied ? 'Copied' : 'Copy codes'}</Button>
+                <Button variant="outlined" startIcon={<ContentCopyRounded />} onClick={copyRecoveryCodes}>{copied ? t('dashboard.account.copied') : t('dashboard.account.copyCodes')}</Button>
               </Stack>
             </DialogContent>
-            <DialogActions><Button variant="contained" onClick={() => close(false)}>I saved these codes</Button></DialogActions>
+            <DialogActions><Button variant="contained" onClick={() => close(false)}>{t('dashboard.account.savedTheseCodes')}</Button></DialogActions>
           </>
         )}
 
         {(mode === 'disable' || mode === 'regenerate') && (
           <>
-            <DialogTitle id="mfa-dialog-title">{mode === 'disable' ? 'Turn off two-factor authentication?' : 'Regenerate recovery codes'}</DialogTitle>
+            <DialogTitle id="mfa-dialog-title">{mode === 'disable' ? t('dashboard.account.turnOffTwoFactorQuestion') : t('dashboard.account.regenerateRecoveryCodes')}</DialogTitle>
             <DialogContent dividers>
               <Stack gap={2}>
-                <Typography color="text.secondary">{mode === 'disable' ? 'Turning off 2FA removes the authenticator requirement and invalidates your existing recovery codes.' : 'Your current recovery codes will stop working immediately.'}</Typography>
-                {actionNeedsPassword && <TextField label="Current password" type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} autoComplete="current-password" fullWidth autoFocus disabled={pending} />}
-                {!actionNeedsPassword && <Alert severity="info">Your Google sign-in is the recent authentication required for this change.</Alert>}
+                <Typography color="text.secondary">{mode === 'disable' ? t('dashboard.account.turningOffTwoFactorDescription') : t('dashboard.account.recoveryCodesStopWorking')}</Typography>
+                {actionNeedsPassword && <TextField label={t('dashboard.account.currentPassword')} type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} autoComplete="current-password" fullWidth autoFocus disabled={pending} />}
+                {!actionNeedsPassword && <Alert severity="info">{t('dashboard.account.googleRecentAuthentication')}</Alert>}
                 {error && <Alert severity="error">{error}</Alert>}
               </Stack>
             </DialogContent>
             <DialogActions>
-              <Button onClick={() => close()} disabled={pending}>Cancel</Button>
+              <Button onClick={() => close()} disabled={pending}>{t('dashboard.account.cancel')}</Button>
               {mode === 'disable' ? (
                 <Button color="error" variant="contained" onClick={disableMfa} disabled={actionBlocked || pending} startIcon={loadingAction === 'disable' ? <CircularProgress size={16} thickness={5} sx={{ color: 'inherit' }} /> : undefined}>
-                  {loadingAction === 'disable' ? 'Turning off…' : 'Turn off 2FA'}
+                  {loadingAction === 'disable' ? t('dashboard.account.turningOff') : t('dashboard.account.turnOffTwoFactor')}
                 </Button>
               ) : (
                 <Button variant="contained" onClick={regenerateCodes} disabled={actionBlocked || pending} startIcon={loadingAction === 'regenerate' ? <CircularProgress size={16} thickness={5} sx={{ color: 'inherit' }} /> : undefined}>
-                  {loadingAction === 'regenerate' ? 'Generating…' : 'Generate new codes'}
+                  {loadingAction === 'regenerate' ? t('dashboard.account.generating') : t('dashboard.account.generateNewCodes')}
                 </Button>
               )}
             </DialogActions>

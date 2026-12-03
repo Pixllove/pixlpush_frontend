@@ -66,14 +66,16 @@ import { useFirebaseSettings } from "@/hooks/projects/use-project-settings";
 import { Toast } from "@/components/auth/AuthFeedback";
 import DeleteConfirmDialog from "@/components/dashboard/DeleteConfirmDialog";
 import { analyticsErrorCategory, trackEditorAction, trackNamedWebsiteEvent, trackWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from "@/components/i18n/LanguageProvider";
+import { pushLanguageLabel, pushText } from "@/components/dashboard/pushI18n";
 
 type Mode = "campaign" | "template";
 type SaveTarget = "send" | "drafts" | "templates";
 
-const channelLabel = (channel: PushDeliveryChannel) =>
-  channel === "web" ? "Web Notification" : "Mobile Push";
+const channelLabel = (channel: PushDeliveryChannel, german = false) =>
+  pushText(channel === "web" ? "Web Notification" : "Mobile Push", german);
 
-function pushErrorMessage(cause: unknown, fallback: string): string {
+function pushErrorMessage(cause: unknown, fallback: string, german = false): string {
   const error = cause as Partial<ApiError> | undefined;
   const details = error?.details;
   const missingChannels =
@@ -85,17 +87,20 @@ function pushErrorMessage(cause: unknown, fallback: string): string {
       : [];
 
   if (error?.code === "MOBILE_PUSH_NOT_READY") {
-    return "Mobile Push is not ready. Connect Firebase or APNs in Push setup before sending this notification.";
+    return pushText("Mobile Push is not ready. Connect Firebase or APNs in Push setup before sending this notification.", german);
   }
   if (error?.code === "WEB_PUSH_NOT_READY") {
-    return "Web Notification is not ready. Set up Web Push and VAPID configuration before sending this notification.";
+    return pushText("Web Notification is not ready. Set up Web Push and VAPID configuration before sending this notification.", german);
   }
   if (error?.code === "PUSH_CHANNELS_NOT_READY") {
     const labels = (missingChannels.length ? missingChannels : ["mobile", "web"])
-      .map((channel) => channelLabel(channel as PushDeliveryChannel));
+      .map((channel) => channelLabel(channel as PushDeliveryChannel, german));
+    if (german) {
+      return `${labels.join(" und ")} ${labels.length === 1 ? "ist" : "sind"} nicht bereit. Schließe die erforderliche Kanaleinrichtung vor dem Senden ab.`;
+    }
     return `${labels.join(" and ")} ${labels.length === 1 ? "is" : "are"} not ready. Complete the required channel setup before sending.`;
   }
-  return error?.message || fallback;
+  return pushText(error?.message || fallback, german);
 }
 
 function pushTestResultMessage(
@@ -106,6 +111,7 @@ function pushTestResultMessage(
     channelResults?: Partial<Record<PushDeliveryChannel, { delivered: number; failed: number; lastError?: string | null }>>;
   },
   selectedChannels: PushDeliveryChannel[],
+  german = false,
 ) {
   const results = selectedChannels.map((channel) => ({
     channel,
@@ -116,13 +122,17 @@ function pushTestResultMessage(
 
   if (delivered.length && !failed.length) {
     return delivered.length === 1
-      ? `${channelLabel(delivered[0]!.channel)} test notification delivered.`
-      : `Test notification delivered through ${delivered.map(({ channel }) => channelLabel(channel)).join(" and ")}.`;
+      ? german
+        ? `Testbenachrichtigung über ${channelLabel(delivered[0]!.channel, german)} zugestellt.`
+        : `${channelLabel(delivered[0]!.channel)} test notification delivered.`
+      : `${german ? "Testbenachrichtigung über" : "Test notification delivered through"} ${delivered.map(({ channel }) => channelLabel(channel, german)).join(german ? " und " : " and ")}.`;
   }
   if (delivered.length && failed.length) {
-    return `${delivered.map(({ channel }) => channelLabel(channel)).join(" and ")} delivered; ${failed.map(({ channel }) => channelLabel(channel)).join(" and ")} failed.`;
+    return german
+      ? `${delivered.map(({ channel }) => channelLabel(channel, german)).join(" und ")} zugestellt; ${failed.map(({ channel }) => channelLabel(channel, german)).join(" und ")} fehlgeschlagen.`
+      : `${delivered.map(({ channel }) => channelLabel(channel)).join(" and ")} delivered; ${failed.map(({ channel }) => channelLabel(channel)).join(" and ")} failed.`;
   }
-  return result.error || "The test notification could not be delivered through the selected channels.";
+  return result.error || pushText("The test notification could not be delivered through the selected channels.", german);
 }
 
 const languages = [
@@ -183,6 +193,10 @@ export default function PushComposer({
   templateId?: string | null;
   draftId?: string | null;
 }) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const pt = (value: string) => pushText(value, german);
+  const pl = (value: string) => pushLanguageLabel(value, german);
   const { active } = useActiveProject();
   const { query: pushSettingsQuery } = useFirebaseSettings(active?.id);
   const queryClient = useQueryClient();
@@ -231,7 +245,7 @@ export default function PushComposer({
     queryKey: ["push", "template", active?.id, templateId],
     queryFn: () => {
       if (!active?.id || !templateId)
-        throw new Error("The reusable notification is not available.");
+        throw new Error(pt("The reusable notification is not available."));
       return pushApi.templates.get(active.id, templateId);
     },
     enabled: Boolean(active?.id && templateId),
@@ -240,7 +254,7 @@ export default function PushComposer({
     queryKey: ["push", "campaign", active?.id, draftId],
     queryFn: () => {
       if (!active?.id || !draftId)
-        throw new Error("The draft notification is not available.");
+        throw new Error(pt("The draft notification is not available."));
       return pushApi.campaigns.get(active.id, draftId);
     },
     enabled: Boolean(active?.id && draftId),
@@ -326,7 +340,7 @@ export default function PushComposer({
   const deepLinkCreateMutation = useMutation({
     mutationFn: async (url: string) => {
       if (!active?.id)
-        throw new Error("Select a project before creating a deeplink.");
+        throw new Error(pt("Select a project before creating a deeplink."));
       return pushApi.deepLinks.create(active.id, url);
     },
     onSuccess: (createdLink) => {
@@ -336,7 +350,7 @@ export default function PushComposer({
       setDeepLink(createdLink.url);
       setNewDeepLink("");
       setDeepLinkDialogOpen(false);
-      setToast({ message: "Deeplink created successfully.", severity: "success" });
+      setToast({ message: pt("Deeplink created successfully."), severity: "success" });
       queryClient.invalidateQueries({
         queryKey: ["projects", "push-deeplinks", active?.id],
       });
@@ -345,7 +359,7 @@ export default function PushComposer({
       trackEditorAction('push', 'deeplink_create', 'failed', { error_category: analyticsErrorCategory(cause) });
       trackWebsiteEvent('push_action_failed', { action: 'deeplink_create', channel: 'push', error_category: analyticsErrorCategory(cause) });
       trackNamedWebsiteEvent('push_deep_link_create_failed', { error_category: analyticsErrorCategory(cause) });
-      const message = cause.message || "Could not create the deeplink.";
+      const message = pt(cause.message || "Could not create the deeplink.");
       setError(message);
       setToast({ message, severity: "error" });
     },
@@ -353,7 +367,7 @@ export default function PushComposer({
   const deepLinkDeleteMutation = useMutation({
     mutationFn: async (deepLinkId: string) => {
       if (!active?.id)
-        throw new Error("Select a project before deleting a deeplink.");
+        throw new Error(pt("Select a project before deleting a deeplink."));
       return pushApi.deepLinks.delete(active.id, deepLinkId);
     },
     onSuccess: (_, deepLinkId) => {
@@ -366,7 +380,7 @@ export default function PushComposer({
       )
         setDeepLink("");
       setDeepLinkDeleteTarget(null);
-      setToast({ message: "Deeplink deleted successfully.", severity: "success" });
+      setToast({ message: pt("Deeplink deleted successfully."), severity: "success" });
       queryClient.invalidateQueries({
         queryKey: ["projects", "push-deeplinks", active?.id],
       });
@@ -375,17 +389,17 @@ export default function PushComposer({
       trackEditorAction('push', 'deeplink_delete', 'failed', { error_category: analyticsErrorCategory(cause) });
       trackWebsiteEvent('push_action_failed', { action: 'deeplink_delete', channel: 'push', error_category: analyticsErrorCategory(cause) });
       trackNamedWebsiteEvent('push_deep_link_delete_failed', { error_category: analyticsErrorCategory(cause) });
-      const message = cause.message || "Could not delete the deeplink.";
+      const message = pt(cause.message || "Could not delete the deeplink.");
       setError(message);
       setToast({ message, severity: "error" });
     },
   });
   const translateMutation = useMutation({
     mutationFn: async () => {
-      if (!active?.id) throw new Error("Select a project before translating.");
+      if (!active?.id) throw new Error(pt("Select a project before translating."));
       if (!title.trim() || !message.trim())
         throw new Error(
-          "Enter an English title and message before translating.",
+          pt("Enter an English title and message before translating."),
         );
       const languages = selectedLanguages
         .map((language) => languageCodes[language])
@@ -411,7 +425,9 @@ export default function PushComposer({
           nextTranslations[code] = value;
       });
       setTranslations(nextTranslations);
-      const message = `Translated into ${selectedCodes.size} selected language${selectedCodes.size === 1 ? "" : "s"}. Click a language tab to review it.`;
+      const message = german
+        ? `${selectedCodes.size} ausgewählte Sprache${selectedCodes.size === 1 ? "" : "n"} übersetzt. Klicke auf einen Sprachreiter, um die Übersetzung zu prüfen.`
+        : `Translated into ${selectedCodes.size} selected language${selectedCodes.size === 1 ? "" : "s"}. Click a language tab to review it.`;
       setTranslationNotice(message);
       setToast({ message, severity: "success" });
     },
@@ -419,7 +435,7 @@ export default function PushComposer({
       trackEditorAction('push', 'translate', 'failed', { error_category: analyticsErrorCategory(cause) });
       trackWebsiteEvent('push_action_failed', { action: 'translate', channel: 'push', error_category: analyticsErrorCategory(cause) });
       trackNamedWebsiteEvent('push_translation_failed', { error_category: analyticsErrorCategory(cause) });
-      const message = cause.message || "Could not translate the notification.";
+      const message = pt(cause.message || "Could not translate the notification.");
       setError(message);
       setToast({ message, severity: "error" });
     },
@@ -427,7 +443,7 @@ export default function PushComposer({
   const previewMutation = useMutation({
     mutationFn: async () => {
       if (!active?.id)
-        throw new Error("Select a project before previewing the audience.");
+        throw new Error(pt("Select a project before previewing the audience."));
       const audience: PushAudience = group.startsWith("segment:")
         ? { lifecycleSegmentIds: [group.slice(8)] }
         : group.startsWith("group:")
@@ -439,29 +455,31 @@ export default function PushComposer({
       trackEditorAction('push', 'audience_preview', 'succeeded', { channel: selectedChannels.join('_') || 'none' });
       trackWebsiteEvent('push_action_succeeded', { action: 'audience_preview', channel: selectedChannels.join('_') || 'none' });
       trackNamedWebsiteEvent('push_audience_preview_succeeded', { channel: selectedChannels.join('_') || 'none' });
-      setNotice(`${result.matching.toLocaleString()} users match this audience · ${result.reachable.toLocaleString()} are reachable${selectedChannels.length > 1 ? " across the selected channels" : ""}.`);
+      setNotice(german
+        ? `${result.matching.toLocaleString()} Nutzer entsprechen dieser Zielgruppe · ${result.reachable.toLocaleString()} sind erreichbar${selectedChannels.length > 1 ? " über die ausgewählten Kanäle" : ""}.`
+        : `${result.matching.toLocaleString()} users match this audience · ${result.reachable.toLocaleString()} are reachable${selectedChannels.length > 1 ? " across the selected channels" : ""}.`);
     },
     onError: (cause: Error) => {
       trackEditorAction('push', 'audience_preview', 'failed', { channel: selectedChannels.join('_') || 'none', error_category: analyticsErrorCategory(cause) });
       trackWebsiteEvent('push_action_failed', { action: 'audience_preview', channel: selectedChannels.join('_') || 'none', error_category: analyticsErrorCategory(cause) });
       trackNamedWebsiteEvent('push_audience_preview_failed', { channel: selectedChannels.join('_') || 'none', error_category: analyticsErrorCategory(cause) });
-      setError(pushErrorMessage(cause, "Could not preview the audience."));
+      setError(pushErrorMessage(cause, pt("Could not preview the audience."), german));
     },
   });
   const saveMutation = useMutation({
     mutationFn: async ({ target }: { target: SaveTarget }) => {
       if (!active?.id)
-        throw new Error("Select a project before saving a notification.");
-      if (!name.trim()) throw new Error("Enter a notification name.");
+        throw new Error(pt("Select a project before saving a notification."));
+      if (!name.trim()) throw new Error(pt("Enter a notification name."));
       if (target !== "templates" && selectedChannels.length === 0)
-        throw new Error("Select at least one delivery platform.");
+        throw new Error(pt("Select at least one delivery platform."));
       if (
         !isTemplate &&
         country !== "All Countries" &&
         group === "Select group"
       )
         throw new Error(
-          "Select an audience group for country targeting before sending.",
+          pt("Select an audience group for country targeting before sending."),
         );
       if (
         target === "send" &&
@@ -469,7 +487,7 @@ export default function PushComposer({
         (!scheduledDate || !scheduledTime)
       )
         throw new Error(
-          "Choose a date and time for the scheduled notification.",
+          pt("Choose a date and time for the scheduled notification."),
         );
       const content = {
         title,
@@ -542,12 +560,12 @@ export default function PushComposer({
       queryClient.invalidateQueries({ queryKey: ["push"] });
       setNotice(
         target === "send"
-          ? "Notification scheduled successfully."
+          ? pt("Notification scheduled successfully.")
           : target === "drafts"
-            ? "Saved as a draft."
+            ? pt("Saved as a draft.")
             : editingTemplate
-              ? "Reusable notification updated successfully."
-              : "Reusable notification saved.",
+              ? pt("Reusable notification updated successfully.")
+              : pt("Reusable notification saved."),
       );
       window.setTimeout(() => onSaved(target), 500);
     },
@@ -560,19 +578,19 @@ export default function PushComposer({
         variables.target === 'send' ? 'push_notification_send_failed' : variables.target === 'drafts' ? 'push_draft_save_failed' : 'push_reusable_notification_save_failed',
         { channel: selectedChannels.join('_') || 'none', error_category: errorCategory },
       );
-      setError(pushErrorMessage(cause, "Could not save the notification."));
+      setError(pushErrorMessage(cause, pt("Could not save the notification."), german));
     },
   });
   const testMutation = useMutation({
     mutationFn: async () => {
       if (!active?.id)
-        throw new Error("Select a project before sending a test.");
+        throw new Error(pt("Select a project before sending a test."));
       if (!testUserId.trim())
-        throw new Error("Enter an end-user ID for the test device.");
+        throw new Error(pt("Enter an end-user ID for the test device."));
       if (selectedChannels.length === 0)
-        throw new Error("Select at least one delivery platform before sending a test.");
+        throw new Error(pt("Select at least one delivery platform before sending a test."));
       const template = await pushApi.templates.create(active.id, {
-        name: `${name || "Test notification"} · test`,
+        name: `${name || pt("Test notification")} · test`,
         title,
         body: message,
         deepLink: deepLink || null,
@@ -589,14 +607,14 @@ export default function PushComposer({
       trackWebsiteEvent('push_action_succeeded', { action: 'send_test_notification', channel: selectedChannels.join('_') || 'none' });
       trackNamedWebsiteEvent('push_test_notification_succeeded', { channel: selectedChannels.join('_') || 'none' });
       setTestOpen(false);
-      setNotice(pushTestResultMessage(result, selectedChannels));
+      setNotice(pushTestResultMessage(result, selectedChannels, german));
     },
     onError: (cause: Error) => {
       const errorCategory = analyticsErrorCategory(cause);
       trackEditorAction('push', 'send_test_notification', 'failed', { channel: selectedChannels.join('_') || 'none', error_category: errorCategory });
       trackWebsiteEvent('push_action_failed', { action: 'send_test_notification', channel: selectedChannels.join('_') || 'none', error_category: errorCategory });
       trackNamedWebsiteEvent('push_test_notification_failed', { channel: selectedChannels.join('_') || 'none', error_category: errorCategory });
-      setError(pushErrorMessage(cause, "Could not send the test notification."));
+      setError(pushErrorMessage(cause, pt("Could not send the test notification."), german));
     },
   });
 
@@ -706,13 +724,13 @@ export default function PushComposer({
           startIcon={<ArrowBackRounded />}
           onClick={onBack}
           className="group-back-button"
-          aria-label="Back to push notifications"
+          aria-label={pt("Back to push notifications")}
         >
-          Back to push notifications
+          {pt("Back to push notifications")}
         </Button>
         <Card sx={{ p: 3 }}>
           <Typography color="text.secondary">
-            {editingDraft ? "Loading draft notification…" : "Loading reusable notification…"}
+            {editingDraft ? pt("Loading draft notification…") : pt("Loading reusable notification…")}
           </Typography>
         </Card>
       </Stack>
@@ -726,13 +744,13 @@ export default function PushComposer({
           startIcon={<ArrowBackRounded />}
           onClick={onBack}
           className="group-back-button"
-          aria-label="Back to push notifications"
+          aria-label={pt("Back to push notifications")}
         >
-          Back to push notifications
+          {pt("Back to push notifications")}
         </Button>
         <Card sx={{ p: 3 }}>
           <Typography color="error">
-            Could not load this {editingDraft ? "draft notification" : "reusable notification"}. Please go back and try again.
+            {pt(editingDraft ? "Could not load this draft notification. Please go back and try again." : "Could not load this reusable notification. Please go back and try again.")}
           </Typography>
         </Card>
       </Stack>
@@ -757,9 +775,9 @@ export default function PushComposer({
             startIcon={<ArrowBackRounded />}
             onClick={() => { trackNamedWebsiteEvent('push_composer_back_clicked'); onBack(); }}
             className="group-back-button"
-            aria-label="Back to push notifications"
+            aria-label={pt("Back to push notifications")}
           >
-            Back to push notifications
+            {pt("Back to push notifications")}
           </Button>
         </Stack>
         <Button
@@ -767,13 +785,13 @@ export default function PushComposer({
           startIcon={<NotificationsActiveRounded />}
           onClick={() => { trackNamedWebsiteEvent('push_test_dialog_opened', { source: 'header' }); setTestOpen(true); }}
         >
-          Test notification
+          {pt("Test notification")}
         </Button>
       </Stack>
 
       <Card className="push-type-card">
         <Typography fontSize="var(--fs-12)" fontWeight={500} color="text.secondary">
-          Notification type
+          {pt("Notification type")}
         </Typography>
         <Stack direction="row" className="push-type-toggle">
           <Button
@@ -782,7 +800,7 @@ export default function PushComposer({
             startIcon={<SendRounded />}
             disabled={editingTemplate}
           >
-            Push notification
+            {pt("Push notification")}
           </Button>
           <Button
             onClick={() => { trackNamedWebsiteEvent('push_notification_type_changed', { notification_type: 'reusable' }); setCurrentMode("template"); }}
@@ -790,7 +808,7 @@ export default function PushComposer({
             startIcon={<SaveRounded />}
             disabled={editingTemplate}
           >
-                Reusable notifications
+            {pt("Reusable notifications")}
           </Button>
         </Stack>
       </Card>
@@ -798,12 +816,12 @@ export default function PushComposer({
       <Grid container spacing={2.5} alignItems="flex-start">
         <Grid item xs={12} lg={7}>
           <Card className="push-form-card">
-            <PushHeading number="N" color="#477fe4" title="Name" />
+            <PushHeading number="N" color="#477fe4" title={pt("Name")} />
             <TextField
               fullWidth
               required
-              label="Push notification name"
-              placeholder="Enter push notification name..."
+              label={pt("Push notification name")}
+              placeholder={pt("Enter push notification name...")}
               value={name}
               onChange={(event) => setName(event.target.value)}
               onBlur={() => trackNamedWebsiteEvent('push_name_completed', { has_value: Boolean(name.trim()) })}
@@ -814,7 +832,7 @@ export default function PushComposer({
               <PushHeading
                 number="1"
                 color="#477fe4"
-                title="Audience"
+                title={pt("Audience")}
                 disabled={disabled}
               />
               <Grid container spacing={1.5}>
@@ -828,7 +846,7 @@ export default function PushComposer({
                   >
                     {countries.map((item) => (
                       <MenuItem key={item} value={item}>
-                        {item}
+                        {pt(item)}
                       </MenuItem>
                     ))}
                   </Select>
@@ -844,8 +862,8 @@ export default function PushComposer({
                     {
                       <MenuItem value="Select group">
                         {groupsQuery.isLoading
-                          ? "Loading audience groups…"
-                          : "Select group"}
+                          ? pt("Loading audience groups…")
+                          : pt("Select group")}
                       </MenuItem>
                     }
                     {groupOptions.map((item) => (
@@ -861,7 +879,7 @@ export default function PushComposer({
                         key={`segment-${item.id}`}
                         value={`segment:${item.id}`}
                       >
-                        {item.name} · lifecycle segment
+                        {item.name} · {pt("lifecycle segment")}
                       </MenuItem>
                     ))}
                   </Select>
@@ -875,20 +893,19 @@ export default function PushComposer({
                   disabled={previewMutation.isPending}
                 >
                   {previewMutation.isPending
-                    ? "Checking audience…"
-                    : "Preview audience"}
+                    ? pt("Checking audience…")
+                    : pt("Preview audience")}
                 </Button>
               )}
               {country !== "All Countries" && (
                 <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 1 }}>
-                  Country targeting is managed through an audience group. Select
-                  a group that contains this country before sending.
+                  {pt("Country targeting is managed through an audience group. Select a group that contains this country before sending.")}
                 </Typography>
               )}
             </Box>
 
             <Divider sx={{ my: 3 }} />
-            <PushHeading number="2" color="#9c43e8" title="Message" />
+            <PushHeading number="2" color="#9c43e8" title={pt("Message")} />
             <Stack direction="row" flexWrap="wrap" gap={0.5} sx={{ mb: 1.5 }}>
               {selectedLanguages.map((language) => (
                 <Button
@@ -897,7 +914,7 @@ export default function PushComposer({
                   className={`push-language ${activeLanguage === language ? "active" : ""}`}
                   onClick={() => { trackNamedWebsiteEvent('push_language_tab_selected', { language }); setActiveLanguage(language); }}
                 >
-                  {language}
+                  {pl(language)}
                 </Button>
               ))}
               <Button
@@ -905,25 +922,25 @@ export default function PushComposer({
                 startIcon={<EditRounded />}
                 onClick={() => { trackNamedWebsiteEvent('push_language_dialog_opened'); setLanguageOpen(true); }}
               >
-                Add language
+                {pt("Add language")}
               </Button>
             </Stack>
             <TextField
               select
               fullWidth
               size="small"
-              label="Fallback language"
+              label={pt("Fallback language")}
               value={effectiveFallback}
               onChange={(event) => { trackNamedWebsiteEvent('push_fallback_language_changed', { language: event.target.value }); setFallbackLanguage(event.target.value); }}
-              helperText="Recipients receive notifications in their device language when available. Otherwise, the selected fallback language is used."
+              helperText={pt("Recipients receive notifications in their device language when available. Otherwise, the selected fallback language is used.")}
               sx={{ mb: 1.5 }}
             >
               {selectedLanguages.map((language) => {
                 const ready = fallbackOptions.includes(language);
                 return (
                   <MenuItem key={language} value={language} disabled={!ready}>
-                    {language}
-                    {ready ? "" : " (translate first)"}
+                    {pl(language)}
+                    {ready ? "" : ` (${pt("translate first")})`}
                   </MenuItem>
                 );
               })}
@@ -948,12 +965,12 @@ export default function PushComposer({
               }
             >
               {translateMutation.isPending
-                ? "Translating selected languages…"
-                : "Auto translate to all selected languages"}
+                ? pt("Translating selected languages…")
+                : pt("Auto translate to all selected languages")}
             </Button>
             <TextField
               fullWidth
-              label={`Title (${activeLanguage})`}
+              label={`${pt("Title")} (${pl(activeLanguage)})`}
               required
               value={activeTranslation.title}
               onChange={(event) => updateActiveTitle(event.target.value)}
@@ -964,7 +981,7 @@ export default function PushComposer({
               fullWidth
               multiline
               minRows={3}
-              label={`Message (${activeLanguage})`}
+              label={`${pt("Message")} (${pl(activeLanguage)})`}
               required
               value={activeTranslation.body}
               onChange={(event) => updateActiveBody(event.target.value)}
@@ -974,7 +991,7 @@ export default function PushComposer({
             <TextField
               fullWidth
               select
-              label="Deep link"
+              label={pt("Deep link")}
               value={deepLink}
               onChange={(event) => { trackNamedWebsiteEvent('push_deep_link_selected', { has_deep_link: Boolean(event.target.value) }); setDeepLink(event.target.value); }}
               sx={{ mt: 2 }}
@@ -986,12 +1003,12 @@ export default function PushComposer({
                     value
                   ) : (
                     <Typography color="text.secondary">
-                      Select a deeplink...
+                      {pt("Select a deeplink...")}
                     </Typography>
                   ),
               }}
             >
-              <MenuItem value="">Select a deeplink...</MenuItem>
+              <MenuItem value="">{pt("Select a deeplink...")}</MenuItem>
               {deepLinks.map((item) => (
                 <MenuItem key={item.id} value={item.url} sx={{ pr: 1 }}>
                   <Box
@@ -1007,7 +1024,7 @@ export default function PushComposer({
                   <IconButton
                     size="small"
                     color="error"
-                    aria-label={`Delete ${item.url}`}
+                    aria-label={`${pt("Delete")} ${item.url}`}
                     onMouseDown={(event) => event.stopPropagation()}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -1034,7 +1051,7 @@ export default function PushComposer({
                   justifyContent: "center",
                 }}
               >
-                Create deeplink
+                {pt("Create deeplink")}
               </MenuItem>
             </TextField>
 
@@ -1043,18 +1060,18 @@ export default function PushComposer({
               <PushHeading
                 number="▣"
                 color="#ef7049"
-                title="Platforms"
+                title={pt("Platforms")}
                 disabled={disabled}
               />
               <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mb: 1.5 }}>
-                Select one or more delivery platforms for this notification.
+                {pt("Select one or more delivery platforms for this notification.")}
               </Typography>
               <Grid container spacing={1.5}>
                 <Grid item xs={12} sm={4}>
                   <PlatformCard
                     icon={<PhoneIphoneRounded />}
-                    title="Apple iOS"
-                    subtitle="iPhone & iPad users"
+                    title={pt("Apple iOS")}
+                    subtitle={pt("iPhone & iPad users")}
                     checked={ios}
                     onChange={(value) => { trackNamedWebsiteEvent('push_platform_changed', { platform: 'ios', enabled: value }); setIos(value); }}
                     disabled={disabled}
@@ -1063,8 +1080,8 @@ export default function PushComposer({
                 <Grid item xs={12} sm={4}>
                   <PlatformCard
                     icon={<PhoneIphoneRounded />}
-                    title="Google Android"
-                    subtitle="Android phone users"
+                    title={pt("Google Android")}
+                    subtitle={pt("Android phone users")}
                     checked={android}
                     onChange={(value) => { trackNamedWebsiteEvent('push_platform_changed', { platform: 'android', enabled: value }); setAndroid(value); }}
                     disabled={disabled}
@@ -1073,8 +1090,8 @@ export default function PushComposer({
                 <Grid item xs={12} sm={4}>
                   <PlatformCard
                     icon={<LanguageRounded />}
-                    title="Web Notification"
-                    subtitle="Browser subscribers"
+                    title={pt("Web Notification")}
+                    subtitle={pt("Browser subscribers")}
                     checked={web}
                     onChange={(value) => { trackNamedWebsiteEvent('push_platform_changed', { platform: 'web', enabled: value }); setWeb(value); }}
                     disabled={disabled}
@@ -1097,20 +1114,22 @@ export default function PushComposer({
                       color="inherit"
                       onClick={() => trackNamedWebsiteEvent('push_web_sdk_guide_clicked')}
                     >
-                      Open Web SDK guide
+                      {pt("Open Web SDK guide")}
                     </Button>
                   }
                 >
                   {pushSettingsQuery.isPending
-                    ? "Checking Web Push setup…"
+                    ? pt("Checking Web Push setup…")
                     : pushSettingsQuery.isError
-                      ? "Web Push setup could not be checked. Verify the Web SDK, service worker, and browser subscription before sending."
+                      ? pt("Web Push setup could not be checked. Verify the Web SDK, service worker, and browser subscription before sending.")
                       : pushSettingsQuery.data?.platforms?.length &&
                           !pushSettingsQuery.data.platforms.includes("web")
-                        ? "Website is not enabled for this project. Enable the Website platform in Push setup before sending Web Notifications."
+                        ? pt("Website is not enabled for this project. Enable the Website platform in Push setup before sending Web Notifications.")
                         : pushSettingsQuery.data?.webPush?.activeBrowsers
-                          ? `${pushSettingsQuery.data.webPush.activeBrowsers} active browser subscription${pushSettingsQuery.data.webPush.activeBrowsers === 1 ? "" : "s"} detected. Selected Web Notifications can be delivered to these browsers.`
-                          : "No active browser subscription is detected yet. Integrate @pixlpush/web, serve /pixlpush-sw.js from the website root, and call requestPushPermission() from a user click before sending."}
+                          ? german
+                            ? `${pushSettingsQuery.data.webPush.activeBrowsers} ${pushSettingsQuery.data.webPush.activeBrowsers === 1 ? pt("active browser subscription") : pt("active browser subscriptions")} erkannt. Ausgewählte Web-Benachrichtigungen können an diese Browser zugestellt werden.`
+                            : `${pushSettingsQuery.data.webPush.activeBrowsers} active browser subscription${pushSettingsQuery.data.webPush.activeBrowsers === 1 ? "" : "s"} detected. Selected Web Notifications can be delivered to these browsers.`
+                          : pt("No active browser subscription is detected yet. Integrate @pixlpush/web, serve /pixlpush-sw.js from the website root, and call requestPushPermission() from a user click before sending.")}
                 </Alert>
               )}
             </Box>
@@ -1120,7 +1139,7 @@ export default function PushComposer({
               <PushHeading
                 number="3"
                 color="#1eac5f"
-                title="Delivery schedule"
+                title={pt("Delivery schedule")}
                 disabled={disabled}
               />
               <RadioGroup
@@ -1131,13 +1150,13 @@ export default function PushComposer({
                   disabled={disabled}
                   value="immediately"
                   control={<Radio />}
-                  label="Immediately"
+                  label={pt("Immediately")}
                 />
                 <FormControlLabel
                   disabled={disabled}
                   value="specific"
                   control={<Radio />}
-                  label="Specific date"
+                  label={pt("Specific date")}
                 />
               </RadioGroup>
               {delivery === "specific" && (
@@ -1151,13 +1170,13 @@ export default function PushComposer({
                       disabled={disabled}
                       value="global"
                       control={<Radio />}
-                      label="Global time (UTC+1)"
+                      label={pt("Global time (UTC+1)")}
                     />
                     <FormControlLabel
                       disabled={disabled}
                       value="user"
                       control={<Radio />}
-                      label="User time zone"
+                      label={pt("User time zone")}
                     />
                   </RadioGroup>
                   <Grid container spacing={1.5}>
@@ -1165,7 +1184,7 @@ export default function PushComposer({
                       <TextField
                         fullWidth
                         type="date"
-                        label="Select date"
+                        label={pt("Select date")}
                         value={scheduledDate}
                         onChange={(event) => { trackNamedWebsiteEvent('push_schedule_date_changed', { has_value: Boolean(event.target.value) }); setScheduledDate(event.target.value); }}
                         InputLabelProps={{ shrink: true }}
@@ -1176,7 +1195,7 @@ export default function PushComposer({
                       <TextField
                         fullWidth
                         type="time"
-                        label="Time"
+                        label={pt("Time")}
                         value={scheduledTime}
                         onChange={(event) => { trackNamedWebsiteEvent('push_schedule_time_changed', { has_value: Boolean(event.target.value) }); setScheduledTime(event.target.value); }}
                         InputLabelProps={{ shrink: true }}
@@ -1201,7 +1220,7 @@ export default function PushComposer({
                   disabled={saveMutation.isPending}
                   onClick={() => action("send")}
                 >
-                  {saveMutation.isPending ? "Sending…" : "Send notification"}
+                  {saveMutation.isPending ? pt("Sending…") : pt("Send notification")}
                 </Button>
               )}
               <Button
@@ -1211,10 +1230,10 @@ export default function PushComposer({
                 onClick={() => action(editingDraft ? "drafts" : "templates")}
               >
                 {editingTemplate
-                  ? "Save changes"
+                  ? pt("Save changes")
                   : editingDraft
-                    ? "Update draft"
-                    : "Save reusable notification"}
+                    ? pt("Update draft")
+                    : pt("Save reusable notification")}
               </Button>
               {editingDraft && (
                 <Button
@@ -1223,7 +1242,7 @@ export default function PushComposer({
                   disabled={saveMutation.isPending}
                   onClick={() => action("templates")}
                 >
-                  Save reusable notification
+                  {pt("Save reusable notification")}
                 </Button>
               )}
               {!editingTemplate && !editingDraft && (
@@ -1233,7 +1252,7 @@ export default function PushComposer({
                   disabled={saveMutation.isPending}
                   onClick={() => action("drafts")}
                 >
-                  Save as draft
+                  {pt("Save as draft")}
                 </Button>
               )}
             </Stack>
@@ -1252,7 +1271,7 @@ export default function PushComposer({
             >
               <Box>
                 <Typography className="push-preview-title" variant="h3">
-                  Live preview
+                  {pt("Live preview")}
                 </Typography>
                 <Tabs
                   className="push-preview-tabs"
@@ -1261,11 +1280,11 @@ export default function PushComposer({
                     trackNamedWebsiteEvent('push_preview_channel_changed', { channel: value });
                     setPreviewChannel(value);
                   }}
-                  aria-label="Notification preview"
+                  aria-label={pt("Notification preview")}
                   sx={{ minHeight: 34, mt: 0.5 }}
                 >
-                  <Tab value="mobile" label="App preview" />
-                  <Tab value="web" label="Web preview" />
+                  <Tab value="mobile" label={pt("App preview")} />
+                  <Tab value="web" label={pt("Web preview")} />
                 </Tabs>
               </Box>
               <Button
@@ -1276,13 +1295,13 @@ export default function PushComposer({
                 }}
                 startIcon={<NotificationsActiveRounded />}
               >
-                Test notification
+                {pt("Test notification")}
               </Button>
             </Stack>
             {previewChannel === "web" ? (
               <WebNotificationPreview
-                title={activeTranslation.title || "Your notification title"}
-                body={activeTranslation.body || "Your notification message will appear here."}
+                title={activeTranslation.title || pt("Your notification title")}
+                body={activeTranslation.body || pt("Your notification message will appear here.")}
               />
             ) : <Box className="ios-device">
               <i className="ios-btn ios-btn-action" />
@@ -1309,7 +1328,7 @@ export default function PushComposer({
                     />
                   </svg>
                 </Box>
-                <Box className="ios-date">Tuesday, September 30</Box>
+                <Box className="ios-date">{german ? "Dienstag, 30. September" : "Tuesday, September 30"}</Box>
                 <Box className="ios-time">9:41</Box>
                 <Box className="ios-stack">
                   <Box className="ios-notif">
@@ -1318,12 +1337,12 @@ export default function PushComposer({
                     </Box>
                     <Box className="ios-notif-body">
                       <Box className="ios-notif-head">
-                        <b>{activeTranslation.title || "Your notification title"}</b>
-                        <span>now</span>
+                        <b>{activeTranslation.title || pt("Your notification title")}</b>
+                        <span>{pt("now")}</span>
                       </Box>
                       <p>
                         {activeTranslation.body ||
-                          "Your notification message will appear here."}
+                          pt("Your notification message will appear here")}
                       </p>
                     </Box>
                   </Box>
@@ -1353,7 +1372,7 @@ export default function PushComposer({
         fullWidth
       >
         <DialogTitle>
-          Send test notification
+          {pt("Send test notification")}
           <IconButton
             onClick={() => {
               trackNamedWebsiteEvent('push_test_dialog_cancelled', { source: 'close_button' });
@@ -1366,12 +1385,11 @@ export default function PushComposer({
         </DialogTitle>
         <DialogContent>
           <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mb: 1 }}>
-            The backend sends the test to an end user with an active push
-            subscription.
+            {pt("The backend sends the test to an end user with an active push subscription.")}
           </Typography>
           <Stack gap={2} sx={{ pt: 1 }}>
             <TextField
-              label="End-user ID"
+              label={pt("End-user ID")}
               placeholder="customer_123"
               value={testUserId}
               onChange={(event) => setTestUserId(event.target.value)}
@@ -1379,14 +1397,14 @@ export default function PushComposer({
               fullWidth
             />
             <TextField
-              label="Title"
+              label={pt("Title")}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               onBlur={() => trackNamedWebsiteEvent('push_test_title_completed', { has_value: Boolean(title.trim()) })}
               fullWidth
             />
             <TextField
-              label="Message"
+              label={pt("Message")}
               value={message}
               onChange={(event) => setMessage(event.target.value)}
               onBlur={() => trackNamedWebsiteEvent('push_test_message_completed', { has_value: Boolean(message.trim()) })}
@@ -1397,7 +1415,7 @@ export default function PushComposer({
             <TextField
               fullWidth
               select
-              label="Deep link"
+              label={pt("Deep link")}
               value={deepLink}
               onChange={(event) => {
                 trackNamedWebsiteEvent('push_test_deep_link_selected', { has_deep_link: Boolean(event.target.value) });
@@ -1411,12 +1429,12 @@ export default function PushComposer({
                     value
                   ) : (
                     <Typography color="text.secondary">
-                      Select a deeplink...
+                      {pt("Select a deeplink...")}
                     </Typography>
                   ),
               }}
             >
-              <MenuItem value="">Select a deeplink...</MenuItem>
+              <MenuItem value="">{pt("Select a deeplink...")}</MenuItem>
               {deepLinks.map((item) => (
                 <MenuItem
                   key={`test-${item.id}`}
@@ -1436,7 +1454,7 @@ export default function PushComposer({
                   <IconButton
                     size="small"
                     color="error"
-                    aria-label={`Delete ${item.url}`}
+                    aria-label={`${pt("Delete")} ${item.url}`}
                     onMouseDown={(event) => event.stopPropagation()}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -1463,7 +1481,7 @@ export default function PushComposer({
                   justifyContent: "center",
                 }}
               >
-                Create deeplink
+                {pt("Create deeplink")}
               </MenuItem>
             </TextField>
           </Stack>
@@ -1472,7 +1490,7 @@ export default function PushComposer({
           <Button onClick={() => {
             trackNamedWebsiteEvent('push_test_dialog_cancelled', { source: 'cancel_button' });
             setTestOpen(false);
-          }}>Cancel</Button>
+          }}>{german ? "Abbrechen" : "Cancel"}</Button>
           <Button
             variant="contained"
             disabled={testMutation.isPending}
@@ -1483,7 +1501,7 @@ export default function PushComposer({
               testMutation.mutate();
             }}
           >
-            {testMutation.isPending ? "Sending…" : "Send test"}
+            {testMutation.isPending ? pt("Sending…") : pt("Send test")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1498,7 +1516,7 @@ export default function PushComposer({
         fullWidth
       >
         <DialogTitle>
-          Create deeplink
+          {pt("Create deeplink")}
           <IconButton
             onClick={() => {
               trackNamedWebsiteEvent('push_deep_link_dialog_cancelled', { source: 'close_button' });
@@ -1514,7 +1532,7 @@ export default function PushComposer({
           <TextField
             autoFocus
             fullWidth
-            label="Deep link URL"
+            label={pt("Deep link URL")}
             placeholder="myapp://screen"
             value={newDeepLink}
             onChange={(event) => setNewDeepLink(event.target.value)}
@@ -1522,7 +1540,7 @@ export default function PushComposer({
             onKeyDown={(event) => {
               if (event.key === "Enter") saveDeepLink();
             }}
-            helperText="Enter the URL users should open from this notification."
+            helperText={pt("Enter the URL users should open from this notification.")}
             sx={{ mt: 1 }}
           />
         </DialogContent>
@@ -1534,14 +1552,14 @@ export default function PushComposer({
               setNewDeepLink("");
             }}
           >
-            Cancel
+            {german ? "Abbrechen" : "Cancel"}
           </Button>
           <Button
             variant="contained"
             onClick={saveDeepLink}
             disabled={!newDeepLink.trim()}
           >
-            Save deeplink
+            {pt("Save deeplink")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1556,7 +1574,7 @@ export default function PushComposer({
         className="push-language-dialog"
       >
         <DialogTitle>
-          Add languages
+          {pt("Add languages")}
           <IconButton
             onClick={() => {
               trackNamedWebsiteEvent('push_language_dialog_cancelled', { source: 'close_button' });
@@ -1569,8 +1587,7 @@ export default function PushComposer({
         </DialogTitle>
         <DialogContent>
           <Typography color="text.secondary" fontSize="var(--fs-13)" sx={{ mb: 2 }}>
-            English is the default language. Add translations for the languages
-            your audience uses.
+            {pt("English is the default language. Add translations for the languages your audience uses.")}
           </Typography>
           <Grid container spacing={1}>
             {languages.map((language) => (
@@ -1584,7 +1601,7 @@ export default function PushComposer({
                         disabled={language === "English"}
                       />
                     }
-                    label={language}
+                    label={pl(language)}
                   />
                 </Card>
               </Grid>
@@ -1595,12 +1612,12 @@ export default function PushComposer({
           <Button onClick={() => {
             trackNamedWebsiteEvent('push_language_dialog_cancelled', { source: 'cancel_button' });
             setLanguageOpen(false);
-          }}>Cancel</Button>
+          }}>{german ? "Abbrechen" : "Cancel"}</Button>
           <Button variant="contained" onClick={() => {
             trackNamedWebsiteEvent('push_language_dialog_confirmed', { language_count: selectedLanguages.length });
             setLanguageOpen(false);
           }}>
-            Select languages
+            {pt("Select languages")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1617,8 +1634,8 @@ export default function PushComposer({
             deepLinkDeleteMutation.mutate(deepLinkDeleteTarget.id);
           }
         }}
-        title="Are you sure you want to delete this deeplink?"
-        description="This deeplink will be removed from the project and cannot be used in future notifications."
+        title={pt("Are you sure you want to delete this deeplink?")}
+        description={pt("This deeplink will be removed from the project and cannot be used in future notifications.")}
       />
       <Toast message={toast?.message ?? null} severity={toast?.severity} onClose={() => setToast(null)} />
     </Stack>
@@ -1636,6 +1653,8 @@ function PushHeading({
   title: string;
   disabled?: boolean;
 }) {
+  const { language } = useTranslation();
+  const german = language === "de";
   return (
     <Stack
       direction="row"
@@ -1651,15 +1670,18 @@ function PushHeading({
       </Typography>
       {disabled && (
         <Typography fontSize="var(--fs-12)" color="text.secondary">
-          (disabled for reusable notifications)
+          ({pushText("disabled for reusable notifications", german)})
         </Typography>
       )}
     </Stack>
   );
 }
 function WebNotificationPreview({ title, body }: { title: string; body: string }) {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const pt = (value: string) => pushText(value, german);
   return (
-    <Box className="macbook-preview" aria-label="Web notification preview">
+    <Box className="macbook-preview" aria-label={pt("Web notification preview")}>
       <Box className="macbook-screen">
         <Box className="macbook-camera" />
         <Box className="browser-toolbar">
@@ -1678,15 +1700,15 @@ function WebNotificationPreview({ title, body }: { title: string; body: string }
               <Typography fontWeight={700} fontSize="var(--fs-12)">PixlPush</Typography>
             </Stack>
             <Stack direction="row" gap={1.2} className="pixlpush-site-links">
-              <span>Overview</span>
-              <span>Analytics</span>
-              <span>Account</span>
+              <span>{pt("Overview")}</span>
+              <span>{pt("Analytics")}</span>
+              <span>{pt("Account")}</span>
             </Stack>
           </Stack>
           <Box className="pixlpush-site-content">
-            <Typography className="pixlpush-site-eyebrow">GROWTH CONCIERGE</Typography>
-            <Typography className="pixlpush-site-heading">Build better customer journeys.</Typography>
-            <Typography className="pixlpush-site-copy">Create engaging experiences with PixlPush.</Typography>
+            <Typography className="pixlpush-site-eyebrow">{pt("GROWTH CONCIERGE")}</Typography>
+            <Typography className="pixlpush-site-heading">{pt("Build better customer journeys.")}</Typography>
+            <Typography className="pixlpush-site-copy">{pt("Create engaging experiences with PixlPush.")}</Typography>
             <Box className="pixlpush-site-card-row"><i /><i /><i /></Box>
           </Box>
           <Box className="web-browser-notification">
@@ -1697,7 +1719,7 @@ function WebNotificationPreview({ title, body }: { title: string; body: string }
               <Box sx={{ minWidth: 0, flex: 1 }}>
                 <Stack direction="row" justifyContent="space-between" gap={1}>
                   <Typography fontSize="7px" fontWeight={700} noWrap>PixlPush</Typography>
-                  <Typography fontSize="6px" color="text.secondary">now</Typography>
+                  <Typography fontSize="6px" color="text.secondary">{pt("now")}</Typography>
                 </Stack>
                 <Typography className="web-browser-notification-title" fontSize="var(--fs-12)" fontWeight={700} sx={{ mt: 0.35 }}>{title}</Typography>
                 <Typography fontSize="var(--fs-11)" color="text.secondary" className="web-browser-notification-body">{body}</Typography>
@@ -1726,6 +1748,8 @@ function PlatformCard({
   onChange: (value: boolean) => void;
   disabled: boolean;
 }) {
+  const { language } = useTranslation();
+  const german = language === "de";
   return (
     <Card className="push-platform-card" variant="outlined">
       <Stack direction="row" alignItems="center" gap={1.2}>
@@ -1741,7 +1765,7 @@ function PlatformCard({
         <Switch
           checked={checked}
           disabled={disabled}
-          inputProps={{ "aria-label": `${checked ? "Disable" : "Enable"} ${title}` }}
+          inputProps={{ "aria-label": `${german ? (checked ? "Deaktivieren" : "Aktivieren") : (checked ? "Disable" : "Enable")} ${title}` }}
           onChange={(event) => onChange(event.target.checked)}
         />
       </Stack>

@@ -13,8 +13,10 @@ import { aiApi } from '@/lib/projects/ai';
 import { onboardingApi, projectApi } from '@/lib/projects/api';
 import { channelOptions, platformOptions } from '@/components/onboarding/onboardingStepConfig';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 function BusinessContextPanel({ projectId }: { projectId?: string }) {
+  const { t } = useTranslation();
   const contextQuery = useQuery({
     queryKey: ['projects', projectId, 'ai', 'business-context'],
     queryFn: () => aiApi.businessContext(projectId!),
@@ -132,29 +134,29 @@ function BusinessContextPanel({ projectId }: { projectId?: string }) {
   if (!context || (!analysis && !context.websiteUrl && !context.appStoreUrl && !context.googlePlayUrl)) return null;
   return <Card className="saas-card business-context-settings">
     <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" gap={2}>
-      <Box><Typography variant="h4">Business context</Typography><Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: .5 }}>Information collected by Max for future journeys and campaign content.</Typography></Box>
-      {analysis && <Stack direction="row" alignItems="center" gap={1}><Button type="button" size="small" startIcon={<DownloadRounded />} onClick={downloadAnalysis}>Download</Button><Button type="button" size="small" startIcon={<EditOutlined />} href="/dashboard">Edit analysis</Button></Stack>}
+      <Box><Typography variant="h4">{t('dashboard.settings.businessContext')}</Typography><Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: .5 }}>{t('dashboard.settings.businessContextDescription')}</Typography></Box>
+      {analysis && <Stack direction="row" alignItems="center" gap={1}><Button type="button" size="small" startIcon={<DownloadRounded />} onClick={downloadAnalysis}>{t('dashboard.settings.download')}</Button><Button type="button" size="small" startIcon={<EditOutlined />} href="/dashboard">{t('dashboard.settings.editAnalysis')}</Button></Stack>}
     </Stack>
     <Stack gap={1.25} sx={{ mt: 2 }}>
-      {context.websiteUrl && <Box className="business-context-source"><Typography className="business-context-label">Website</Typography><Typography fontSize="var(--fs-13)">{context.websiteUrl}</Typography></Box>}
-      {(context.appStoreUrl || context.googlePlayUrl) && <Box className="business-context-source"><Typography className="business-context-label">App links</Typography>{context.appStoreUrl && <Typography fontSize="var(--fs-13)"><a href={context.appStoreUrl} target="_blank" rel="noreferrer">App Store <OpenInNewRounded sx={{ fontSize: 13, verticalAlign: 'middle' }} /></a></Typography>}{context.googlePlayUrl && <Typography fontSize="var(--fs-13)"><a href={context.googlePlayUrl} target="_blank" rel="noreferrer">Google Play <OpenInNewRounded sx={{ fontSize: 13, verticalAlign: 'middle' }} /></a></Typography>}</Box>}
-      {analysis && <Box className="business-context-source"><Typography className="business-context-label">Business analysis</Typography><Typography fontSize="var(--fs-13)" sx={{ mt: .5 }}>{analysis.elevatorPitch}</Typography><Button type="button" size="small" sx={{ mt: 1, px: 0, minWidth: 0 }} onClick={() => { trackNamedWebsiteEvent('business_analysis_viewed', { source: 'project_details' }); setAnalysisOpen(true); }}>View more</Button></Box>}
+      {context.websiteUrl && <Box className="business-context-source"><Typography className="business-context-label">{t('dashboard.settings.website')}</Typography><Typography fontSize="var(--fs-13)">{context.websiteUrl}</Typography></Box>}
+      {(context.appStoreUrl || context.googlePlayUrl) && <Box className="business-context-source"><Typography className="business-context-label">{t('dashboard.settings.appLinks')}</Typography>{context.appStoreUrl && <Typography fontSize="var(--fs-13)"><a href={context.appStoreUrl} target="_blank" rel="noreferrer">{t('dashboard.settings.appStore')} <OpenInNewRounded sx={{ fontSize: 13, verticalAlign: 'middle' }} /></a></Typography>}{context.googlePlayUrl && <Typography fontSize="var(--fs-13)"><a href={context.googlePlayUrl} target="_blank" rel="noreferrer">{t('dashboard.settings.googlePlay')} <OpenInNewRounded sx={{ fontSize: 13, verticalAlign: 'middle' }} /></a></Typography>}</Box>}
+      {analysis && <Box className="business-context-source"><Typography className="business-context-label">{t('dashboard.settings.businessAnalysis')}</Typography><Typography fontSize="var(--fs-13)" sx={{ mt: .5 }}>{analysis.elevatorPitch}</Typography><Button type="button" size="small" sx={{ mt: 1, px: 0, minWidth: 0 }} onClick={() => { trackNamedWebsiteEvent('business_analysis_viewed', { source: 'project_details' }); setAnalysisOpen(true); }}>{t('dashboard.settings.viewMore')}</Button></Box>}
       {analysis && <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.25}>
-        <Box className="business-context-source" sx={{ flex: 1 }}><Typography className="business-context-label">Products</Typography><Typography fontSize="var(--fs-13)" sx={{ mt: .5 }}>{products.length ? products.join(' · ') : 'Not configured yet'}</Typography></Box>
-        <Box className="business-context-source" sx={{ flex: 1 }}><Typography className="business-context-label">Channels</Typography><Typography fontSize="var(--fs-13)" sx={{ mt: .5 }}>{channels.length ? channels.join(' · ') : 'Not configured yet'}</Typography></Box>
+        <Box className="business-context-source" sx={{ flex: 1 }}><Typography className="business-context-label">{t('dashboard.settings.products')}</Typography><Typography fontSize="var(--fs-13)" sx={{ mt: .5 }}>{products.length ? products.join(' · ') : t('dashboard.settings.notConfigured')}</Typography></Box>
+        <Box className="business-context-source" sx={{ flex: 1 }}><Typography className="business-context-label">{t('dashboard.settings.channels')}</Typography><Typography fontSize="var(--fs-13)" sx={{ mt: .5 }}>{channels.length ? channels.join(' · ') : t('dashboard.settings.notConfigured')}</Typography></Box>
       </Stack>}
     </Stack>
-    {analysis && <Dialog open={analysisOpen} onClose={() => setAnalysisOpen(false)} maxWidth="md" fullWidth><DialogTitle sx={{ borderBottom: '1px solid #eeeaf3', pb: 1.5 }}><Stack direction="row" alignItems="center" justifyContent="space-between" gap={2}><Typography component="span" variant="h6" fontWeight={600}>Business analysis</Typography><Button type="button" size="small" startIcon={<DownloadRounded />} onClick={downloadAnalysis}>Download PDF</Button></Stack></DialogTitle><DialogContent dividers sx={{ bgcolor: '#fbfaff' }}><Stack gap={1.25} sx={{ py: .5 }}>
-      <Box className="business-analysis-dialog-section"><Typography className="business-context-label">30-second elevator pitch</Typography><Typography fontSize="var(--fs-14)" lineHeight={1.7}>{analysis.elevatorPitch}</Typography></Box>
-      <Box className="business-analysis-dialog-section"><Typography className="business-context-label">Business model</Typography><Typography fontSize="var(--fs-14)" lineHeight={1.7}><strong>{analysis.businessModel.classification}</strong> — {analysis.businessModel.reasoning}</Typography></Box>
+    {analysis && <Dialog open={analysisOpen} onClose={() => setAnalysisOpen(false)} maxWidth="md" fullWidth><DialogTitle sx={{ borderBottom: '1px solid #eeeaf3', pb: 1.5 }}><Stack direction="row" alignItems="center" justifyContent="space-between" gap={2}><Typography component="span" variant="h6" fontWeight={600}>{t('dashboard.settings.businessAnalysis')}</Typography><Button type="button" size="small" startIcon={<DownloadRounded />} onClick={downloadAnalysis}>{t('dashboard.settings.downloadPdf')}</Button></Stack></DialogTitle><DialogContent dividers sx={{ bgcolor: '#fbfaff' }}><Stack gap={1.25} sx={{ py: .5 }}>
+      <Box className="business-analysis-dialog-section"><Typography className="business-context-label">{t('dashboard.settings.businessAnalysisPitch')}</Typography><Typography fontSize="var(--fs-14)" lineHeight={1.7}>{analysis.elevatorPitch}</Typography></Box>
+      <Box className="business-analysis-dialog-section"><Typography className="business-context-label">{t('dashboard.settings.businessProfile')}</Typography><Typography fontSize="var(--fs-14)" lineHeight={1.7}><strong>{analysis.businessModel.classification}</strong> — {analysis.businessModel.reasoning}</Typography></Box>
       <Box className="business-analysis-dialog-section"><Typography className="business-context-label">Business/product stage</Typography><Typography fontSize="var(--fs-14)" lineHeight={1.7}><strong>{analysis.businessStage.classification}</strong> — {analysis.businessStage.reasoning}</Typography></Box>
       <Box className="business-analysis-dialog-section"><Typography className="business-context-label">Core product or service</Typography><Typography fontSize="var(--fs-14)" lineHeight={1.7}>{analysis.coreProductOrService}</Typography></Box>
-      <Box className="business-analysis-dialog-section"><Typography className="business-context-label">Ideal customer profile</Typography>{Object.entries(analysis.idealCustomerProfile).map(([key, value]) => <Typography key={key} fontSize="var(--fs-14)" lineHeight={1.7}><strong>{humanize(key)}:</strong> {value}</Typography>)}</Box>
-      <Box className="business-analysis-dialog-section"><Typography className="business-context-label">ICP pain points</Typography>{Object.entries(analysis.icpPainPoints).map(([key, values]) => <Box key={key} sx={{ mt: .75 }}><Typography className="business-context-sub-label">{humanize(key)}</Typography>{Array.isArray(values) && values.map((value) => <Typography key={value} className="business-analysis-bullet" fontSize="var(--fs-14)">{value}</Typography>)}</Box>)}</Box>
-      <Box className="business-analysis-dialog-section"><Typography className="business-context-label">Customer goals</Typography>{analysis.customerGoals.map((value) => <Typography key={value} className="business-analysis-bullet" fontSize="var(--fs-14)">{value}</Typography>)}</Box>
-      <Box className="business-analysis-dialog-section"><Typography className="business-context-label">Value proposition</Typography>{analysis.valueProposition.map((value) => <Typography key={value} className="business-analysis-bullet" fontSize="var(--fs-14)">{value}</Typography>)}</Box>
-      <Box className="business-analysis-dialog-section"><Typography className="business-context-label">Objections and barriers</Typography>{analysis.objectionsAndBarriers.map((value) => <Typography key={value} className="business-analysis-bullet" fontSize="var(--fs-14)">{value}</Typography>)}</Box>
-      <Box className="business-analysis-dialog-section"><Typography className="business-context-label">Messaging recommendations</Typography>{Object.entries(analysis.messagingRecommendations).map(([key, values]) => <Box key={key} sx={{ mt: .75 }}><Typography className="business-context-sub-label">{humanize(key)}</Typography>{values.map((value) => <Typography key={value} className="business-analysis-bullet" fontSize="var(--fs-14)">{value}</Typography>)}</Box>)}</Box>
+      <Box className="business-analysis-dialog-section"><Typography className="business-context-label">{t('dashboard.settings.idealCustomerProfile')}</Typography>{Object.entries(analysis.idealCustomerProfile).map(([key, value]) => <Typography key={key} fontSize="var(--fs-14)" lineHeight={1.7}><strong>{humanize(key)}:</strong> {value}</Typography>)}</Box>
+      <Box className="business-analysis-dialog-section"><Typography className="business-context-label">{t('dashboard.settings.painPoints')}</Typography>{Object.entries(analysis.icpPainPoints).map(([key, values]) => <Box key={key} sx={{ mt: .75 }}><Typography className="business-context-sub-label">{humanize(key)}</Typography>{Array.isArray(values) && values.map((value) => <Typography key={value} className="business-analysis-bullet" fontSize="var(--fs-14)">{value}</Typography>)}</Box>)}</Box>
+      <Box className="business-analysis-dialog-section"><Typography className="business-context-label">{t('dashboard.settings.customerGoals')}</Typography>{analysis.customerGoals.map((value) => <Typography key={value} className="business-analysis-bullet" fontSize="var(--fs-14)">{value}</Typography>)}</Box>
+      <Box className="business-analysis-dialog-section"><Typography className="business-context-label">{t('dashboard.settings.valueProposition')}</Typography>{analysis.valueProposition.map((value) => <Typography key={value} className="business-analysis-bullet" fontSize="var(--fs-14)">{value}</Typography>)}</Box>
+      <Box className="business-analysis-dialog-section"><Typography className="business-context-label">{t('dashboard.settings.objections')}</Typography>{analysis.objectionsAndBarriers.map((value) => <Typography key={value} className="business-analysis-bullet" fontSize="var(--fs-14)">{value}</Typography>)}</Box>
+      <Box className="business-analysis-dialog-section"><Typography className="business-context-label">{t('dashboard.settings.messaging')}</Typography>{Object.entries(analysis.messagingRecommendations).map(([key, values]) => <Box key={key} sx={{ mt: .75 }}><Typography className="business-context-sub-label">{humanize(key)}</Typography>{values.map((value) => <Typography key={value} className="business-analysis-bullet" fontSize="var(--fs-14)">{value}</Typography>)}</Box>)}</Box>
     </Stack></DialogContent></Dialog>}
   </Card>;
 }
@@ -162,6 +164,7 @@ function BusinessContextPanel({ projectId }: { projectId?: string }) {
 /** Identity and environment for the active Project. */
 export default function ProjectDetailsPanel({ showHeading = true, showProjectFields = true, showBusinessContext = true }: { showHeading?: boolean; showProjectFields?: boolean; showBusinessContext?: boolean } = {}) {
   const { active } = useActiveProject();
+  const { t } = useTranslation();
   const { data: project, isPending } = useProject(active?.id);
   const updateProject = useUpdateProject(active?.id);
 
@@ -220,23 +223,23 @@ export default function ProjectDetailsPanel({ showHeading = true, showProjectFie
       trackNamedWebsiteEvent('project_details_update_succeeded', { project_id: active?.id, has_logo: Boolean(logoFile), has_description: Boolean(description.trim()) });
     } catch (cause) {
       trackNamedWebsiteEvent('project_details_update_failed', { project_id: active?.id, error_category: analyticsErrorCategory(cause) });
-      setError((cause as ApiError).message ?? 'Could not save. Please try again.');
+    setError((cause as ApiError).message ?? t('dashboard.settings.errors.save'));
     }
   };
 
   return (
     <Stack gap={2.5}>
       {showHeading && <Box>
-        <Typography variant="h3">Project details</Typography>
-        <Typography color="text.secondary" fontSize="var(--fs-12)">Basic identity and environment settings for the active Project.</Typography>
+      <Typography variant="h3">{t('dashboard.settings.projectDetails')}</Typography>
+      <Typography color="text.secondary" fontSize="var(--fs-12)">{t('dashboard.settings.projectDetailsDescription')}</Typography>
       </Box>}
       {showProjectFields && <Card className="saas-card">
         <Box component="form" onSubmit={submit}>
           <Stack gap={3}>
             {error && <Alert severity="error">{error}</Alert>}
-            {saved && <Alert severity="success">Project updated.</Alert>}
+            {saved && <Alert severity="success">{t('dashboard.settings.projectUpdated')}</Alert>}
             {project && !canEdit && (
-              <Alert severity="info">Your role on this Project does not allow changing these settings.</Alert>
+              <Alert severity="info">{t('dashboard.settings.roleNotAllowed')}</Alert>
             )}
 
             {isPending ? (
@@ -248,10 +251,10 @@ export default function ProjectDetailsPanel({ showHeading = true, showProjectFie
               </>
             ) : (
               <>
-            <TextField label="Project name" value={name} onChange={(e) => setName(e.target.value)} disabled={disabled} />
+            <TextField label={t('dashboard.settings.projectName')} value={name} onChange={(e) => setName(e.target.value)} disabled={disabled} />
             {/* The slug is assigned at creation and is not editable. */}
             <Stack direction="row" gap={1} alignItems="center">
-              <TextField label="Project ID" value={project?.slug ?? ''} fullWidth InputProps={{ readOnly: true }} />
+              <TextField label={t('dashboard.settings.projectId')} value={project?.slug ?? ''} fullWidth InputProps={{ readOnly: true }} />
               <Button
                 startIcon={<ContentCopyRounded />}
                 disabled={!project?.slug}
@@ -264,23 +267,23 @@ export default function ProjectDetailsPanel({ showHeading = true, showProjectFie
                   } catch (cause) { trackNamedWebsiteEvent('project_id_copy_failed', { project_id: active?.id, error_category: analyticsErrorCategory(cause) }); }
                 }}
               >
-                {idCopied ? 'Copied' : 'Copy'}
+                {idCopied ? t('dashboard.settings.copied') : t('dashboard.settings.copy')}
               </Button>
             </Stack>
-            <TextField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} disabled={disabled} multiline minRows={3} />
+            <TextField label={t('dashboard.settings.descriptionLabel')} value={description} onChange={(e) => setDescription(e.target.value)} disabled={disabled} multiline minRows={3} />
             <Stack gap={1}>
-              <Typography fontWeight={600} fontSize="var(--fs-13)">Project logo</Typography>
-              <Typography color="text.secondary" fontSize="var(--fs-12)">Upload a logo for the project avatar and future email branding.</Typography>
+              <Typography fontWeight={600} fontSize="var(--fs-13)">{t('dashboard.settings.projectLogo')}</Typography>
+              <Typography color="text.secondary" fontSize="var(--fs-12)">{t('dashboard.settings.projectLogoDescription')}</Typography>
               <Stack direction="row" alignItems="center" gap={1.5}>
-                {(logoPreviewUrl || project?.logoUrl) && <Box component="img" src={logoPreviewUrl ?? project?.logoUrl ?? undefined} alt={logoPreviewUrl ? 'Selected project logo preview' : 'Current project logo'} sx={{ width: 48, height: 48, borderRadius: 2, objectFit: 'cover', border: '1px solid #eeeaf3' }} />}
+                {(logoPreviewUrl || project?.logoUrl) && <Box component="img" src={logoPreviewUrl ?? project?.logoUrl ?? undefined} alt={logoPreviewUrl ? t('dashboard.settings.selectedLogoPreview') : t('dashboard.settings.currentProjectLogo')} sx={{ width: 48, height: 48, borderRadius: 2, objectFit: 'cover', border: '1px solid #eeeaf3' }} />}
                 <Button component="label" variant="outlined" disabled={disabled}>
-                  {logoFile ? logoFile.name : project?.logoUrl ? 'Replace logo' : 'Choose logo'}
+                  {logoFile ? logoFile.name : project?.logoUrl ? t('dashboard.settings.replaceLogo') : t('dashboard.settings.chooseLogo')}
                   <input hidden type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={(event) => { const selected = event.target.files?.[0] ?? null; setLogoFile(selected); trackNamedWebsiteEvent('project_logo_selected', { file_selected: Boolean(selected), file_type: selected?.type.split('/')[1] ?? 'none' }); }} />
                 </Button>
               </Stack>
             </Stack>
             <SubmitButton type="submit" variant="contained" pending={updateProject.isPending} disabled={disabled || !name.trim()} sx={{ alignSelf: 'flex-start' }}>
-              Save changes
+              {t('dashboard.settings.saveChanges')}
             </SubmitButton>
             {showBusinessContext && <BusinessContextPanel projectId={active?.id} />}
               </>

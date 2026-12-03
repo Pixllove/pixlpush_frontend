@@ -1,6 +1,5 @@
 import { notFound } from 'next/navigation';
-import DashboardFrame from '@/components/dashboard/DashboardFrame';
-import IntegrationPanel from '@/components/dashboard/IntegrationPanel';
+import IntegrationScreen from '@/components/dashboard/IntegrationPage';
 import { CATALOG, isIntegration } from '@/components/integrations/catalog';
 
 type Props = { params: { provider: string } };
@@ -16,10 +15,5 @@ export function generateStaticParams() {
 
 export default function IntegrationPage({ params }: Props) {
   if (!isIntegration(params.provider)) notFound();
-  const { name, description } = CATALOG[params.provider];
-  return (
-    <DashboardFrame requiresProject active="Integrations" title={name} description={description}>
-      <IntegrationPanel provider={params.provider} />
-    </DashboardFrame>
-  );
+  return <IntegrationScreen provider={params.provider} />;
 }

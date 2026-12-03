@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Skeleton, Stack, Switch, Typography } from "@mui/material";
 import { emailApi } from "@/lib/projects/api";
+import { emailLanguageName, useEmailText } from "./emailI18n";
 
 export const EMAIL_LANGUAGE_NAMES: Record<string, string> = {
   en: "English",
@@ -38,6 +39,7 @@ export default function EmailLanguageSettings({
   dark?: boolean;
   onNotice: (message: string) => void;
 }) {
+  const { german, et } = useEmailText();
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
   const languagesQuery = useQuery({
@@ -63,9 +65,9 @@ export default function EmailLanguageSettings({
         defaultLanguageEnabled: result.enabled,
         defaultLanguage: result.defaultLanguage,
       }));
-      onNotice(enabled ? `Default language set to ${languageName(currentLanguage)}` : "Default language disabled");
+      onNotice(enabled ? `${et("Default language set to")} ${emailLanguageName(currentLanguage, german)}` : et("Default language disabled"));
     } catch (error) {
-      onNotice((error as { message?: string })?.message || "Could not update the default language.");
+      onNotice((error as { message?: string })?.message || et("Could not update the default language."));
     } finally {
       setSaving(false);
     }
@@ -75,9 +77,9 @@ export default function EmailLanguageSettings({
     <Stack className="email-language-settings" gap={1.2}>
       <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
         <div>
-          <Typography fontWeight={600} color={textColor}>Default creation language</Typography>
+      <Typography fontWeight={600} color={textColor}>{et("Default creation language")}</Typography>
           <Typography fontSize="var(--fs-12)" color={secondaryColor} sx={{ mt: 0.5 }}>
-            Skip the language chooser for new emails when this is on.
+            {et("Skip the language chooser for new emails when this is on.")}
           </Typography>
         </div>
         {languagesQuery.isLoading ? <Skeleton variant="rounded" width={48} height={28} /> : (
@@ -85,13 +87,13 @@ export default function EmailLanguageSettings({
         )}
       </Stack>
       <Stack direction="row" justifyContent="space-between" className="email-language-saved-row">
-        <Typography fontSize="var(--fs-12)" color={secondaryColor}>Saved language</Typography>
-        {languagesQuery.isLoading ? <Skeleton width={70} /> : <Typography fontWeight={600} color={textColor}>{languageName(settings?.defaultLanguage)}</Typography>}
+        <Typography fontSize="var(--fs-12)" color={secondaryColor}>{et("Saved language")}</Typography>
+        {languagesQuery.isLoading ? <Skeleton width={70} /> : <Typography fontWeight={600} color={textColor}>{emailLanguageName(settings?.defaultLanguage ?? "en", german)}</Typography>}
       </Stack>
       <Typography fontSize="var(--fs-12)" color={secondaryColor}>
         {settings?.defaultLanguageEnabled
-          ? `New editors will open in ${languageName(settings.defaultLanguage)}.`
-          : "The language chooser will appear for each new email."}
+          ? `${et("New editors will open in")} ${emailLanguageName(settings.defaultLanguage ?? "en", german)}.`
+          : et("The language chooser will appear for each new email.")}
       </Typography>
     </Stack>
   );

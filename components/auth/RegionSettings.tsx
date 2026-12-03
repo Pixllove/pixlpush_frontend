@@ -9,6 +9,7 @@ import { useLocalPricing } from '@/hooks/use-local-pricing';
 import { authApi, authKeys } from '@/lib/auth/api';
 import { canonicalZone, countryTimezones, getDeviceTimezone, modernZone, offsetLabel, primaryTimezone, setTimezoneOverride, zoneInCountry } from '@/lib/timezone';
 import { analyticsErrorCategory, trackNamedWebsiteEvent, trackProfileAction } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 /** ISO 3166-1 alpha-2 codes; names come from the browser in the viewer's language. */
 const COUNTRY_CODES = (
@@ -27,11 +28,11 @@ const MODERN_CITY: Record<string, string> = { Calcutta: 'Kolkata', Kiev: 'Kyiv',
 interface Country { code: string; name: string }
 interface Zone { id: string; city: string; region: string; offset: string; minutes: number }
 
-function useCountries(): Country[] {
+function useCountries(language: string): Country[] {
   return useMemo(() => {
-    const names = new Intl.DisplayNames(undefined, { type: 'region' });
-    return COUNTRY_CODES.map((code) => ({ code, name: names.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name));
-  }, []);
+    const names = new Intl.DisplayNames(language, { type: 'region' });
+    return COUNTRY_CODES.map((code) => ({ code, name: names.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name, language));
+  }, [language]);
 }
 
 const minutesOf = (offset: string) => {
@@ -59,12 +60,12 @@ function useZones(): Zone[] {
 const zoneLabel = (zone: Zone) => `(${zone.offset}) ${zone.city}`;
 
 /** Live clock in a zone, refreshed every 30 seconds. */
-function useClock(timeZone: string | null) {
+function useClock(timeZone: string | null, language: string) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(id); }, []);
   if (!timeZone) return null;
   try {
-    return new Intl.DateTimeFormat(undefined, { timeZone, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(now);
+    return new Intl.DateTimeFormat(language, { timeZone, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(now);
   } catch { return null; }
 }
 
@@ -75,10 +76,11 @@ function useClock(timeZone: string | null) {
  * (and says so), and a mismatch is never left silent.
  */
 export default function RegionSettings() {
+  const { language, t } = useTranslation();
   const { account, isLoading } = useCurrentUser();
   const detectedCountry = useLocalPricing().data?.country ?? null;
   const queryClient = useQueryClient();
-  const countries = useCountries();
+  const countries = useCountries(language);
   const zones = useZones();
   const device = canonicalZone(getDeviceTimezone());
 
@@ -100,7 +102,7 @@ export default function RegionSettings() {
   const inCountry = useMemo(() => new Set(countryTimezones(shownCountry)), [shownCountry]);
 
   const effectiveZone = auto ? device : zone;
-  const clock = useClock(effectiveZone);
+  const clock = useClock(effectiveZone, language);
   const zoneOf = (id: string | null) => (id ? zones.find((z) => z.id === canonicalZone(id)) ?? toZone(id, new Date()) : null);
   // Automatic zone, but the device is outside the chosen country: say so and offer the country's time.
   const mismatch = auto && shownCountry && !zoneInCountry(device, shownCountry) ? primaryTimezone(shownCountry) : null;
@@ -116,7 +118,11 @@ export default function RegionSettings() {
     if (!main) return;
     setAuto(false); setZone(main);
     const many = countryTimezones(code).length > 1;
-    setNotice(`Time zone set to ${countryName(code)} (${zoneLabel(zoneOf(main)!)}).${many ? ` ${countryName(code)} has several time zones: pick yours below.` : ''} Turn on “Set time zone automatically” to follow this device instead.`);
+    setNotice(t('dashboard.account.timeZoneSetNotice', {
+      country: countryName(code),
+      zone: zoneLabel(zoneOf(main)!),
+      multiple: many ? ` ${t('dashboard.account.multipleTimeZones', { country: countryName(code) })}` : '',
+    }));
   };
 
   const useCountryTime = () => {
@@ -147,15 +153,15 @@ export default function RegionSettings() {
   const selectedCountry = countries.find((c) => c.code === shownCountry) ?? null;
   const deviceZone = zoneOf(device);
   // The chosen country's zones come first, under the country's name.
-  const groupOf = (option: Zone) => (inCountry.has(option.id) ? `Time zones in ${countryName(shownCountry)}` : option.region);
+  const groupOf = (option: Zone) => (inCountry.has(option.id) ? t('dashboard.account.timeZonesInCountry', { country: countryName(shownCountry) }) : option.region);
   const zoneOptions = useMemo(() => [...zones.filter((z) => inCountry.has(z.id)), ...zones.filter((z) => !inCountry.has(z.id))], [zones, inCountry]);
 
   return (
     <section className="pp-profile-section" aria-labelledby="region-settings-title">
       <div>
-        <Typography variant="h3" id="region-settings-title">Country & time zone</Typography>
+        <Typography variant="h3" id="region-settings-title">{t('dashboard.account.countryTimeZone')}</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>
-          Used to show dates, schedules and reports in your local time across PixlPush.
+          {t('dashboard.account.countryTimeZoneDescription')}
         </Typography>
       </div>
       <Stack gap={2.5} sx={{ minWidth: 0 }}>
@@ -176,8 +182,8 @@ export default function RegionSettings() {
             renderInput={(params) => (
               <TextField
                 {...params}
-                label="Country or region"
-                helperText={suggested ? 'Detected from your location. Save to confirm.' : undefined}
+                label={t('dashboard.account.countryOrRegion')}
+                helperText={suggested ? t('dashboard.account.detectedLocation') : undefined}
                 InputProps={{ ...params.InputProps, startAdornment: selectedCountry ? <Box component="span" aria-hidden sx={{ pl: .5, pr: .25 }}>{flag(selectedCountry.code)}</Box> : <PublicRounded fontSize="small" sx={{ ml: .5, color: 'text.secondary' }} /> }}
               />
             )}
@@ -187,16 +193,16 @@ export default function RegionSettings() {
         <Box>
           <FormControlLabel
             control={<Switch checked={auto} onChange={(event) => { trackNamedWebsiteEvent('profile_timezone_mode_changed', { mode: event.target.checked ? 'automatic' : 'manual' }); setAuto(event.target.checked); setNotice(null); save.reset(); }} />}
-            label="Set time zone automatically"
+            label={t('dashboard.account.setTimeZoneAutomatically')}
           />
           <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ ml: 6, mt: -.5 }}>
-            {auto ? `Follows this device, also when you travel. Now: ${deviceZone ? zoneLabel(deviceZone) : device}.` : 'Dates always use the time zone below, on every device.'}
+            {auto ? t('dashboard.account.followsDevice', { zone: deviceZone ? zoneLabel(deviceZone) : device }) : t('dashboard.account.datesUseTimeZoneBelow')}
           </Typography>
         </Box>
 
         {mismatch && (
-          <Alert severity="warning" data-testid="zone-mismatch" action={<Button color="inherit" size="small" onClick={useCountryTime} sx={{ whiteSpace: 'nowrap' }}>Use {countryName(shownCountry)} time</Button>}>
-            This device is in {deviceZone?.city ?? device} ({deviceZone?.offset}), which is not in {countryName(shownCountry)}.
+          <Alert severity="warning" data-testid="zone-mismatch" action={<Button color="inherit" size="small" onClick={useCountryTime} sx={{ whiteSpace: 'nowrap' }}>{t('dashboard.account.useCountryTime', { country: countryName(shownCountry) })}</Button>}>
+            {t('dashboard.account.deviceNotInCountry', { city: deviceZone?.city ?? device, offset: deviceZone?.offset ?? '', country: countryName(shownCountry) })}
           </Alert>
         )}
         {notice && <Alert severity="info" onClose={() => setNotice(null)} data-testid="zone-notice">{notice}</Alert>}
@@ -222,17 +228,17 @@ export default function RegionSettings() {
               </Box>
             )}
             renderInput={(params) => (
-              <TextField {...params} label="Time zone" placeholder="Search a city or UTC offset"
+              <TextField {...params} label={t('dashboard.account.timeZone')} placeholder={t('dashboard.account.searchCityOrOffset')}
                 InputProps={{ ...params.InputProps, startAdornment: <ScheduleRounded fontSize="small" sx={{ ml: .5, color: 'text.secondary' }} /> }} />
             )}
           />
         )}
 
-        {clock && <Typography color="text.secondary" fontSize="var(--fs-13)" data-testid="local-time">Your local time: <b>{clock}</b></Typography>}
-        {save.isSuccess && <Alert severity="success">Country and time zone saved.</Alert>}
-        {save.isError && <Alert severity="error">{(save.error as { message?: string }).message ?? 'Could not save. Please try again.'}</Alert>}
+        {clock && <Typography color="text.secondary" fontSize="var(--fs-13)" data-testid="local-time">{t('dashboard.account.localTime')} <b>{clock}</b></Typography>}
+        {save.isSuccess && <Alert severity="success">{t('dashboard.account.countryTimeZoneSaved')}</Alert>}
+        {save.isError && <Alert severity="error">{(save.error as { message?: string }).message ?? t('dashboard.account.saveError')}</Alert>}
         <Button variant="contained" data-firebase-button="save_region_preferences" data-firebase-event="save_region_preferences_clicked" data-firebase-section="profile" onClick={() => save.mutate()} disabled={!dirty || save.isPending || (!auto && !zone)} sx={{ alignSelf: 'flex-start' }}>
-          {save.isPending ? 'Saving…' : 'Save changes'}
+          {save.isPending ? t('dashboard.account.saving') : t('dashboard.account.saveChanges')}
         </Button>
       </Stack>
     </section>

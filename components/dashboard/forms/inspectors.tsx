@@ -5,6 +5,7 @@ import { AddRounded, ArrowDownwardRounded, ArrowUpwardRounded, DeleteOutlineRoun
 import { Alert, Box, Button, IconButton, Menu, MenuItem, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import CodeEditor from './CodeEditor';
 import { ColorField, ImageField, InspectorSection, NumberSlider, Segmented, SettingSwitch, StringList, type SegmentOption } from './controls';
+import { useFormText } from './i18n';
 import {
   blockErrors, contrastRatio, fieldTypeLabel, fieldTypes, fonts, isHttpUrl, makeField, moveField, removeField, socialPlatforms, successErrors, updateBlock, updateField,
   type Block, type FormDesign, type FormDraft, type FormField, type SocialPlatform, blockLabel,
@@ -42,13 +43,14 @@ function ContrastWarning({ pairs }: { pairs: Array<[string, string, string]> }) 
 
 /** Drag to choose which part of an image shows, and how far it is zoomed in. */
 function ImageAdjust({ x, y, zoom, onX, onY, onZoom, onReset }: { x: number; y: number; zoom: number; onX: (v: number) => void; onY: (v: number) => void; onZoom: (v: number) => void; onReset: () => void }) {
+  const { german, ft } = useFormText();
   return (
     <Stack gap={1.5} sx={{ p: 1.5, border: '1px solid var(--pp-border)', borderRadius: 2, bgcolor: 'var(--pp-subtle)' }}>
-      <Typography className="pp-form-hint">Drag the sliders to choose which part of the image shows. Zoom in to crop tighter.</Typography>
+      <Typography className="pp-form-hint">{ft('Drag the sliders to choose which part of the image shows. Zoom in to crop tighter.')}</Typography>
       <NumberSlider label="Move left ↔ right" unit="%" min={0} max={100} value={x} onChange={onX} />
       <NumberSlider label="Move up ↕ down" unit="%" min={0} max={100} value={y} onChange={onY} />
       <NumberSlider label="Zoom" unit="%" min={100} max={300} step={5} value={zoom} onChange={onZoom} />
-      {(x !== 50 || y !== 50 || zoom !== 100) && <Button size="small" onClick={onReset} sx={{ alignSelf: 'flex-start', minWidth: 0, minHeight: 0, p: 0, mt: -0.5 }}>Reset image</Button>}
+      {(x !== 50 || y !== 50 || zoom !== 100) && <Button size="small" onClick={onReset} sx={{ alignSelf: 'flex-start', minWidth: 0, minHeight: 0, p: 0, mt: -0.5 }}>{ft('Reset image')}</Button>}
     </Stack>
   );
 }
@@ -56,6 +58,7 @@ function ImageAdjust({ x, y, zoom, onX, onY, onZoom, onReset }: { x: number; y: 
 /* ---------- Style tab: form-level design ---------- */
 
 export function StylePanel({ draft, update, projectId }: { draft: FormDraft; update: Update; projectId: string }) {
+  const { german, ft } = useFormText();
   const d = draft.design;
   const set = <K extends keyof FormDesign>(key: K) => (value: FormDesign[K]) => update((current) => ({ ...current, design: { ...current.design, [key]: value } }), `design.${key}`);
   const usesSidebar = d.layout !== 'plain';
@@ -67,7 +70,7 @@ export function StylePanel({ draft, update, projectId }: { draft: FormDraft; upd
     <Box>
       <InspectorSection title="Type and position">
         {draft.behaviour.modes.every((m) => m === 'inline') ? (
-          <Typography className="pp-form-hint">This form sits inside your page (chosen in “How to use”), so pop-up type and overlay don’t apply.</Typography>
+          <Typography className="pp-form-hint">{ft('This form sits inside your page (chosen in “How to use”), so pop-up type and overlay don’t apply.')}</Typography>
         ) : (
           <>
             <Segmented label="Pop-up type" iconOnly value={d.popupType} onChange={set('popupType')} options={[
@@ -101,7 +104,7 @@ export function StylePanel({ draft, update, projectId }: { draft: FormDraft; upd
             {d.sidebarImage && (
               <>
                 <Segmented label="How the image fills the panel" value={d.sidebarFit} onChange={set('sidebarFit')} options={[{ value: 'fill', label: 'Fill' }, { value: 'fit', label: 'Fit' }]} />
-                <Typography className="pp-form-hint">{d.sidebarFit === 'fill' ? 'The image covers the whole panel and may be cropped.' : 'The whole image is shown; the panel colour fills any gaps.'}</Typography>
+                <Typography className="pp-form-hint">{ft(d.sidebarFit === 'fill' ? 'The image covers the whole panel and may be cropped.' : 'The whole image is shown; the panel colour fills any gaps.')}</Typography>
                 <ImageAdjust x={d.sidebarX} y={d.sidebarY} zoom={d.sidebarZoom} onX={set('sidebarX')} onY={set('sidebarY')} onZoom={set('sidebarZoom')}
                   onReset={() => update((current) => ({ ...current, design: { ...current.design, sidebarX: 50, sidebarY: 50, sidebarZoom: 100 } }))} />
               </>
@@ -119,7 +122,7 @@ export function StylePanel({ draft, update, projectId }: { draft: FormDraft; upd
         {d.backgroundImage && (
           <>
             <Segmented label="How the background sits" value={d.backgroundFit} onChange={set('backgroundFit')} options={[{ value: 'cover', label: 'Fill' }, { value: 'contain', label: 'Fit' }, { value: 'tile', label: 'Tile' }]} />
-            <Typography className="pp-form-hint">{d.backgroundFit === 'cover' ? 'Covers the whole form and may be cropped.' : d.backgroundFit === 'contain' ? 'Shows the whole image; the background colour fills any gaps.' : 'Repeats to fill the form.'}</Typography>
+            <Typography className="pp-form-hint">{ft(d.backgroundFit === 'cover' ? 'Covers the whole form and may be cropped.' : d.backgroundFit === 'contain' ? 'Shows the whole image; the background colour fills any gaps.' : 'Repeats to fill the form.')}</Typography>
             <ImageAdjust x={d.backgroundX} y={d.backgroundY} zoom={d.backgroundZoom} onX={set('backgroundX')} onY={set('backgroundY')} onZoom={set('backgroundZoom')}
               onReset={() => update((current) => ({ ...current, design: { ...current.design, backgroundX: 50, backgroundY: 50, backgroundZoom: 100 } }))} />
           </>
@@ -142,7 +145,7 @@ export function StylePanel({ draft, update, projectId }: { draft: FormDraft; upd
               <ColorField label="Overlay colour" value={d.backdropColor} onChange={set('backdropColor')} />
               <NumberSlider label="Overlay opacity" unit="%" min={0} max={90} value={d.backdropOpacity} onChange={set('backdropOpacity')} />
             </>
-          ) : <Typography className="pp-form-hint">This position has no overlay; the page stays visible.</Typography>}
+          ) : <Typography className="pp-form-hint">{ft('This position has no overlay; the page stays visible.')}</Typography>}
           <SettingSwitch label="Close button" description="Visitors can dismiss the form." checked={d.showClose} onChange={set('showClose')}>
             <ColorField label="Close button colour" value={d.closeColor} onChange={set('closeColor')} />
           </SettingSwitch>
@@ -160,6 +163,7 @@ export type Part = 'design' | 'settings';
  * (text, links, images, dates, items, code); Design holds how it looks (alignment, size, colours, spacing).
  */
 export function BlockInspector({ block, draft, update, projectId, part, bare = false }: { block: Block; draft: FormDraft; update: Update; projectId: string; part: Part; bare?: boolean }) {
+  const { ft } = useFormText();
   const set = (patch: Partial<Block>, key?: string) => update((current) => updateBlock(current, block.id, patch), key && `${block.id}.${key}`);
   const error = blockErrors(block);
   const colorOr = (value: string | undefined, fallback: string) => value ?? fallback;
@@ -169,17 +173,17 @@ export function BlockInspector({ block, draft, update, projectId, part, bare = f
 
   return (
     <Stack gap={2} sx={{ p: bare ? 0 : 2 }}>
-      {settings && error && <Alert severity="warning">{error}</Alert>}
+      {settings && error && <Alert severity="warning">{ft(error)}</Alert>}
 
       {(block.type === 'heading' || block.type === 'text') && (
         <>
-          {settings && !bare && <Typography className="pp-form-hint">Click the text on the form to change it.</Typography>}
+          {settings && !bare && <Typography className="pp-form-hint">{ft('Click the text on the form to change it.')}</Typography>}
           {!settings && <>
           <Segmented label="Alignment" value={block.align ?? 'left'} onChange={(align) => set({ align })} options={alignOptions} />
           <NumberSlider label="Size" unit="px" min={11} max={48} value={block.size ?? (block.type === 'heading' ? 24 : 15)} onChange={(size) => set({ size }, 'size')} />
           <Segmented label="Weight" value={String(block.weight ?? (block.type === 'heading' ? 700 : 400)) as '400' | '600' | '700'} onChange={(weight) => set({ weight: Number(weight) })} options={[{ value: '400', label: 'Regular' }, { value: '600', label: 'Semibold' }, { value: '700', label: 'Bold' }]} />
           <ColorField label="Colour" value={colorOr(block.color, block.type === 'heading' ? d.headingColor : d.textColor)} onChange={(color) => set({ color }, 'color')} />
-          {block.color && <Button size="small" sx={{ alignSelf: 'flex-start' }} onClick={() => set({ color: undefined })}>Use the form&apos;s colour</Button>}
+          {block.color && <Button size="small" sx={{ alignSelf: 'flex-start' }} onClick={() => set({ color: undefined })}>{ft("Use the form’s colour")}</Button>}
           </>}
         </>
       )}
@@ -187,9 +191,9 @@ export function BlockInspector({ block, draft, update, projectId, part, bare = f
       {(block.type === 'image' || block.type === 'imageText') && (settings ? (
         <>
           <ImageField label="Image" value={block.src ?? ''} projectId={projectId} onChange={(src) => set({ src })} />
-          <TextField label="Alt text" helperText="Describes the image for screen readers." value={block.alt ?? ''} onChange={(event) => set({ alt: event.target.value }, 'alt')} />
-          {block.type === 'image' && <TextField label="Link (optional)" placeholder="https://" value={block.href ?? ''} onChange={(event) => set({ href: event.target.value }, 'href')} />}
-          {block.type === 'imageText' && <Typography className="pp-form-hint">Click the text on the form to change it.</Typography>}
+          <TextField label={ft('Alt text')} helperText={ft('Describes the image for screen readers.')} value={block.alt ?? ''} onChange={(event) => set({ alt: event.target.value }, 'alt')} />
+          {block.type === 'image' && <TextField label={ft('Link (optional)')} placeholder="https://" value={block.href ?? ''} onChange={(event) => set({ href: event.target.value }, 'href')} />}
+          {block.type === 'imageText' && <Typography className="pp-form-hint">{ft('Click the text on the form to change it.')}</Typography>}
         </>
       ) : block.type === 'image' ? (
         <>
@@ -205,7 +209,7 @@ export function BlockInspector({ block, draft, update, projectId, part, bare = f
 
       {block.type === 'button' && (settings ? (
         <>
-          <Typography className="pp-form-hint">Click the button on the form to change its text.</Typography>
+          <Typography className="pp-form-hint">{ft('Click the button on the form to change its text.')}</Typography>
           <Segmented label="When clicked" value={block.action ?? 'url'} onChange={(action) => set({ action })} options={[{ value: 'url', label: 'Open a link' }, { value: 'submit', label: 'Submit the form' }]} />
           {block.action !== 'submit' && <TextField label="Link" placeholder="https://" value={block.href ?? ''} onChange={(event) => set({ href: event.target.value }, 'href')} />}
         </>
@@ -319,6 +323,7 @@ const fieldTypeHelp: Record<FormField['type'], string> = {
 
 /** Settings for the signup fields: which inputs there are. Their text and the button text are typed on the form. */
 export function FieldsSettings({ block, draft, update, active = false }: { block: Block; draft: FormDraft; update: Update; active?: boolean }) {
+  const { german, ft } = useFormText();
   const [editing, setEditing] = useState<string | null>(null);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const setField = (field: FormField, patch: Partial<FormField>, key?: string) => update((current) => updateField(current, field.id, patch), key && `${field.id}.${key}`);
@@ -326,40 +331,40 @@ export function FieldsSettings({ block, draft, update, active = false }: { block
   return (
     <Box>
       <InspectorSection title="What people fill in" active={active}>
-        <Typography className="pp-form-hint">The details you ask for. Email is always included. Use <strong>Add field</strong> to ask for more, like a name or phone number.</Typography>
+        <Typography className="pp-form-hint">{german ? <>Die von dir abgefragten Angaben. E-Mail ist immer enthalten. Mit <strong>Feld hinzufügen</strong> kannst du weitere Angaben wie Name oder Telefonnummer abfragen.</> : <>The details you ask for. Email is always included. Use <strong>Add field</strong> to ask for more, like a name or phone number.</>}</Typography>
         <Stack gap={0.5}>
           {draft.fields.map((field, index) => (
             <Box key={field.id} className="pp-form-field-row">
               <Stack direction="row" alignItems="center" gap={0.5}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography noWrap className="pp-form-switch-label">{field.label || fieldTypeLabel[field.type]}{field.required ? ' *' : ''}</Typography>
-                  <Typography className="pp-form-switch-text">{field.type === 'email' ? 'Always included' : fieldTypeLabel[field.type]}</Typography>
+                  <Typography noWrap className="pp-form-switch-label">{field.label || ft(fieldTypeLabel[field.type])}{field.required ? ' *' : ''}</Typography>
+                  <Typography className="pp-form-switch-text">{field.type === 'email' ? ft('Always included') : ft(fieldTypeLabel[field.type])}</Typography>
                 </Box>
-                <Tooltip title="Move up"><span><IconButton aria-label={`Move ${field.label} up`} disabled={index === 0} onClick={() => update((current) => moveField(current, field.id, -1))}><ArrowUpwardRounded fontSize="small" /></IconButton></span></Tooltip>
-                <Tooltip title="Move down"><span><IconButton aria-label={`Move ${field.label} down`} disabled={index === draft.fields.length - 1} onClick={() => update((current) => moveField(current, field.id, 1))}><ArrowDownwardRounded fontSize="small" /></IconButton></span></Tooltip>
-                <Tooltip title={editing === field.id ? 'Close' : 'Edit'}><IconButton aria-label={`Edit ${field.label}`} aria-expanded={editing === field.id} onClick={() => setEditing(editing === field.id ? null : field.id)}><EditOutlined fontSize="small" /></IconButton></Tooltip>
+                <Tooltip title={ft('Move up')}><span><IconButton aria-label={`${ft('Move up')} ${field.label}`} disabled={index === 0} onClick={() => update((current) => moveField(current, field.id, -1))}><ArrowUpwardRounded fontSize="small" /></IconButton></span></Tooltip>
+                <Tooltip title={ft('Move down')}><span><IconButton aria-label={`${ft('Move down')} ${field.label}`} disabled={index === draft.fields.length - 1} onClick={() => update((current) => moveField(current, field.id, 1))}><ArrowDownwardRounded fontSize="small" /></IconButton></span></Tooltip>
+                <Tooltip title={ft(editing === field.id ? 'Close' : 'Edit')}><IconButton aria-label={`${ft('Edit')} ${field.label}`} aria-expanded={editing === field.id} onClick={() => setEditing(editing === field.id ? null : field.id)}><EditOutlined fontSize="small" /></IconButton></Tooltip>
                 {field.type === 'email'
-                  ? <Tooltip title="Every form collects an email, so this field stays."><LockOutlined fontSize="small" sx={{ mx: 1, color: 'text.disabled' }} aria-label="Email is always included" /></Tooltip>
-                  : <Tooltip title="Remove"><IconButton aria-label={`Remove ${field.label}`} onClick={() => update((current) => removeField(current, field.id))}><DeleteOutlineRounded fontSize="small" /></IconButton></Tooltip>}
+                  ? <Tooltip title={ft('Every form collects an email, so this field stays.')}><LockOutlined fontSize="small" sx={{ mx: 1, color: 'text.disabled' }} aria-label={ft('Always included')} /></Tooltip>
+                  : <Tooltip title={ft('Remove')}><IconButton aria-label={`${ft('Remove')} ${field.label}`} onClick={() => update((current) => removeField(current, field.id))}><DeleteOutlineRounded fontSize="small" /></IconButton></Tooltip>}
               </Stack>
               {editing === field.id && (
                 <Stack gap={1.5} sx={{ pt: 1.5 }}>
                   {field.type !== 'email' && (
-                    <TextField select label="Field type" value={field.type} helperText={fieldTypeHelp[field.type]}
+                    <TextField select label={ft('Field type')} value={field.type} helperText={ft(fieldTypeHelp[field.type])}
                       onChange={(event) => {
                         const type = event.target.value as FormField['type'];
                         setField(field, { type, ...(type === 'select' && field.options.length === 0 ? { options: ['Option 1', 'Option 2'] } : {}) });
                       }}>
-                      {fieldTypes.filter((type) => type !== 'email').map((type) => <MenuItem key={type} value={type}>{fieldTypeLabel[type]}</MenuItem>)}
+                      {fieldTypes.filter((type) => type !== 'email').map((type) => <MenuItem key={type} value={type}>{ft(fieldTypeLabel[type])}</MenuItem>)}
                     </TextField>
                   )}
                   {/* Labels and hint text are typed on the form itself; only what can't be seen there is edited here. */}
-                  {(field.type === 'hidden' || (!draft.options.labelsAbove && field.type !== 'checkbox')) && <TextField label="Label" helperText={field.type === 'hidden' ? undefined : 'Labels are hidden on this form, so name the field here.'} value={field.label} onChange={(event) => setField(field, { label: event.target.value }, 'label')} />}
+                  {(field.type === 'hidden' || (!draft.options.labelsAbove && field.type !== 'checkbox')) && <TextField label={ft('Label')} helperText={field.type === 'hidden' ? undefined : ft('Labels are hidden on this form, so name the field here.')} value={field.label} onChange={(event) => setField(field, { label: event.target.value }, 'label')} />}
                   {field.type === 'hidden'
-                    ? <TextField label="Value" value={field.value} onChange={(event) => setField(field, { value: event.target.value }, 'value')} helperText="Saved on every subscriber from this form." />
+                    ? <TextField label={ft('Value')} value={field.value} onChange={(event) => setField(field, { value: event.target.value }, 'value')} helperText={ft('Saved on every subscriber from this form.')} />
                     : field.type === 'select'
                       ? <TextField label="Placeholder" value={field.placeholder} onChange={(event) => setField(field, { placeholder: event.target.value }, 'placeholder')} />
-                      : field.type !== 'checkbox' && field.type !== 'date' && <Typography className="pp-form-hint">Click the field on the form to change its label or hint text.</Typography>}
+                      : field.type !== 'checkbox' && field.type !== 'date' && <Typography className="pp-form-hint">{ft('Click the field on the form to change its label or hint text.')}</Typography>}
                   {field.type === 'select' && <StringList label="Option" items={field.options} addLabel="Add option" onChange={(options) => setField(field, { options }, 'options')} />}
                   {field.type !== 'hidden' && <SettingSwitch label="Required" description={field.type === 'email' ? 'Email is always required.' : undefined} checked={field.required} onChange={(required) => field.type !== 'email' && setField(field, { required })} />}
                 </Stack>
@@ -367,7 +372,7 @@ export function FieldsSettings({ block, draft, update, active = false }: { block
             </Box>
           ))}
         </Stack>
-        <Button variant="outlined" size="small" startIcon={<AddRounded />} sx={{ alignSelf: 'flex-start' }} aria-haspopup="menu" onClick={(event) => setMenu(event.currentTarget)}>Add field</Button>
+        <Button variant="outlined" size="small" startIcon={<AddRounded />} sx={{ alignSelf: 'flex-start' }} aria-haspopup="menu" onClick={(event) => setMenu(event.currentTarget)}>{ft('Add field')}</Button>
         <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)}>
           {fieldTypes.filter((type) => type !== 'email').map((type) => (
             <MenuItem key={type} onClick={() => {
@@ -375,7 +380,7 @@ export function FieldsSettings({ block, draft, update, active = false }: { block
               update((current) => ({ ...current, fields: [...current.fields, field] }));
               setEditing(field.id);
               setMenu(null);
-            }}>{fieldTypeLabel[type]}</MenuItem>
+            }}>{ft(fieldTypeLabel[type])}</MenuItem>
           ))}
         </Menu>
       </InspectorSection>
@@ -385,13 +390,14 @@ export function FieldsSettings({ block, draft, update, active = false }: { block
 
 /** Design for the signup fields: layout, labels and the input and button colours. */
 export function FieldsDesign({ draft, update, active, onMode }: { draft: FormDraft; update: Update; active?: 'inputs' | 'submit' | null; onMode?: (mode: FormDraft['success']['mode']) => void }) {
+  const { german, ft } = useFormText();
   const d = draft.design;
   const set = <K extends keyof FormDesign>(key: K) => (value: FormDesign[K]) => update((current) => ({ ...current, design: { ...current.design, [key]: value } }), `design.${key}`);
   const hint = (text: string) => <Typography className="pp-form-hint">{text}</Typography>;
   return (
     <Box>
       <InspectorSection title="Input boxes" active={active === 'inputs'}>
-        {hint('The boxes people type their details into. Tip: click a box on the form to change its label or hint text.')}
+        {hint(ft('The boxes people type their details into. Tip: click a box on the form to change its label or hint text.'))}
         <Segmented label="Arrange boxes" value={d.display} onChange={set('display')} options={[{ value: 'stacked', label: 'One under another' }, { value: 'horizontal', label: 'Side by side' }]} />
         <SettingSwitch label="Show a title above each box" description="Off: the title shows inside the empty box instead." checked={draft.options.labelsAbove} onChange={(labelsAbove) => update((current) => ({ ...current, options: { ...current.options, labelsAbove } }))} />
         {draft.options.labelsAbove && <Segmented label="Title position" value={d.labelAlign} onChange={set('labelAlign')} options={alignOptions} />}
@@ -406,7 +412,7 @@ export function FieldsDesign({ draft, update, active, onMode }: { draft: FormDra
         <Segmented label="Look" value={d.buttonStyle} onChange={set('buttonStyle')} options={[{ value: 'filled', label: 'Solid colour' }, { value: 'outline', label: 'Outline only' }]} />
         {d.display !== 'horizontal'
           ? <Segmented label="Width and position" value={d.buttonAlign} onChange={set('buttonAlign')} options={[{ value: 'full', label: 'Full width' }, { value: 'left', label: 'Left' }, { value: 'center', label: 'Centre' }, { value: 'right', label: 'Right' }]} />
-          : hint('The boxes are side by side, so the button sits at the end of the row.')}
+          : hint(ft('The boxes are side by side, so the button sits at the end of the row.'))}
         <ColorField label={d.buttonStyle === 'outline' ? 'Outline and text colour' : 'Button colour'} value={d.buttonBg} onChange={set('buttonBg')} />
         {d.buttonStyle !== 'outline' && <ColorField label="Text colour" value={d.buttonText} onChange={set('buttonText')} />}
         <NumberSlider label="Text size" unit="px" min={11} max={24} value={d.buttonSize} onChange={set('buttonSize')} />
@@ -420,31 +426,32 @@ export function FieldsDesign({ draft, update, active, onMode }: { draft: FormDra
 /* ---------- Settings tab: everything about the form, always visible ---------- */
 
 export function FormSettings({ draft, update }: { draft: FormDraft; update: Update }) {
+  const { ft } = useFormText();
   const o = draft.options;
   const set = <K extends keyof FormDraft['options']>(key: K, value: FormDraft['options'][K], typing?: string) => update((current) => ({ ...current, options: { ...current.options, [key]: value } }), typing && `options.${typing}`);
   return (
     <Box>
       <InspectorSection title="Name">
-        <TextField label="Form name" value={draft.name} error={!draft.name.trim()} helperText={draft.name.trim() ? 'Only your team sees this name.' : 'Enter a name for the form.'}
+        <TextField label={ft('Form name')} value={draft.name} error={!draft.name.trim()} helperText={draft.name.trim() ? ft('Only your team sees this name.') : ft('Enter a name for the form.')}
           onChange={(event) => update((current) => ({ ...current, name: event.target.value }), 'name')} />
       </InspectorSection>
       <InspectorSection title="Consent and privacy">
         <SettingSwitch label="Privacy policy link" description="Shows a line with a link to your privacy policy." checked={o.privacy.on} onChange={(on) => set('privacy', { ...o.privacy, on })}>
-          <TextField label="Text before the link" value={o.privacy.text} onChange={(event) => set('privacy', { ...o.privacy, text: event.target.value }, 'privacy.text')} />
-          <TextField label="Privacy policy link" placeholder="https://example.com/privacy" value={o.privacy.url} error={o.privacy.on && !isHttpUrl(o.privacy.url)} helperText={o.privacy.on && !isHttpUrl(o.privacy.url) ? 'Enter the full web address, such as https://example.com/privacy.' : ' '} onChange={(event) => set('privacy', { ...o.privacy, url: event.target.value }, 'privacy.url')} />
+          <TextField label={ft('Text before the link')} value={o.privacy.text} onChange={(event) => set('privacy', { ...o.privacy, text: event.target.value }, 'privacy.text')} />
+          <TextField label={ft('Privacy policy link')} placeholder="https://example.com/privacy" value={o.privacy.url} error={o.privacy.on && !isHttpUrl(o.privacy.url)} helperText={o.privacy.on && !isHttpUrl(o.privacy.url) ? ft('Enter the full web address, such as https://example.com/privacy.') : ' '} onChange={(event) => set('privacy', { ...o.privacy, url: event.target.value }, 'privacy.url')} />
         </SettingSwitch>
         <SettingSwitch label="Consent checkbox" description="People must tick it before they can sign up." checked={o.consent.on} onChange={(on) => set('consent', { ...o.consent, on })}>
-          <TextField label="Checkbox text" multiline rows={2} value={o.consent.text} onChange={(event) => set('consent', { ...o.consent, text: event.target.value }, 'consent.text')} />
+          <TextField label={ft('Checkbox text')} multiline rows={2} value={o.consent.text} onChange={(event) => set('consent', { ...o.consent, text: event.target.value }, 'consent.text')} />
         </SettingSwitch>
       </InspectorSection>
       <InspectorSection title="Tag new subscribers">
         <SettingSwitch label="Add a tag" description="Saves the same value on everyone who signs up here, so you can find them later (for example source = spring-sale)." checked={o.hidden.on} onChange={(on) => set('hidden', { ...o.hidden, on })}>
-          <TextField label="Tag name" value={o.hidden.name} onChange={(event) => set('hidden', { ...o.hidden, name: event.target.value }, 'hidden.name')} />
-          <TextField label="Tag value" placeholder="spring-sale" value={o.hidden.value} onChange={(event) => set('hidden', { ...o.hidden, value: event.target.value }, 'hidden.value')} />
+          <TextField label={ft('Tag name')} value={o.hidden.name} onChange={(event) => set('hidden', { ...o.hidden, name: event.target.value }, 'hidden.name')} />
+          <TextField label={ft('Tag value')} placeholder="spring-sale" value={o.hidden.value} onChange={(event) => set('hidden', { ...o.hidden, value: event.target.value }, 'hidden.value')} />
         </SettingSwitch>
       </InspectorSection>
       <InspectorSection title="Spam protection" defaultExpanded={false}>
-        <Typography color="text.secondary" fontSize="var(--fs-13)">Always on. A hidden check and request limits stop bots; you don’t need to set anything up.</Typography>
+        <Typography color="text.secondary" fontSize="var(--fs-13)">{ft('Always on. A hidden check and request limits stop bots; you don’t need to set anything up.')}</Typography>
       </InspectorSection>
     </Box>
   );
@@ -454,6 +461,7 @@ export function FormSettings({ draft, update }: { draft: FormDraft; update: Upda
 
 /** What clicking Subscribe does: show the success message, or send people to a page. Shown on the button and on Success. */
 function AfterSubscribe({ draft, update, onMode }: { draft: FormDraft; update: Update; onMode?: (mode: FormDraft['success']['mode']) => void }) {
+  const { ft } = useFormText();
   const s = draft.success;
   const set = (patch: Partial<FormDraft['success']>, key?: string) => update((current) => ({ ...current, success: { ...current.success, ...patch } }), key && `success.${key}`);
   // Only complain once they have typed something: an empty "https://" is just the starting point.
@@ -462,8 +470,8 @@ function AfterSubscribe({ draft, update, onMode }: { draft: FormDraft; update: U
     <>
       <Segmented label="After someone subscribes" value={s.mode} onChange={(mode) => { set({ mode, chosen: true }); onMode?.(mode); }} options={[{ value: 'message', label: 'Show message' }, { value: 'redirect', label: 'Redirect' }]} />
       {s.mode === 'redirect'
-        ? <TextField label="Page to send people to" placeholder="https://example.com/thank-you" value={s.redirectUrl === 'https://' ? '' : s.redirectUrl} error={Boolean(error)} helperText={error ?? 'People go here after joining. Leave it blank to show your success page instead.'} onChange={(event) => set({ redirectUrl: event.target.value.trim() }, 'redirectUrl')} />
-        : hint('People will see your success page after joining. Edit its content under Design or click the preview.')}
+        ? <TextField label={ft('Page to send people to')} placeholder="https://example.com/thank-you" value={s.redirectUrl === 'https://' ? '' : s.redirectUrl} error={Boolean(error)} helperText={error ?? ft('People go here after joining. Leave it blank to show your success page instead.')} onChange={(event) => set({ redirectUrl: event.target.value.trim() }, 'redirectUrl')} />
+        : hint(ft('People will see your success page after joining. Edit its content under Design or click the preview.'))}
     </>
   );
 }
@@ -480,26 +488,27 @@ export function SuccessInspector({ draft, update, onMode }: { draft: FormDraft; 
 
 /** Controls only for the success page. The optional image reuses the image already chosen for the form. */
 export function SuccessDesignInspector({ draft, update }: { draft: FormDraft; update: Update }) {
+  const { ft } = useFormText();
   const s = draft.success;
   const set = <K extends keyof FormDraft['success']>(key: K, value: FormDraft['success'][K]) => update((current) => ({ ...current, success: { ...current.success, [key]: value } }), `success.${String(key)}`);
   const buttonError = successErrors(s).buttonUrl;
   if (s.mode === 'redirect') {
-    return <Typography className="pp-form-hint">Your success page is hidden while “Redirect” is selected. Choose “Show message” under Settings to design it.</Typography>;
+    return <Typography className="pp-form-hint">{ft('Your success page is hidden while “Redirect” is selected. Choose “Show message” under Settings to design it.')}</Typography>;
   }
   return (
     <Box>
       <InspectorSection title="Message content">
-        <Typography className="pp-form-hint">Edit the text here or click it in the preview.</Typography>
-        <TextField label="Heading" value={s.heading} onChange={(event) => set('heading', event.target.value)} />
-        <TextField label="Message" multiline rows={3} value={s.text} onChange={(event) => set('text', event.target.value)} />
-        <TextField label="Discount code (optional)" value={s.coupon} onChange={(event) => set('coupon', event.target.value.toUpperCase())} helperText="Shown in a box people can copy." />
-        <TextField label="Button text (optional)" value={s.buttonLabel} onChange={(event) => set('buttonLabel', event.target.value)} />
-        {s.buttonLabel.trim() && <TextField label="Button link" placeholder="https://" value={s.buttonUrl} error={Boolean(buttonError)} helperText={buttonError ?? 'Where this button takes people.'} onChange={(event) => set('buttonUrl', event.target.value)} />}
+        <Typography className="pp-form-hint">{ft('Edit the text here or click it in the preview.')}</Typography>
+        <TextField label={ft('Heading')} value={s.heading} onChange={(event) => set('heading', event.target.value)} />
+        <TextField label={ft('Message')} multiline rows={3} value={s.text} onChange={(event) => set('text', event.target.value)} />
+        <TextField label={ft('Discount code (optional)')} value={s.coupon} onChange={(event) => set('coupon', event.target.value.toUpperCase())} helperText={ft('Shown in a box people can copy.')} />
+        <TextField label={ft('Button text (optional)')} value={s.buttonLabel} onChange={(event) => set('buttonLabel', event.target.value)} />
+        {s.buttonLabel.trim() && <TextField label={ft('Button link')} placeholder="https://" value={s.buttonUrl} error={Boolean(buttonError)} helperText={buttonError ?? ft('Where this button takes people.')} onChange={(event) => set('buttonUrl', event.target.value)} />}
       </InspectorSection>
       <InspectorSection title="Layout and image" defaultExpanded={false}>
         <NumberSlider label="Success page width" unit="px" min={280} max={960} step={10} value={s.width ?? draft.design.width} onChange={(width) => set('width', width)} />
         <SettingSwitch label="Show close button" description="Let people close the popup from this page." checked={s.showClose ?? draft.design.showClose} onChange={(showClose) => set('showClose', showClose)} />
-        <SettingSwitch label="Show image on success page" description={draft.design.sidebarImage ? 'Uses the image chosen in Form → Design.' : 'Add an image in Form → Design first, then choose whether it appears here.'} checked={s.showImage} onChange={(showImage) => set('showImage', showImage)} />
+        <SettingSwitch label="Show image on success page" description={draft.design.sidebarImage ? ft('Uses the image chosen in Form → Design.') : ft('Add an image in Form → Design first, then choose whether it appears here.')} checked={s.showImage} onChange={(showImage) => set('showImage', showImage)} />
       </InspectorSection>
       <InspectorSection title="Colours" defaultExpanded={false}>
         <ColorField label="Background colour" value={s.background ?? draft.design.background} onChange={(background) => set('background', background)} />

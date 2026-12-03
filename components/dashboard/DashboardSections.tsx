@@ -115,6 +115,8 @@ import EmptyState, { listEmpty } from "./EmptyState";
 import HomeCommandCenter from "./HomeCommandCenter";
 import PremiumWorkspaceTabs from "./PremiumWorkspaceTabs";
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from "@/lib/analytics/events";
+import { useTranslation } from "@/components/i18n/LanguageProvider";
+import { pushText } from "@/components/dashboard/pushI18n";
 
 const safeFormAudienceReturnTo = (value: string | null) =>
   value && /^\/dashboard\/forms\/[^/?]+\/edit\?step=audience$/.test(value) ? value : null;
@@ -130,6 +132,22 @@ const userFilterOptions: Array<{ value: UserListFilter; label: string }> = [
   { value: "billable", label: "Billable users" },
   { value: "unreachable", label: "Unreachable users" },
 ];
+
+function localizedUserFilterLabel(value: UserListFilter, german: boolean) {
+  if (!german) return userFilterOptions.find((option) => option.value === value)?.label ?? value;
+  const labels: Record<UserListFilter, string> = {
+    all: "Alle Nutzer",
+    "email-subscribed": "E-Mail abonniert",
+    "email-unsubscribed": "E-Mail abbestellt",
+    "email-bounced": "E-Mail unzustellbar",
+    "email-spam": "E-Mail-Spam-Beschwerden",
+    "push-enabled": "Push aktiviert",
+    "push-unavailable": "Push nicht verfügbar",
+    billable: "Abrechenbare Nutzer",
+    unreachable: "Nicht erreichbare Nutzer",
+  };
+  return labels[value];
+}
 
 function userFilterCount(stats: UserStats | undefined, filter: UserListFilter) {
   if (!stats) return undefined;
@@ -193,6 +211,8 @@ export function StatCard({
 }
 
 export function UsersPageDescription() {
+  const { language } = useTranslation();
+  const german = language === "de";
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab");
 
@@ -200,7 +220,9 @@ export function UsersPageDescription() {
   const hidden = tab === "segments" || tab === "groups";
   return (
     <span style={{ visibility: hidden ? "hidden" : undefined }} aria-hidden={hidden || undefined}>
-      Manage your users, review lifecycle segments and activity, or group users into targeted audience groups.
+      {german
+        ? "Verwalte deine Nutzer, überprüfe Lifecycle-Segmente und Aktivitäten oder gruppiere Nutzer in gezielten Zielgruppen."
+        : "Manage your users, review lifecycle segments and activity, or group users into targeted audience groups."}
     </span>
   );
 }
@@ -766,6 +788,8 @@ function SourceBadges({ sources }: { sources?: UserSource[] }) {
 }
 
 export function UsersSection() {
+  const { language } = useTranslation();
+  const german = language === "de";
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get("tab");
@@ -921,13 +945,13 @@ export function UsersSection() {
   const tabs = [
     {
       id: "users" as const,
-      label: "All users",
+      label: german ? "Alle Nutzer" : "All users",
       icon: PeopleAltRounded,
       count: stats ? stats.total.toLocaleString() : "—",
     },
     {
       id: "segments" as const,
-      label: "Lifecycle segments",
+      label: german ? "Lifecycle-Segmente" : "Lifecycle segments",
       icon: InsightsRounded,
       count: segmentsQuery.data
         ? segmentsQuery.data.length.toLocaleString()
@@ -935,7 +959,7 @@ export function UsersSection() {
     },
     {
       id: "groups" as const,
-      label: "Audience groups",
+      label: german ? "Zielgruppen" : "Audience groups",
       icon: GroupsRounded,
       count: groupsQuery.data ? groupsQuery.data.length.toLocaleString() : "—",
     },
@@ -947,12 +971,21 @@ export function UsersSection() {
   const deleteUsers = useMutation({
     mutationFn: (ids: string[]) => usersApi.deleteImported(active!.id, ids),
     onSuccess: ({ deleted }) => {
-      setDeleteNotice(deleted ? `${deleteUser?.externalUserId || deleteUser?.email || "User"} deleted.` : "This user can't be deleted: it also comes from your app or webhook.");
+      setDeleteNotice(
+        deleted
+          ? german
+            ? `${deleteUser?.externalUserId || deleteUser?.email || "Nutzer"} gelöscht.`
+            : `${deleteUser?.externalUserId || deleteUser?.email || "User"} deleted.`
+          : german
+            ? "Dieser Nutzer kann nicht gelöscht werden: Er stammt auch aus deiner App oder deinem Webhook."
+            : "This user can't be deleted: it also comes from your app or webhook.",
+      );
       setDeleteUser(null);
       queryClient.invalidateQueries({ queryKey: ["projects", "users"] });
     },
   });
-  const formatDate = (value: string | null) => value ? formatUserDateTime(value) : "Never";
+  const formatDate = (value: string | null) =>
+    value ? formatUserDateTime(value) : german ? "Nie" : "Never";
   const handleTabChange = (nextTab: "users" | "segments" | "groups") => {
     trackNamedWebsiteEvent("users_view_changed", { view_name: nextTab });
     setTab(nextTab);
@@ -992,7 +1025,7 @@ export function UsersSection() {
       trackNamedWebsiteEvent("users_export_succeeded", { user_count: all.length, filter: userFilter });
     } catch {
       trackNamedWebsiteEvent("users_export_failed", { filter: userFilter, error_category: "unknown" });
-      setExportError("We couldn't export your users right now. Please try again.");
+      setExportError(german ? "Deine Nutzer konnten gerade nicht exportiert werden. Bitte versuche es erneut." : "We couldn't export your users right now. Please try again.");
     } finally {
       setExporting(false);
     }
@@ -1000,7 +1033,7 @@ export function UsersSection() {
   const userColumns: DataTableColumn<EndUser>[] = [
     {
       key: "externalUserId",
-      label: "User",
+      label: german ? "Nutzer" : "User",
       render: (row) => (
         <Box
           className="user-table-link"
@@ -1015,7 +1048,7 @@ export function UsersSection() {
             {row.externalUserId || row.id}
           </Typography>
           <Typography color="text.secondary" fontSize="var(--fs-12)">
-            {row.name || "Identified user"}
+            {row.name || (german ? "Identifizierter Nutzer" : "Identified user")}
           </Typography>
         </Box>
       ),
@@ -1027,32 +1060,32 @@ export function UsersSection() {
     },
     {
       key: "lifecycleSegment",
-      label: "Lifecycle segment",
+      label: german ? "Lifecycle-Segment" : "Lifecycle segment",
       render: (row) => (
         <Typography fontSize="var(--fs-12)">
-          {row.lifecycleSegment?.name || "No segment"}
+          {row.lifecycleSegment?.name || (german ? "Kein Segment" : "No segment")}
         </Typography>
       ),
     },
     {
       key: "email",
-      label: "Email",
+      label: german ? "E-Mail" : "Email",
       render: (row) => (
         <Typography fontSize="var(--fs-12)">{row.email || "—"}</Typography>
       ),
     },
     {
       key: "lastActiveAt",
-      label: "Last active",
+      label: german ? "Zuletzt aktiv" : "Last active",
       render: (row) => (
         <Typography fontSize="var(--fs-12)">{formatDate(row.lastActiveAt)}</Typography>
       ),
     },
     {
       key: "country",
-      label: "Country",
+      label: german ? "Land" : "Country",
       render: (row) => (
-        <Typography fontSize="var(--fs-12)">{row.country || "Unknown"}</Typography>
+        <Typography fontSize="var(--fs-12)">{row.country || (german ? "Unbekannt" : "Unknown")}</Typography>
       ),
     },
     {
@@ -1086,7 +1119,7 @@ export function UsersSection() {
   const segmentColumns: DataTableColumn<LifecycleSegment>[] = [
     {
       key: "name",
-      label: "Segment",
+      label: german ? "Segment" : "Segment",
       render: (row) => (
         <Box
           className="segment-table-link"
@@ -1107,11 +1140,11 @@ export function UsersSection() {
                 <Typography fontSize="var(--fs-12)" fontWeight={500}>
                   {row.name}
                 </Typography>
-                <Chip label={row.rules?.source === "server" ? "FROM SERVER" : row.rules?.source === "product" ? "SUBSCRIPTION RULES" : "AUTO LIFECYCLE"} size="small" />
+                <Chip label={row.rules?.source === "server" ? (german ? "VOM SERVER" : "FROM SERVER") : row.rules?.source === "product" ? (german ? "ABO-REGELN" : "SUBSCRIPTION RULES") : (german ? "AUTO-LIFECYCLE" : "AUTO LIFECYCLE")} size="small" />
               </Stack>
               <Typography color="text.secondary" fontSize="var(--fs-12)">
                 {row.description ||
-                  (row.rules?.source === "server" ? "Updated by events from your server." : row.rules?.source === "product" ? "Updated from your server's subscription data for the selected products." : "Automatically updated based on user activity.")}
+                  (row.rules?.source === "server" ? (german ? "Durch Ereignisse von deinem Server aktualisiert." : "Updated by events from your server.") : row.rules?.source === "product" ? (german ? "Aus den Abo-Daten deines Servers für die ausgewählten Produkte aktualisiert." : "Updated from your server's subscription data for the selected products.") : (german ? "Automatisch anhand der Nutzeraktivität aktualisiert." : "Automatically updated based on user activity."))}
               </Typography>
             </Box>
           </Stack>
@@ -1120,18 +1153,18 @@ export function UsersSection() {
     },
     {
       key: "updatedAt",
-      label: "Status",
+      label: german ? "Status" : "Status",
       render: (row) => (
         <Typography color="#168c5b" fontSize="var(--fs-12)" fontWeight={500}>
           {row.updatedAt
-            ? `Updated ${formatUserDateTime(row.updatedAt)}`
-            : "Updated automatically"}
+            ? `${german ? "Aktualisiert" : "Updated"} ${formatUserDateTime(row.updatedAt)}`
+            : (german ? "Automatisch aktualisiert" : "Updated automatically")}
         </Typography>
       ),
     },
     {
       key: "share",
-      label: "Share",
+      label: german ? "Anteil" : "Share",
       align: "right",
       render: (row) => (
         <Typography fontSize="var(--fs-12)">
@@ -1143,12 +1176,12 @@ export function UsersSection() {
     },
     {
       key: "userCount",
-      label: "Users",
+      label: german ? "Nutzer" : "Users",
       align: "right",
       render: (row) => (
         <Box className="segment-count">
           <Typography color="text.secondary" fontSize="var(--fs-12)">
-            <GroupsRounded fontSize="inherit" /> Users
+            <GroupsRounded fontSize="inherit" /> {german ? "Nutzer" : "Users"}
           </Typography>
           <strong>
             {(row.userCount ?? row.usersCount ?? 0).toLocaleString()}
@@ -1162,15 +1195,15 @@ export function UsersSection() {
       align: "right",
       render: (row) => (
         <IconButton
-          aria-label={`Delete ${row.name}`}
-          title="Delete segment"
+            aria-label={`${german ? "Segment löschen" : "Delete"} ${row.name}`}
+            title={german ? "Segment löschen" : "Delete segment"}
           className="group-delete-button"
           disabled={deleteSegment.isPending}
           onClick={() => {
             trackNamedWebsiteEvent("lifecycle_segment_delete_started", { segment_id: row.id });
             if (
               window.confirm(
-                `Delete the segment "${row.name}"? Its users are kept; they just lose this classification.`,
+                german ? `Segment „${row.name}“ löschen? Die Nutzer bleiben erhalten, verlieren aber diese Klassifizierung.` : `Delete the segment "${row.name}"? Its users are kept; they just lose this classification.`,
               )
             )
               deleteSegment.mutate(row.id);
@@ -1189,7 +1222,7 @@ export function UsersSection() {
   const groupColumns: DataTableColumn<AudienceGroup>[] = [
     {
       key: "name",
-      label: "Audience group",
+      label: german ? "Zielgruppe" : "Audience group",
       render: (row) => (
         <Stack
           direction="row"
@@ -1214,10 +1247,10 @@ export function UsersSection() {
               <Typography fontSize="var(--fs-12)" fontWeight={500}>
                 {row.name}
               </Typography>
-              <Chip label={row.rules ? "RULE-BASED" : "MANUAL"} size="small" />
+              <Chip label={row.rules ? (german ? "REGELBASIERT" : "RULE-BASED") : (german ? "MANUELL" : "MANUAL")} size="small" />
             </Stack>
             <Typography color="text.secondary" fontSize="var(--fs-12)">
-              {row.description || (row.rules ? "Members are added when they match your rules" : "Members are added when you add them")}
+              {row.description || (row.rules ? (german ? "Mitglieder werden hinzugefügt, sobald sie deine Regeln erfüllen" : "Members are added when they match your rules") : (german ? "Mitglieder werden hinzugefügt, wenn du sie hinzufügst" : "Members are added when you add them"))}
             </Typography>
           </Box>
         </Stack>
@@ -1225,23 +1258,23 @@ export function UsersSection() {
     },
     {
       key: "updatedAt",
-      label: "Updated",
+      label: german ? "Aktualisiert" : "Updated",
       render: (row) => (
         <Typography color="text.secondary" fontSize="var(--fs-12)">
           {row.updatedAt
             ? formatUserDateTime(row.updatedAt)
-            : "Updated automatically"}
+            : (german ? "Automatisch aktualisiert" : "Updated automatically")}
         </Typography>
       ),
     },
     {
       key: "memberCount",
-      label: "Users",
+      label: german ? "Nutzer" : "Users",
       align: "right",
       render: (row) => (
         <Box className="segment-count">
           <Typography color="text.secondary" fontSize="var(--fs-12)">
-            <GroupsRounded fontSize="inherit" /> Users
+            <GroupsRounded fontSize="inherit" /> {german ? "Nutzer" : "Users"}
           </Typography>
           <strong>{(row.memberCount ?? 0).toLocaleString()}</strong>
         </Box>
@@ -1266,16 +1299,16 @@ export function UsersSection() {
               router.push(`/dashboard/users/groups/${row.id}?tab=groups`)
             }
           >
-            View group
+            {german ? "Zielgruppe anzeigen" : "View group"}
           </Button>
           <IconButton
-            aria-label={`Remove ${row.name}`}
-            title="Remove group"
+            aria-label={`${german ? "Entfernen" : "Remove"} ${row.name}`}
+            title={german ? "Zielgruppe entfernen" : "Remove group"}
             className="group-delete-button"
             disabled={deleteGroup.isPending}
             onClick={() => {
               trackNamedWebsiteEvent("audience_group_delete_started", { group_id: row.id });
-              if (window.confirm(`Delete ${row.name}?`))
+              if (window.confirm(german ? `Zielgruppe ${row.name} löschen?` : `Delete ${row.name}?`))
                 deleteGroup.mutate(row.id);
             }}
           >
@@ -1290,7 +1323,7 @@ export function UsersSection() {
       <PremiumWorkspaceTabs
         value={tab}
         onChange={handleTabChange}
-        ariaLabel="User views"
+        ariaLabel={german ? "Nutzeransichten" : "User views"}
         options={tabs.map(({ id, ...option }) => ({ value: id, ...option }))}
       />
       {tab === "users" && (
@@ -1299,21 +1332,21 @@ export function UsersSection() {
             <Grid item xs={12} sm={4}>
               <StatCard
                 icon={GroupsRounded}
-                label="All users"
+                label={german ? "Alle Nutzer" : "All users"}
                 value={stats ? stats.total.toLocaleString() : "—"}
               />
             </Grid>
             <Grid item xs={12} sm={4}>
               <StatCard
                 icon={NotificationsActiveRounded}
-                label="Reachable users"
+                label={german ? "Erreichbare Nutzer" : "Reachable users"}
                 value={stats ? stats.reachable.toLocaleString() : "—"}
               />
             </Grid>
             <Grid item xs={12} sm={4}>
               <StatCard
                 icon={EventRounded}
-                label="Events today"
+                label={german ? "Ereignisse heute" : "Events today"}
                 value={stats ? stats.eventsToday.toLocaleString() : "—"}
               />
             </Grid>
@@ -1326,7 +1359,7 @@ export function UsersSection() {
               gap={2}
             >
               <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} gap={1.5} sx={{ flexShrink: 0 }}>
-                <Typography variant="h3" sx={{ whiteSpace: "nowrap" }}>All users</Typography>
+                <Typography variant="h3" sx={{ whiteSpace: "nowrap" }}>{german ? "Alle Nutzer" : "All users"}</Typography>
                 <Select
                   size="small"
                   value={userFilter}
@@ -1352,7 +1385,7 @@ export function UsersSection() {
                 >
                   {userFilterOptions.map((option) => (
                     <MenuItem key={option.value} value={option.value}>
-                      <UserFilterOption label={option.label} count={userFilterCount(stats, option.value)} />
+                      <UserFilterOption label={localizedUserFilterLabel(option.value, german)} count={userFilterCount(stats, option.value)} />
                     </MenuItem>
                   ))}
                 </Select>
@@ -1372,7 +1405,7 @@ export function UsersSection() {
                   value={userSearch}
                   onChange={setUserSearch}
                   onSearch={setAppliedUserSearch}
-                  placeholder="Search by user ID, email or country"
+                  placeholder={german ? "Nach Nutzer-ID, E-Mail oder Land suchen" : "Search by user ID, email or country"}
                 />
                 <Button
                   variant="contained"
@@ -1380,7 +1413,7 @@ export function UsersSection() {
                   className="users-import-button"
                   onClick={() => setImportUsersOpen(true)}
                 >
-                  Import users
+                  {german ? "Nutzer importieren" : "Import users"}
                 </Button>
                 <Button
                   variant="contained"
@@ -1389,7 +1422,7 @@ export function UsersSection() {
                   onClick={exportUsers}
                   disabled={!users.length || exporting}
                 >
-                  {exporting ? "Exporting…" : "Export"}
+                  {exporting ? (german ? "Export wird erstellt…" : "Exporting…") : (german ? "Exportieren" : "Export")}
                 </Button>
               </Stack>
             </Stack>
@@ -1435,8 +1468,7 @@ export function UsersSection() {
                 empty={listEmpty({
                   icon: <PeopleAltOutlined />,
                   noun: "users",
-                  description:
-                    "Users appear here once your app sends them through the SDK or you import them.",
+                  description: german ? "Nutzer erscheinen hier, sobald deine App sie über das SDK sendet oder du sie importierst." : "Users appear here once your app sends them through the SDK or you import them.",
                   search: appliedUserSearch,
                   onClear: () => {
                     setUserSearch("");
@@ -1474,12 +1506,9 @@ export function UsersSection() {
                 <DonutLargeRounded />
               </Box>
               <Box>
-                <Typography fontWeight={600}>Getting started</Typography>
+                <Typography fontWeight={600}>{german ? "Erste Schritte" : "Getting started"}</Typography>
                 <Typography color="text.secondary" fontSize="var(--fs-12)">
-                  Create <strong>Lifecycle Segments</strong> based on what users
-                  do in your app. Integrate the SDK, choose events, set
-                  conditions and filters, and we&apos;ll keep segments up to
-                  date automatically.
+                  {german ? <>Erstelle <strong>Lifecycle-Segmente</strong> basierend auf dem Verhalten der Nutzer in deiner App. Integriere das SDK, wähle Ereignisse, lege Bedingungen und Filter fest – wir halten die Segmente automatisch aktuell.</> : <>Create <strong>Lifecycle Segments</strong> based on what users do in your app. Integrate the SDK, choose events, set conditions and filters, and we&apos;ll keep segments up to date automatically.</>}
                 </Typography>
                 <Button
                   href="/docs"
@@ -1487,7 +1516,7 @@ export function UsersSection() {
                   sx={{ mt: 1, px: 0 }}
                   endIcon={<ArrowForwardRounded />}
                 >
-                  View documentation
+                  {german ? "Dokumentation anzeigen" : "View documentation"}
                 </Button>
               </Box>
             </Box>
@@ -1504,12 +1533,11 @@ export function UsersSection() {
                   <Stack direction="row" alignItems="center" gap={0.7}>
                     <span>1</span>
                     <Typography fontSize="var(--fs-12)" fontWeight={500}>
-                      Integrate SDK
+                      {german ? "SDK integrieren" : "Integrate SDK"}
                     </Typography>
                   </Stack>
                   <Typography className="setup-step-desc">
-                    Connect the PixlPush SDK to start sending events from your
-                    app.
+                    {german ? "Verbinde das PixlPush-SDK, um Ereignisse aus deiner App zu senden." : "Connect the PixlPush SDK to start sending events from your app."}
                   </Typography>
                 </Box>
               </Box>
@@ -1521,12 +1549,11 @@ export function UsersSection() {
                   <Stack direction="row" alignItems="center" gap={0.7}>
                     <span>2</span>
                     <Typography fontSize="var(--fs-12)" fontWeight={500}>
-                      Choose events
+                      {german ? "Ereignisse auswählen" : "Choose events"}
                     </Typography>
                   </Stack>
                   <Typography className="setup-step-desc">
-                    Pick the events you want to track, like sign up, purchase or
-                    screen view.
+                    {german ? "Wähle die Ereignisse aus, die du erfassen möchtest, z. B. Registrierung, Kauf oder Bildschirmansicht." : "Pick the events you want to track, like sign up, purchase or screen view."}
                   </Typography>
                 </Box>
               </Box>
@@ -1538,12 +1565,11 @@ export function UsersSection() {
                   <Stack direction="row" alignItems="center" gap={0.7}>
                     <span>3</span>
                     <Typography fontSize="var(--fs-12)" fontWeight={500}>
-                      Add conditions
+                      {german ? "Bedingungen hinzufügen" : "Add conditions"}
                     </Typography>
                   </Stack>
                   <Typography className="setup-step-desc">
-                    Define rules and filters to include the right users in the
-                    segment.
+                    {german ? "Definiere Regeln und Filter, um die richtigen Nutzer in das Segment aufzunehmen." : "Define rules and filters to include the right users in the segment."}
                   </Typography>
                 </Box>
               </Box>
@@ -1555,12 +1581,11 @@ export function UsersSection() {
                   <Stack direction="row" alignItems="center" gap={0.7}>
                     <span>4</span>
                     <Typography fontSize="var(--fs-12)" fontWeight={500}>
-                      Segment updates
+                      {german ? "Segmentaktualisierungen" : "Segment updates"}
                     </Typography>
                   </Stack>
                   <Typography className="setup-step-desc">
-                    Segments update automatically as users take action in your
-                    app.
+                    {german ? "Segmente werden automatisch aktualisiert, sobald Nutzer in deiner App aktiv werden." : "Segments update automatically as users take action in your app."}
                   </Typography>
                 </Box>
               </Box>
@@ -1573,10 +1598,9 @@ export function UsersSection() {
               gap={2}
             >
               <Box>
-                <Typography variant="h3">Lifecycle segments</Typography>
+                <Typography variant="h3">{german ? "Lifecycle-Segmente" : "Lifecycle segments"}</Typography>
                 <Typography color="text.secondary" fontSize="var(--fs-12)">
-                  Automatic classifications that update as users take action in{" "}
-                  {projectName}.
+                  {german ? `Automatische Klassifizierungen, die aktualisiert werden, sobald Nutzer in ${projectName} aktiv werden.` : <>Automatic classifications that update as users take action in {projectName}.</>}
                 </Typography>
               </Box>
               <Button
@@ -1584,7 +1608,7 @@ export function UsersSection() {
                 startIcon={<AddRounded />}
                 onClick={() => { trackNamedWebsiteEvent("lifecycle_segment_create_started", { source: "users_segments" }); setCreateSegmentOpen(true); }}
               >
-                Create segment
+                {german ? "Segment erstellen" : "Create segment"}
               </Button>
             </Stack>
             <Stack
@@ -1595,7 +1619,7 @@ export function UsersSection() {
               <SearchField
                 value={segmentSearch}
                 onChange={setSegmentSearch}
-                placeholder="Search segments"
+                placeholder={german ? "Segmente durchsuchen" : "Search segments"}
               />
               <Select
                 size="small"
@@ -1607,9 +1631,9 @@ export function UsersSection() {
                   </InputAdornment>
                 }
               >
-                <MenuItem value="updated">Recently updated</MenuItem>
-                <MenuItem value="created">Date created</MenuItem>
-                <MenuItem value="largest">Most users</MenuItem>
+                <MenuItem value="updated">{german ? "Zuletzt aktualisiert" : "Recently updated"}</MenuItem>
+                <MenuItem value="created">{german ? "Erstellungsdatum" : "Date created"}</MenuItem>
+                <MenuItem value="largest">{german ? "Meiste Nutzer" : "Most users"}</MenuItem>
               </Select>
             </Stack>
             {segmentsQuery.isError ? (
@@ -1631,12 +1655,11 @@ export function UsersSection() {
                 empty={listEmpty({
                   icon: <DonutLargeOutlined />,
                   noun: "segments",
-                  description:
-                    "Segments group users by where they are in their lifecycle.",
+                  description: german ? "Segmente gruppieren Nutzer nach ihrer Position im Lifecycle." : "Segments group users by where they are in their lifecycle.",
                   search: segmentSearch,
                   onClear: () => setSegmentSearch(""),
                   create: {
-                    label: "Create segment",
+                    label: german ? "Segment erstellen" : "Create segment",
                     onClick: () => setCreateSegmentOpen(true),
                   },
                 })}
@@ -1655,9 +1678,9 @@ export function UsersSection() {
             gap={2}
           >
             <Box>
-              <Typography variant="h3">Audience groups</Typography>
+              <Typography variant="h3">{german ? "Zielgruppen" : "Audience groups"}</Typography>
               <Typography color="text.secondary" fontSize="var(--fs-12)">
-              Organize users into dynamic audience groups using lifecycle segments, user data, and conditions for targeted campaigns and Journey Automations.
+              {german ? "Organisiere Nutzer mithilfe von Lifecycle-Segmenten, Nutzerdaten und Bedingungen in dynamischen Zielgruppen für gezielte Kampagnen und Journey-Automatisierungen." : "Organize users into dynamic audience groups using lifecycle segments, user data, and conditions for targeted campaigns and Journey Automations."}
               </Typography>
             </Box>
             <Button
@@ -1665,7 +1688,7 @@ export function UsersSection() {
               startIcon={<AddRounded />}
               onClick={() => { trackNamedWebsiteEvent("audience_group_create_started", { source: "users_groups" }); setCreateGroupOpen(true); }}
             >
-              Create group
+              {german ? "Zielgruppe erstellen" : "Create group"}
             </Button>
           </Stack>
           <Stack
@@ -1676,7 +1699,7 @@ export function UsersSection() {
             <SearchField
               value={groupSearch}
               onChange={setGroupSearch}
-              placeholder="Search audience groups"
+              placeholder={german ? "Zielgruppen durchsuchen" : "Search audience groups"}
             />
             <Select
               size="small"
@@ -1688,9 +1711,9 @@ export function UsersSection() {
                 </InputAdornment>
               }
             >
-              <MenuItem value="created">Date created</MenuItem>
-              <MenuItem value="updated">Recently updated</MenuItem>
-              <MenuItem value="largest">Most users</MenuItem>
+              <MenuItem value="created">{german ? "Erstellungsdatum" : "Date created"}</MenuItem>
+              <MenuItem value="updated">{german ? "Zuletzt aktualisiert" : "Recently updated"}</MenuItem>
+              <MenuItem value="largest">{german ? "Meiste Nutzer" : "Most users"}</MenuItem>
             </Select>
           </Stack>
           {groupsQuery.isError ? (
@@ -1712,12 +1735,11 @@ export function UsersSection() {
               empty={listEmpty({
                 icon: <GroupsOutlined />,
                 noun: "audience groups",
-                description:
-                  "Groups are saved audiences you can target in campaigns and journeys.",
+                description: german ? "Zielgruppen sind gespeicherte Audiences, die du in Kampagnen und Journeys ansprechen kannst." : "Groups are saved audiences you can target in campaigns and journeys.",
                 search: groupSearch,
                 onClear: () => setGroupSearch(""),
                 create: {
-                  label: "Create group",
+                  label: german ? "Zielgruppe erstellen" : "Create group",
                   onClick: () => setCreateGroupOpen(true),
                 },
               })}
@@ -1744,7 +1766,7 @@ export function UsersSection() {
         loading={createGroup.isPending}
         error={
           createGroup.isError
-            ? "Could not create the audience group. Please try again."
+            ? (german ? "Die Zielgruppe konnte nicht erstellt werden. Bitte versuche es erneut." : "Could not create the audience group. Please try again.")
             : undefined
         }
       />
@@ -1768,10 +1790,10 @@ export function UsersSection() {
         loading={createSegment.isPending}
         error={
           segmentEventsQuery.isError
-            ? `Could not load ${segmentSdk === "web" ? "Web Push" : "Mobile App"} SDK events.`
+            ? (german ? `Die ${segmentSdk === "web" ? "Web-Push" : "Mobile-App"}-SDK-Ereignisse konnten nicht geladen werden.` : `Could not load ${segmentSdk === "web" ? "Web Push" : "Mobile App"} SDK events.`)
             : createSegment.isError
               ? ((createSegment.error as { message?: string })?.message ??
-                "Could not create the lifecycle segment.")
+                (german ? "Das Lifecycle-Segment konnte nicht erstellt werden." : "Could not create the lifecycle segment."))
               : undefined
         }
       />
@@ -2336,6 +2358,9 @@ function EmailSection() {
 }
 
 function PushSection() {
+  const { language } = useTranslation();
+  const german = language === "de";
+  const pt = (value: string) => pushText(value, german);
   const router = useRouter();
   const { active } = useActiveProject();
   const queryClient = useQueryClient();
@@ -2416,7 +2441,7 @@ function PushSection() {
       kind: "duplicate" | "remove";
       id: string;
     }) => {
-      if (!active?.id) throw new Error("Select a project first.");
+      if (!active?.id) throw new Error(pt("Select a project first."));
       if (kind === "duplicate")
         return pushApi.templates.duplicate(active.id, id);
       if (tab === "send") return pushApi.campaigns.cancel(active.id, id);
@@ -2430,8 +2455,8 @@ function PushSection() {
       setToast({
         message:
           variables.kind === "remove"
-            ? "Deleted successfully."
-            : "Duplicated successfully.",
+            ? pt("Deleted successfully.")
+            : pt("Duplicated successfully."),
         severity: "success",
       });
       queryClient.invalidateQueries({ queryKey: ["push"] });
@@ -2443,7 +2468,7 @@ function PushSection() {
     onError: (cause: Error, variables) => {
       trackNamedWebsiteEvent(variables.kind === "duplicate" ? "push_item_duplicate_failed" : "push_item_remove_failed", { item_id: variables.id, view_name: tab, error_category: analyticsErrorCategory(cause) });
       return setToast({
-        message: cause.message || "Could not delete this item.",
+        message: pt(cause.message || "Could not delete this item."),
         severity: "error",
       });
     },
@@ -2520,11 +2545,11 @@ function PushSection() {
       message: item.body,
       category:
         item.category === "push_notification"
-          ? "Push notification"
-          : "Reusable notification",
+          ? pt("Push notification")
+          : pt("Reusable notification"),
       created: formatDate(item.updatedAt),
-      status: item.status === "active" ? "Active" : (item.status ?? "Active"),
-      target: "Reusable notification",
+      status: item.status === "active" ? pt("Active") : pt(item.status ?? "Active"),
+      target: pt("Reusable notification"),
       sends: item.sends === undefined ? "—" : item.sends.toLocaleString(),
       clicks: item.opens === undefined ? "—" : item.opens.toLocaleString(),
     }),
@@ -2533,24 +2558,24 @@ function PushSection() {
     (tab === "drafts" ? draftsQuery.data?.items : sentQuery.data?.items) ?? []
   ).map((item: PushCampaign) => {
     const audienceLabel = item.audience?.allUsers
-      ? "All eligible users"
+      ? pt("All eligible users")
       : item.audience?.audienceGroupIds?.length
-        ? "Audience group"
+        ? pt("Audience group")
         : item.audience?.lifecycleSegmentIds?.length
-          ? "Lifecycle segment"
-          : "Selected users";
+          ? pt("Lifecycle segment")
+          : pt("Selected users");
     const channels = effectivePushCampaignChannels(item);
     const deliveryLabel = channels === null
-      ? "All push channels"
-      : channels.map((channel: PushDeliveryChannel) => channel === "web" ? "Web Notification" : "Mobile Push").join(" + ");
+      ? pt("All push channels")
+      : channels.map((channel: PushDeliveryChannel) => pt(channel === "web" ? "Web Notification" : "Mobile Push")).join(" + ");
     return {
       id: item.id,
       name: item.name,
       title: item.template?.title ?? "—",
       message: item.template?.body ?? "—",
-      category: item.category === "template" ? "Reusable notification" : "Push notification",
+      category: item.category === "template" ? pt("Reusable notification") : pt("Push notification"),
       created: formatDate(item.updatedAt),
-      status: item.status.charAt(0).toUpperCase() + item.status.slice(1),
+      status: pt(item.status.charAt(0).toUpperCase() + item.status.slice(1)),
       target: `${audienceLabel} · ${deliveryLabel}`,
       sends:
         item.stats?.sent === undefined ? "—" : item.stats.sent.toLocaleString(),
@@ -2570,7 +2595,7 @@ function PushSection() {
   const pushColumns: DataTableColumn<PushRow>[] = [
     {
       key: "name",
-      label: "Notification name",
+      label: pt("Notification name"),
       render: (row) => (
         <Box>
           <Typography
@@ -2588,7 +2613,7 @@ function PushSection() {
               }
             }}
             aria-label={
-              tab === "templates" ? `Edit ${row.name}` : `Open ${row.name}`
+              tab === "templates" ? `${pt("Edit")} ${row.name}` : `${pt("Open")} ${row.name}`
             }
             sx={{
               display: "block",
@@ -2612,24 +2637,24 @@ function PushSection() {
     },
     {
       key: "title",
-      label: "Title",
+      label: pt("Title"),
       render: (row) => <Typography fontSize="var(--fs-12)">{row.title}</Typography>,
     },
     {
       key: "message",
-      label: "Message",
+      label: pt("Message"),
       render: (row) => <Typography fontSize="var(--fs-12)">{row.message}</Typography>,
     },
     {
       key: "category",
-      label: "Category",
+      label: pt("Category"),
       render: (row) => (
         <Chip label={row.category} size="small" className="neutral-chip" />
       ),
     },
     {
       key: "created",
-      label: "Created / updated",
+      label: pt("Created / updated"),
       render: (row) => (
         <Typography color="text.secondary" fontSize="var(--fs-12)">
           {row.created}
@@ -2638,15 +2663,15 @@ function PushSection() {
     },
     {
       key: "status",
-      label: "Status",
+      label: pt("Status"),
       render: (row) => (
         <Chip
           label={row.status}
           size="small"
           className={
-            row.status === "Sent"
+            row.status === pt("Sent")
               ? "active-chip"
-              : row.status === "Draft"
+              : row.status === pt("Draft")
                 ? "warning-chip"
                 : "neutral-chip"
           }
@@ -2655,7 +2680,7 @@ function PushSection() {
     },
     {
       key: "target",
-      label: "Target",
+      label: pt("Target"),
       render: (row) => (
         <Typography color="text.secondary" fontSize="var(--fs-12)">
           {row.target}
@@ -2664,7 +2689,7 @@ function PushSection() {
     },
     {
       key: "sends",
-      label: "Sends",
+      label: pt("Sends"),
       align: "right",
       render: (row) => (
         <Typography
@@ -2678,7 +2703,7 @@ function PushSection() {
     },
     {
       key: "clicks",
-      label: "Opens",
+      label: pt("Opens"),
       align: "right",
       render: (row) => (
         <Typography color="text.secondary" fontSize="var(--fs-12)">
@@ -2701,7 +2726,7 @@ function PushSection() {
             <IconButton
               size="small"
               className="edit-action"
-              aria-label={`Edit ${row.name}`}
+              aria-label={`${pt("Edit")} ${row.name}`}
               onClick={() => tab === "templates" ? openTemplate(row.id) : openDraft(row.id)}
               disabled={actionMutation.isPending}
             >
@@ -2712,7 +2737,7 @@ function PushSection() {
             <IconButton
               size="small"
               className="duplicate-action"
-              aria-label={`Duplicate ${row.name}`}
+              aria-label={`${pt("Duplicate")} ${row.name}`}
               onClick={() => { trackNamedWebsiteEvent("push_item_duplicate_started", { item_id: row.id, view_name: tab }); actionMutation.mutate({ kind: "duplicate", id: row.id }); }}
               disabled={actionMutation.isPending}
             >
@@ -2723,7 +2748,7 @@ function PushSection() {
             size="small"
             className="delete-action"
             aria-label={
-              tab === "send" ? `Cancel ${row.name}` : `Delete ${row.name}`
+              tab === "send" ? `${pt("Cancel")} ${row.name}` : `${pt("Delete")} ${row.name}`
             }
             onClick={() => { trackNamedWebsiteEvent("push_item_remove_started", { item_id: row.id, view_name: tab }); setDeleteTarget({ id: row.id, name: row.name }); }}
             disabled={actionMutation.isPending}
@@ -2737,7 +2762,7 @@ function PushSection() {
   const pushTabs = [
     {
       id: "send" as const,
-      label: "Send",
+      label: pt("Send"),
       count: String(
         sentQuery.data?.tabCounts?.send ?? sentQuery.data?.total ?? 0,
       ),
@@ -2745,7 +2770,7 @@ function PushSection() {
     },
     {
       id: "drafts" as const,
-      label: "Drafts",
+      label: pt("Drafts"),
       count: String(
         draftsQuery.data?.tabCounts?.drafts ?? draftsQuery.data?.total ?? 0,
       ),
@@ -2753,7 +2778,7 @@ function PushSection() {
     },
     {
       id: "templates" as const,
-      label: "Reusable Notifications",
+      label: pt("Reusable Notifications"),
       count: String(
         templatesQuery.data?.tabCounts?.templates ??
           templatesQuery.data?.total ??
@@ -2779,7 +2804,7 @@ function PushSection() {
               openNewComposer("campaign");
             }}
           >
-            Create push campaign
+            {pt("Create push campaign")}
           </Button>
           <Button
             variant="outlined"
@@ -2789,7 +2814,7 @@ function PushSection() {
               openNewComposer("template");
             }}
           >
-            Create reusable notification
+            {pt("Create reusable notification")}
           </Button>
         </Stack>
       </Stack>
@@ -2804,7 +2829,7 @@ function PushSection() {
             refetchType: "active",
           });
         }}
-        ariaLabel="Push notification views"
+        ariaLabel={pt("Push notification views")}
         className="premium-workspace-tabs-spaced"
         options={pushTabs.map(({ id, ...option }) => ({
           value: id,
@@ -2821,17 +2846,17 @@ function PushSection() {
           <Box>
             <Typography variant="h3">
               {tab === "templates"
-                ? "Reusable Notifications"
+                ? pt("Reusable Notifications")
                 : tab === "drafts"
-                  ? "Draft notifications"
-                  : "Sent notifications"}
+                  ? pt("Draft notifications")
+                  : pt("Sent notifications")}
             </Typography>
             <Typography color="text.secondary" fontSize="var(--fs-12)">
               {tab === "templates"
-                ? "Reusable push content ready for your next campaign."
+                ? pt("Reusable push content ready for your next campaign.")
                 : tab === "drafts"
-                  ? "Continue editing saved push notification drafts."
-                  : "Track delivery and click performance for sent notifications."}
+                  ? pt("Continue editing saved push notification drafts.")
+                  : pt("Track delivery and click performance for sent notifications.")}
             </Typography>
           </Box>
           <Stack direction="row" gap={1} className="data-toolbar email-toolbar">
@@ -2847,7 +2872,7 @@ function PushSection() {
                 setAppliedSearch(value);
                 setPage(1);
               }}
-              placeholder="Search by name, title or message"
+              placeholder={pt("Search by name, title or message")}
             />
             <Select
               size="small"
@@ -2858,14 +2883,14 @@ function PushSection() {
                 sort_by: event.target.value,
               })}
             >
-              <MenuItem value="recent">Recently updated</MenuItem>
-              <MenuItem value="name">Name</MenuItem>
+              <MenuItem value="recent">{pt("Recently updated")}</MenuItem>
+              <MenuItem value="name">{pt("Name")}</MenuItem>
             </Select>
           </Stack>
         </Stack>
         {activeQuery.isError && (
           <Typography color="warning.main" fontSize="var(--fs-12)">
-            The push API is unavailable. Refresh after the backend is reachable.
+            {pt("The push API is unavailable. Refresh after the backend is reachable.")}
           </Typography>
         )}
         <ReusableDataTable
@@ -2877,25 +2902,25 @@ function PushSection() {
           }
           noun={
             tab === "templates"
-          ? "reusable notifications"
+          ? german ? "wiederverwendbare Benachrichtigungen" : "reusable notifications"
               : tab === "drafts"
-                ? "drafts"
-                : "campaigns"
+                ? german ? "Entwürfe" : "drafts"
+                : german ? "Kampagnen" : "campaigns"
           }
           empty={listEmpty({
             icon: <NotificationsNoneRounded />,
             noun:
               tab === "templates"
-              ? "reusable notifications"
+              ? german ? "wiederverwendbare Benachrichtigungen" : "reusable notifications"
                 : tab === "drafts"
-                  ? "drafts"
-                  : "sent notifications",
+                  ? german ? "Entwürfe" : "drafts"
+                  : german ? "gesendete Benachrichtigungen" : "sent notifications",
             description:
               tab === "templates"
-                ? "Reusable notifications you save are kept here to reuse in campaigns and journeys."
+                ? german ? "Hier werden gespeicherte wiederverwendbare Benachrichtigungen für Kampagnen und Journeys aufbewahrt." : "Reusable notifications you save are kept here to reuse in campaigns and journeys."
                 : tab === "drafts"
-                  ? "Notifications you start and save appear here until they are sent."
-                  : "Notifications appear here once they have been sent.",
+                  ? german ? "Hier erscheinen Benachrichtigungen, die du beginnst und speicherst, bis sie gesendet werden." : "Notifications you start and save appear here until they are sent."
+                  : german ? "Benachrichtigungen erscheinen hier, sobald sie gesendet wurden." : "Notifications appear here once they have been sent.",
             search: appliedSearch,
             onClear: () => {
               trackNamedWebsiteEvent("push_empty_search_cleared", { view_name: tab });
@@ -2903,7 +2928,7 @@ function PushSection() {
               setAppliedSearch("");
               setPage(1);
             },
-            error: activeQuery.isError && "Could not load push notifications",
+            error: activeQuery.isError && pt("Could not load push notifications"),
             onRetry: () => {
               trackNamedWebsiteEvent("push_workspace_retry_clicked", { view_name: tab });
               return activeQuery.refetch();
@@ -2944,10 +2969,10 @@ function PushSection() {
             actionMutation.mutate({ kind: "remove", id: deleteTarget.id });
           }
         }}
-        title={`Delete "${deleteTarget?.name ?? "item"}"?`}
+        title={german ? `„${deleteTarget?.name ?? "Element"}“ löschen?` : `Delete "${deleteTarget?.name ?? "item"}"?`}
         description={tab === "templates"
-          ? "This reusable notification will be hidden from your workspace. Existing journeys and sends keep their content, and platform admins retain its details."
-          : "This item will be deleted from your workspace."}
+          ? german ? "Diese wiederverwendbare Benachrichtigung wird in deinem Workspace ausgeblendet. Bestehende Journeys und Sendungen behalten ihren Inhalt, und Plattformadministratoren behalten die Details." : "This reusable notification will be hidden from your workspace. Existing journeys and sends keep their content, and platform admins retain its details."
+          : german ? "Dieses Element wird aus deinem Workspace gelöscht." : "This item will be deleted from your workspace."}
       />
       <Toast
         message={toast?.message ?? null}

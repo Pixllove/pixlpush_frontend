@@ -1,3 +1,5 @@
+'use client';
+
 import { Box, Button, Container, Stack, Typography } from '@mui/material';
 import ArrowOutwardRounded from '@mui/icons-material/ArrowOutwardRounded';
 import CheckCircleRounded from '@mui/icons-material/CheckCircleRounded';
@@ -7,7 +9,7 @@ import InsightsRounded from '@mui/icons-material/InsightsRounded';
 import AutoAwesomeRounded from '@mui/icons-material/AutoAwesomeRounded';
 import ShoppingBagRounded from '@mui/icons-material/ShoppingBagRounded';
 import type { ReactNode } from 'react';
-import { notFound } from 'next/navigation';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 export type IndustryKey = 'gaming' | 'media' | 'ecommerce' | 'mobile' | 'financial';
 
@@ -88,94 +90,115 @@ export function getIndustry(key: string) {
 }
 
 export default function IndustryLandingPage({ industry }: { industry: IndustryKey }) {
+  const { t } = useTranslation();
   const content = industryContent[industry];
+  const hasIndustryTranslations = industry === 'gaming' || industry === 'media' || industry === 'ecommerce' || industry === 'mobile' || industry === 'financial';
+  const text = (key: string, fallback: string) => hasIndustryTranslations ? t(`site.industries.${industry}.${key}`) : fallback;
+  const localizedContent = hasIndustryTranslations ? {
+    ...content,
+    name: text('name', content.name),
+    tag: text('tag', content.tag),
+    title: <>{text('titlePrefix', industry === 'gaming' ? 'Turn player signals into' : industry === 'media' ? 'Make every update worth' : industry === 'ecommerce' ? 'Turn shopping signals into' : industry === 'mobile' ? 'Make every app session' : 'Make every')} <em>{text('titleAccent', industry === 'gaming' ? 'the next great session.' : industry === 'media' ? 'coming back for.' : industry === 'ecommerce' ? 'lasting customers.' : industry === 'mobile' ? 'lead somewhere.' : 'financial interaction')}</em>{industry === 'financial' ? ` ${text('titleSuffix', 'feel effortless.')}` : ''}</>,
+    intro: text('intro', content.intro),
+    imageAlt: text('imageAlt', content.imageAlt),
+    imageLabel: text('imageLabel', content.imageLabel),
+    imageTitle: text('imageTitle', content.imageTitle),
+    metric: text('metric', content.metric),
+    metricLabel: text('metricLabel', content.metricLabel),
+    proof: content.proof.map((item, index) => text(`proof.${index}`, item)),
+    sections: content.sections.map(([title, body, label], index) => [
+      text(`sections.${index}.title`, title),
+      text(`sections.${index}.body`, body),
+      text(`sections.${index}.label`, label),
+    ] as [string, string, string]),
+  } : content;
   const SectionIcons = [AutoAwesomeRounded, NotificationsActiveRounded, InsightsRounded];
 
   return <>
     <Box component="header" className="industry-hero">
       <Container maxWidth="lg" className="industry-hero-inner">
         <Box className="industry-hero-copy">
-          <Typography className="industry-eyebrow"><span />{content.tag}</Typography>
-          <Typography variant="h1" className="industry-title">{content.title}</Typography>
-          <Typography className="industry-intro">{content.intro}</Typography>
+          <Typography className="industry-eyebrow"><span />{localizedContent.tag}</Typography>
+          <Typography variant="h1" className="industry-title">{localizedContent.title}</Typography>
+          <Typography className="industry-intro">{localizedContent.intro}</Typography>
           <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.25} className="industry-actions">
-            <Button href="/get-started" variant="contained" endIcon={<ArrowOutwardRounded />}>Start for free</Button>
-            <Button href="/pricing" className="industry-secondary">Explore the platform <ArrowOutwardRounded /></Button>
+            <Button href="/get-started" variant="contained" endIcon={<ArrowOutwardRounded />}>{text('actions.startFree', 'Start for free')}</Button>
+            <Button href="/pricing" className="industry-secondary">{text('actions.explorePlatform', 'Explore the platform')} <ArrowOutwardRounded /></Button>
           </Stack>
-          <Box className="industry-proof">{content.proof.map((item) => <span key={item}><CheckCircleRounded />{item}</span>)}</Box>
+          <Box className="industry-proof">{localizedContent.proof.map((item) => <span key={item}><CheckCircleRounded />{item}</span>)}</Box>
         </Box>
-        <Box className={`industry-visual ${industry === 'gaming' ? 'industry-visual-game' : ''} ${industry === 'media' ? 'industry-visual-news' : ''} ${industry === 'ecommerce' ? 'industry-visual-shop' : ''} ${industry === 'financial' ? 'industry-visual-finance' : ''}`} aria-label={content.imageTitle}>
+        <Box className={`industry-visual ${industry === 'gaming' ? 'industry-visual-game' : ''} ${industry === 'media' ? 'industry-visual-news' : ''} ${industry === 'ecommerce' ? 'industry-visual-shop' : ''} ${industry === 'financial' ? 'industry-visual-finance' : ''}`} aria-label={localizedContent.imageTitle}>
           {industry === 'gaming' ? <>
             <Box className="game-sky"><span className="game-moon" /><i className="game-star game-star-one" /><i className="game-star game-star-two" /><i className="game-star game-star-three" /><i className="game-star game-star-four" /></Box>
             <Box className="game-mountain game-mountain-back" /><Box className="game-mountain game-mountain-front" />
             <Box className="game-platform game-platform-one" /><Box className="game-platform game-platform-two" /><Box className="game-ground" />
             <Box className="game-coin game-coin-one">✦</Box><Box className="game-coin game-coin-two">✦</Box><Box className="game-coin game-coin-three">✦</Box>
             <Box className="game-player"><i /><b /><span /><em /></Box>
-            <Box className="game-event"><span>LIVE EVENT</span><b>NEON RUN</b><small>New challenge unlocked</small><i><span /></i></Box>
-            <Box className="game-level"><span>LVL</span><b>12</b><i><span /></i></Box>
-            <Box className="game-push"><NotificationsActiveRounded /><span><b>Your squad is back online</b><small>2 friends started a new run</small></span></Box>
-            <Box className="industry-visual-caption"><span /> A game world that keeps moving</Box>
+            <Box className="game-event"><span>{text('visual.liveEvent', 'LIVE EVENT')}</span><b>NEON RUN</b><small>{text('visual.eventSubtitle', 'New challenge unlocked')}</small><i><span /></i></Box>
+            <Box className="game-level"><span>{text('visual.level', 'LVL')}</span><b>12</b><i><span /></i></Box>
+            <Box className="game-push"><NotificationsActiveRounded /><span><b>{text('visual.squadTitle', 'Your squad is back online')}</b><small>{text('visual.squadSubtitle', '2 friends started a new run')}</small></span></Box>
+            <Box className="industry-visual-caption"><span /> {text('visual.caption', 'A game world that keeps moving')}</Box>
           </> : industry === 'ecommerce' ? <>
-            <Box className="shop-announcement">A LITTLE GLOW GOES A LONG WAY <i /> FREE SHIPPING OVER $50</Box>
-            <Box className="shop-masthead"><Box className="shop-brand"><i />SOL & SKIN</Box><Box className="shop-search"><span>⌕</span>Search skincare...</Box><Box className="shop-menu"><span>BESTSELLERS</span><span>SKINCARE</span><span>OUR STORY</span></Box><Box className="shop-bag">BAG <b>2</b></Box></Box>
-            <Box className="shop-hero-copy"><span>YOUR DAILY RITUAL <i /></span><b>Skincare that<br />feels like you.</b><small>Thoughtful essentials for a softer, brighter everyday glow.</small><Box className="shop-cta">SHOP BESTSELLERS <b>↗</b></Box></Box>
+            <Box className="shop-announcement">{text('visual.announcement', 'A LITTLE GLOW GOES A LONG WAY')} <i /> {text('visual.shipping', 'FREE SHIPPING OVER $50')}</Box>
+            <Box className="shop-masthead"><Box className="shop-brand"><i />SOL & SKIN</Box><Box className="shop-search"><span>⌕</span>{text('visual.search', 'Search skincare...')}</Box><Box className="shop-menu"><span>{text('visual.bestsellers', 'BESTSELLERS')}</span><span>{text('visual.skincare', 'SKINCARE')}</span><span>{text('visual.ourStory', 'OUR STORY')}</span></Box><Box className="shop-bag">{text('visual.bag', 'BAG')} <b>2</b></Box></Box>
+            <Box className="shop-hero-copy"><span>{text('visual.dailyRitual', 'YOUR DAILY RITUAL')} <i /></span><b>{text('visual.heroTitle', 'Skincare that')}<br />{text('visual.heroTitleLine', 'feels like you.')}</b><small>{text('visual.heroDescription', 'Thoughtful essentials for a softer, brighter everyday glow.')}</small><Box className="shop-cta">{text('visual.shopBestsellers', 'SHOP BESTSELLERS')} <b>↗</b></Box></Box>
             <Box className="shop-products">
-              <Box className="shop-product shop-product-vase"><Box className="shop-serum"><i /></Box><b>Daily Glow Serum</b><small>$38 <del>$46</del></small><i className="shop-product-favorite">♡</i><span className="shop-product-tag">BESTSELLER</span></Box>
-              <Box className="shop-product shop-product-bag"><Box className="shop-cream"><i /></Box><b>Cloud Cream</b><small>$32 <del>$39</del></small><i className="shop-product-favorite">♡</i></Box>
-              <Box className="shop-product shop-product-candle"><Box className="shop-cleanser"><i /></Box><b>Soft Reset Cleanser</b><small>$26 <del>$31</del></small><i className="shop-product-favorite">♡</i></Box>
+              <Box className="shop-product shop-product-vase"><Box className="shop-serum"><i /></Box><b>{text('visual.serum', 'Daily Glow Serum')}</b><small>$38 <del>$46</del></small><i className="shop-product-favorite">♡</i><span className="shop-product-tag">{text('visual.bestseller', 'BESTSELLER')}</span></Box>
+              <Box className="shop-product shop-product-bag"><Box className="shop-cream"><i /></Box><b>{text('visual.cream', 'Cloud Cream')}</b><small>$32 <del>$39</del></small><i className="shop-product-favorite">♡</i></Box>
+              <Box className="shop-product shop-product-candle"><Box className="shop-cleanser"><i /></Box><b>{text('visual.cleanser', 'Soft Reset Cleanser')}</b><small>$26 <del>$31</del></small><i className="shop-product-favorite">♡</i></Box>
             </Box>
-            <Box className="shop-cart-note"><Box className="shop-cart-icon"><ShoppingBagRounded /></Box><span><small>YOUR ROUTINE IS WAITING</small><b>Keep your glow going</b><i>Daily Glow Serum · Cloud Cream</i></span><Box className="shop-cart-arrow">↗</Box></Box>
-            <Box className="industry-visual-caption"><span /> A thoughtful nudge, right when it helps</Box>
+            <Box className="shop-cart-note"><Box className="shop-cart-icon"><ShoppingBagRounded /></Box><span><small>{text('visual.routineWaiting', 'YOUR ROUTINE IS WAITING')}</small><b>{text('visual.keepGlow', 'Keep your glow going')}</b><i>{text('visual.cartItems', 'Daily Glow Serum · Cloud Cream')}</i></span><Box className="shop-cart-arrow">↗</Box></Box>
+            <Box className="industry-visual-caption"><span /> {text('visual.caption', 'A thoughtful nudge, right when it helps')}</Box>
           </> : industry === 'financial' ? <>
             <Box className="finance-app">
               <Box className="finance-topbar"><Box className="finance-bank-brand"><i /> MONO BANK</Box><Box className="finance-user">JD</Box></Box>
-              <Box className="finance-greeting"><small>GOOD MORNING, JAMIE</small><b>Your money,<br />in a good place.</b></Box>
-              <Box className="finance-account"><span>TOTAL BALANCE <i>•••</i></span><b>$12,840<small>.50</small></b><Box className="finance-chart"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></Box><small>↑ 8.4% <em>this month</em></small></Box>
-              <Box className="finance-actions"><span><i>↗</i>Send</span><span><i>＋</i>Add</span><span><i>⇄</i>Transfer</span><span><i>•••</i>More</span></Box>
-              <Box className="finance-transactions"><b>Recent activity <small>See all</small></b><span><i className="finance-merchant finance-merchant-one">N</i><span><b>Northstar Market</b><small>Today · Groceries</small></span><em>−$48.20</em></span><span><i className="finance-merchant finance-merchant-two">☕</i><span><b>Sunday Coffee</b><small>Today · Dining</small></span><em>−$6.80</em></span></Box>
+              <Box className="finance-greeting"><small>{text('visual.greeting', 'GOOD MORNING, JAMIE')}</small><b>{text('visual.moneyHeadline', 'Your money,')}<br />{text('visual.moneySubline', 'in a good place.')}</b></Box>
+              <Box className="finance-account"><span>{text('visual.totalBalance', 'TOTAL BALANCE')} <i>•••</i></span><b>$12,840<small>.50</small></b><Box className="finance-chart"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></Box><small>↑ 8.4% <em>{text('visual.thisMonth', 'this month')}</em></small></Box>
+              <Box className="finance-actions"><span><i>↗</i>{text('visual.send', 'Send')}</span><span><i>＋</i>{text('visual.add', 'Add')}</span><span><i>⇄</i>{text('visual.transfer', 'Transfer')}</span><span><i>•••</i>{text('visual.more', 'More')}</span></Box>
+              <Box className="finance-transactions"><b>{text('visual.recentActivity', 'Recent activity')} <small>{text('visual.seeAll', 'See all')}</small></b><span><i className="finance-merchant finance-merchant-one">N</i><span><b>Northstar Market</b><small>{text('visual.groceries', 'Today · Groceries')}</small></span><em>−$48.20</em></span><span><i className="finance-merchant finance-merchant-two">☕</i><span><b>Sunday Coffee</b><small>{text('visual.dining', 'Today · Dining')}</small></span><em>−$6.80</em></span></Box>
             </Box>
-            <Box className="finance-alert"><Box><NotificationsActiveRounded /></Box><span><small>SMART MONEY TIP</small><b>Your savings goal is almost there</b><i>You’re just $120 away this month</i></span><em>↗</em></Box>
-            <Box className="industry-visual-caption"><span /> Helpful banking, at the right moment</Box>
+            <Box className="finance-alert"><Box><NotificationsActiveRounded /></Box><span><small>{text('visual.smartMoneyTip', 'SMART MONEY TIP')}</small><b>{text('visual.savingsGoal', 'Your savings goal is almost there')}</b><i>{text('visual.savingsDistance', 'You’re just $120 away this month')}</i></span><em>↗</em></Box>
+            <Box className="industry-visual-caption"><span /> {text('visual.caption', 'Helpful banking, at the right moment')}</Box>
           </> : industry === 'media' ? <>
-            <Box className="news-masthead"><Box className="news-brand"><i />THE DAILY SIGNAL</Box><Box className="news-nav"><span>WORLD</span><span>BUSINESS</span><span>CULTURE</span><b>● LIVE</b></Box></Box>
+            <Box className="news-masthead"><Box className="news-brand"><i />THE DAILY SIGNAL</Box><Box className="news-nav"><span>{text('visual.world', 'WORLD')}</span><span>{text('visual.business', 'BUSINESS')}</span><span>{text('visual.culture', 'CULTURE')}</span><b>● {text('visual.live', 'LIVE')}</b></Box></Box>
             <Box className="news-feature">
-              <Box className="news-feature-image"><span className="news-city-sun" /><i className="news-city-block news-city-one" /><i className="news-city-block news-city-two" /><i className="news-city-block news-city-three" /><i className="news-city-block news-city-four" /><i className="news-city-block news-city-five" /><i className="news-city-block news-city-six" /><Box className="news-breaking">BREAKING</Box></Box>
-              <Box className="news-feature-copy"><span>TOP STORY <i /> 4 MIN READ</span><b>What readers need to know today</b><small>Clear, timely updates from the stories shaping the moment.</small></Box>
+              <Box className="news-feature-image"><span className="news-city-sun" /><i className="news-city-block news-city-one" /><i className="news-city-block news-city-two" /><i className="news-city-block news-city-three" /><i className="news-city-block news-city-four" /><i className="news-city-block news-city-five" /><i className="news-city-block news-city-six" /><Box className="news-breaking">{text('visual.breaking', 'BREAKING')}</Box></Box>
+              <Box className="news-feature-copy"><span>{text('visual.topStory', 'TOP STORY')} <i /> {text('visual.readTime', '4 MIN READ')}</span><b>{text('visual.featureTitle', 'What readers need to know today')}</b><small>{text('visual.featureDescription', 'Clear, timely updates from the stories shaping the moment.')}</small></Box>
             </Box>
-            <Box className="news-headlines"><span><i>01</i><b>Morning briefing</b><small>What matters today</small></span><span><i>02</i><b>Market update</b><small>Latest developments</small></span><span><i>03</i><b>Culture & ideas</b><small>Stories to explore</small></span></Box>
-            <Box className="news-push"><NotificationsActiveRounded /><span><b>Breaking: your news alert</b><small>A story you follow is developing now.</small></span><i /></Box>
-            <Box className="industry-visual-caption"><span /> Timely stories for the right audience</Box>
+            <Box className="news-headlines"><span><i>01</i><b>{text('visual.morningBriefing', 'Morning briefing')}</b><small>{text('visual.morningDescription', 'What matters today')}</small></span><span><i>02</i><b>{text('visual.marketUpdate', 'Market update')}</b><small>{text('visual.marketDescription', 'Latest developments')}</small></span><span><i>03</i><b>{text('visual.cultureIdeas', 'Culture & ideas')}</b><small>{text('visual.cultureDescription', 'Stories to explore')}</small></span></Box>
+            <Box className="news-push"><NotificationsActiveRounded /><span><b>{text('visual.alertTitle', 'Breaking: your news alert')}</b><small>{text('visual.alertDescription', 'A story you follow is developing now.')}</small></span><i /></Box>
+            <Box className="industry-visual-caption"><span /> {text('visual.caption', 'Timely stories for the right audience')}</Box>
           </> : <>
-            <Box component="img" src={content.image} alt={content.imageAlt} className="industry-image" />
+            <Box component="img" src={content.image} alt={localizedContent.imageAlt} className="industry-image" />
             <Box className="industry-image-shade" />
-            <Box className="industry-visual-label"><span className="industry-live-dot" />{content.imageLabel}</Box>
-            <Box className="industry-visual-title">{content.imageTitle}</Box>
-            <Box className="industry-notification industry-notification-one"><NotificationsActiveRounded /><span><b>{content.metric}</b><small>{content.metricLabel}</small></span><i /></Box>
-            <Box className="industry-notification industry-notification-two"><EmailRounded /><span><b>Journey ready</b><small>Push + email, connected</small></span><i /></Box>
-            <Box className="industry-visual-caption"><span /> Built around real customer behavior</Box>
+            <Box className="industry-visual-label"><span className="industry-live-dot" />{localizedContent.imageLabel}</Box>
+            <Box className="industry-visual-title">{localizedContent.imageTitle}</Box>
+            <Box className="industry-notification industry-notification-one"><NotificationsActiveRounded /><span><b>{localizedContent.metric}</b><small>{localizedContent.metricLabel}</small></span><i /></Box>
+            <Box className="industry-notification industry-notification-two"><EmailRounded /><span><b>{text('visual.journeyReady', 'Journey ready')}</b><small>{text('visual.pushEmailConnected', 'Push + email, connected')}</small></span><i /></Box>
+            <Box className="industry-visual-caption"><span /> {text('visual.caption', 'Built around real customer behavior')}</Box>
           </>}
         </Box>
       </Container>
-      <Box className="industry-ribbon"><span>UNDERSTAND THE SIGNAL</span><i /><span>REACH THE RIGHT AUDIENCE</span><i /><span>KEEP LEARNING</span></Box>
+      <Box className="industry-ribbon"><span>{text('ribbon.signal', 'UNDERSTAND THE SIGNAL')}</span><i /><span>{text('ribbon.audience', 'REACH THE RIGHT AUDIENCE')}</span><i /><span>{text('ribbon.learning', 'KEEP LEARNING')}</span></Box>
     </Box>
 
     <Box component="section" className="industry-section" aria-labelledby="industry-section-heading">
       <Container maxWidth="lg">
         <Box className="industry-section-heading">
-          <Typography className="industry-section-eyebrow">BUILT FOR {content.name.toUpperCase()}</Typography>
-          <Typography id="industry-section-heading" variant="h2">The moments that move your industry.</Typography>
-          <Typography>Bring audience context and customer communication together in one connected lifecycle.</Typography>
+          <Typography className="industry-section-eyebrow">{text('section.eyebrow', `BUILT FOR ${localizedContent.name.toUpperCase()}`)}</Typography>
+          <Typography id="industry-section-heading" variant="h2">{text('section.title', 'The moments that move your industry.')}</Typography>
+          <Typography>{text('section.body', 'Bring audience context and customer communication together in one connected lifecycle.')}</Typography>
         </Box>
         <Box className="industry-feature-list">
-          {content.sections.map(([title, body, label], index) => {
+          {localizedContent.sections.map(([title, body, label], index) => {
             const Icon = SectionIcons[index];
             return <Box component="article" className={`industry-feature-row ${index % 2 ? 'industry-feature-reverse' : ''}`} key={title}>
               <Box className="industry-feature-art">
                 <Box className="industry-art-window">
-                  <Box className="industry-art-window-head"><span /><span /><span /><b>{content.name.toUpperCase()} · {label.toUpperCase()}</b></Box>
-                  <Box className="industry-art-message"><Box className="industry-art-icon"><Icon /></Box><span><b>{title}</b><small>{content.name} audience · journey step {index + 1}</small></span><i /></Box>
+                  <Box className="industry-art-window-head"><span /><span /><span /><b>{localizedContent.name.toUpperCase()} · {label.toUpperCase()}</b></Box>
+                  <Box className="industry-art-message"><Box className="industry-art-icon"><Icon /></Box><span><b>{title}</b><small>{text('article.audienceStep', `${localizedContent.name} audience · journey step ${index + 1}`).replace('{{step}}', String(index + 1))}</small></span><i /></Box>
                   <Box className="industry-art-flow"><span className="industry-art-node"><InsightsRounded /></span><i /><span className="industry-art-node"><NotificationsActiveRounded /></span><i /><span className="industry-art-node"><EmailRounded /></span></Box>
-                  <Box className="industry-art-footer"><span><b>Audience</b><small>Behavior-based group</small></span><span><b>Channels</b><small>Push + email</small></span></Box>
+                  <Box className="industry-art-footer"><span><b>{text('article.audience', 'Audience')}</b><small>{text('article.behaviorGroup', 'Behavior-based group')}</small></span><span><b>{text('article.channels', 'Channels')}</b><small>{text('article.pushEmail', 'Push + email')}</small></span></Box>
                 </Box>
                 <Box className="industry-art-glow" />
               </Box>
@@ -183,7 +206,7 @@ export default function IndustryLandingPage({ industry }: { industry: IndustryKe
                 <Typography className="industry-card-label">0{index + 1} · {label}</Typography>
                 <Typography component="h3">{title}</Typography>
                 <Typography className="industry-card-body">{body}</Typography>
-                <Box className="industry-card-link">Explore the journey <ArrowOutwardRounded /></Box>
+                <Box className="industry-card-link">{text('article.exploreJourney', 'Explore the journey')} <ArrowOutwardRounded /></Box>
               </Box>
             </Box>;
           })}
@@ -194,16 +217,16 @@ export default function IndustryLandingPage({ industry }: { industry: IndustryKe
     <Box component="section" className="industry-platform">
       <Container maxWidth="lg" className="industry-platform-inner">
         <Box className="industry-platform-copy">
-          <Typography className="industry-section-eyebrow">ONE CONNECTED WORKSPACE</Typography>
-          <Typography variant="h2">From audience insight to messages that matter.</Typography>
-          <Typography>Use product signals and audience groups to coordinate email, push notifications and automated journeys—with performance insights to guide what comes next.</Typography>
-          <Button href="/product" endIcon={<ArrowOutwardRounded />}>See the PixlPush platform</Button>
+          <Typography className="industry-section-eyebrow">{text('platform.eyebrow', 'ONE CONNECTED WORKSPACE')}</Typography>
+          <Typography variant="h2">{text('platform.title', 'From audience insight to messages that matter.')}</Typography>
+          <Typography>{text('platform.body', 'Use product signals and audience groups to coordinate email, push notifications and automated journeys—with performance insights to guide what comes next.')}</Typography>
+          <Button href="/product" endIcon={<ArrowOutwardRounded />}>{text('platform.cta', 'See the PixlPush platform')}</Button>
         </Box>
         <Box className="industry-platform-panel">
           <Box className="industry-panel-top"><span /><span /><span /><b>PIXLPUSH · JOURNEY OVERVIEW</b></Box>
-          <Box className="industry-panel-user"><Box className="industry-panel-avatar"><InsightsRounded /></Box><span><b>Audience insight</b><small>Behavior and lifecycle signals connected</small></span><i>READY</i></Box>
-          <Box className="industry-panel-stats"><Box><small>CHANNELS</small><b>Push + email</b><span><NotificationsActiveRounded /> <EmailRounded /></span></Box><Box><small>JOURNEY STATUS</small><b>Active</b><span className="industry-status">● Learning</span></Box></Box>
-          <Box className="industry-panel-opportunity"><AutoAwesomeRounded /><span><b>A more relevant next step</b><small>Build a journey around the audience goal.</small></span><ArrowOutwardRounded /></Box>
+          <Box className="industry-panel-user"><Box className="industry-panel-avatar"><InsightsRounded /></Box><span><b>{text('panel.audienceInsight', 'Audience insight')}</b><small>{text('panel.behaviorSignals', 'Behavior and lifecycle signals connected')}</small></span><i>{text('panel.ready', 'READY')}</i></Box>
+          <Box className="industry-panel-stats"><Box><small>{text('panel.channels', 'CHANNELS')}</small><b>{text('panel.pushEmail', 'Push + email')}</b><span><NotificationsActiveRounded /> <EmailRounded /></span></Box><Box><small>{text('panel.journeyStatus', 'JOURNEY STATUS')}</small><b>{text('panel.active', 'Active')}</b><span className="industry-status">● {text('panel.learning', 'Learning')}</span></Box></Box>
+          <Box className="industry-panel-opportunity"><AutoAwesomeRounded /><span><b>{text('panel.nextStep', 'A more relevant next step')}</b><small>{text('panel.nextStepBody', 'Build a journey around the audience goal.')}</small></span><ArrowOutwardRounded /></Box>
         </Box>
       </Container>
     </Box>

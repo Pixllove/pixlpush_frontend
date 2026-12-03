@@ -7,6 +7,7 @@ import LaptopMacRounded from "@mui/icons-material/LaptopMacRounded";
 import PhoneIphoneRounded from "@mui/icons-material/PhoneIphoneRounded";
 import SendRounded from "@mui/icons-material/SendRounded";
 import { emailApi } from "@/lib/projects/api";
+import { useEmailText } from "./emailI18n";
 
 // A narrow preview is a narrow box, not a narrow screen, so nothing in the email knows to shrink. These rules
 // make every fixed-width part of it fit the box instead of running out of it.
@@ -33,6 +34,7 @@ export default function EmailPreviewDialog({
   onClose: () => void;
   onNotice: (message: string) => void;
 }) {
+  const { et, german } = useEmailText();
   const [to, setTo] = useState("");
   const [sending, setSending] = useState(false);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
@@ -41,16 +43,16 @@ export default function EmailPreviewDialog({
   const [open, setOpen] = useState(true);
   const close = () => setOpen(false);
   const sendTest = async () => {
-    if (!projectId || !subject) { onNotice("Test email prepared locally"); close(); return; }
+    if (!projectId || !subject) { onNotice(et("Test email prepared locally")); close(); return; }
     const recipient = to.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) { setResult({ ok: false, message: "Enter a valid email address." }); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) { setResult({ ok: false, message: et("Enter a valid email address.") }); return; }
     setSending(true);
     setResult(null);
     try {
       const sent = await emailApi.templates.sendTest(projectId, { to: recipient, subject, html });
-      setResult({ ok: true, message: `Test email sent to ${sent.to}.` });
+      setResult({ ok: true, message: german ? `Test-E-Mail an ${sent.to} gesendet.` : `Test email sent to ${sent.to}.` });
     } catch (error) {
-      setResult({ ok: false, message: error && typeof error === "object" && "message" in error ? String((error as { message?: unknown }).message) : "Could not send the test email." });
+        setResult({ ok: false, message: error && typeof error === "object" && "message" in error ? String((error as { message?: unknown }).message) : et("Could not send the test email.") });
     } finally {
       setSending(false);
     }
@@ -72,20 +74,20 @@ export default function EmailPreviewDialog({
     >
       <Stack direction="row" alignItems="center" gap={1.5} sx={{ px: { xs: 2, sm: 3 }, py: 1.75, borderBottom: '1px solid #e6eaf1' }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography id="email-preview-title" sx={{ fontSize: "var(--fs-16)", fontWeight: 600, color: '#11131a', lineHeight: 1.3 }}>Preview and test</Typography>
-          <Typography noWrap sx={{ fontSize: "var(--fs-12)", color: '#64748b', mt: 0.25 }}>{subject ? `Subject: ${subject}` : title}</Typography>
+          <Typography id="email-preview-title" sx={{ fontSize: "var(--fs-16)", fontWeight: 600, color: '#11131a', lineHeight: 1.3 }}>{et("Preview and test")}</Typography>
+          <Typography noWrap sx={{ fontSize: "var(--fs-12)", color: '#64748b', mt: 0.25 }}>{subject ? `${et("Subject")}: ${subject}` : title}</Typography>
         </Box>
         <ToggleButtonGroup
           exclusive
           size="small"
           value={device}
           onChange={(_, value) => value && setDevice(value)}
-          aria-label="Preview size"
+          aria-label={et("Preview size")}
         >
-          <ToggleButton value="desktop" aria-label="Desktop"><LaptopMacRounded fontSize="small" /></ToggleButton>
-          <ToggleButton value="mobile" aria-label="Mobile"><PhoneIphoneRounded fontSize="small" /></ToggleButton>
+          <ToggleButton value="desktop" aria-label={et("Desktop")}><LaptopMacRounded fontSize="small" /></ToggleButton>
+          <ToggleButton value="mobile" aria-label={et("Mobile")}><PhoneIphoneRounded fontSize="small" /></ToggleButton>
         </ToggleButtonGroup>
-        <IconButton onClick={close} aria-label="Close preview" size="small" sx={{ color: '#64748b' }}><CloseRounded /></IconButton>
+        <IconButton onClick={close} aria-label={et("Close preview")} size="small" sx={{ color: '#64748b' }}><CloseRounded /></IconButton>
       </Stack>
       <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', p: { xs: 1.5, sm: 3 }, bgcolor: '#f3f5f9' }}>
         <Box
@@ -104,13 +106,13 @@ export default function EmailPreviewDialog({
         sx={{ px: { xs: 2, sm: 3 }, py: 1.75, borderTop: '1px solid #e6eaf1', bgcolor: '#fff' }}
       >
         <Typography role="status" sx={{ flex: 1, minWidth: 0, fontSize: "var(--fs-12)", fontWeight: 500, color: !result ? '#64748b' : result.ok ? '#0d7a48' : '#c0352b' }}>
-          {result ? result.message : "Send this email to yourself to see it in a real inbox."}
+          {result ? result.message : et("Send this email to yourself to see it in a real inbox.")}
         </Typography>
         <TextField
           size="small"
           type="email"
           placeholder="test@example.com"
-          aria-label="Send test to"
+          aria-label={et("Send test to")}
           value={to}
           onChange={(event) => setTo(event.target.value)}
           disabled={sending}
@@ -123,7 +125,7 @@ export default function EmailPreviewDialog({
           disabled={sending}
           sx={{ flexShrink: 0, whiteSpace: 'nowrap', color: '#fff', bgcolor: '#5b18bc', boxShadow: 'none', '&:hover': { bgcolor: '#43108e', boxShadow: 'none' }, '&.Mui-disabled': { color: '#7a869a', bgcolor: '#e8ecf3' } }}
         >
-          {sending ? "Sending…" : "Send test"}
+          {sending ? et("Sending…") : et("Send test")}
         </Button>
       </Stack>
     </Dialog>

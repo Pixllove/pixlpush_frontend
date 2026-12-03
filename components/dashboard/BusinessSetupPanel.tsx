@@ -11,10 +11,12 @@ import { toggleProjectPlatform } from '@/lib/project-platforms';
 import type { ProjectPlatform } from '@/types/project';
 import OnboardingCommonStep, { type CommonOnboardingLinkCheckState, type DetectedOnboardingLinks } from '@/components/onboarding/OnboardingCommonStep';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 const emptyLinks: DetectedOnboardingLinks = { androidAppUrl: null, iosAppUrl: null };
 
 export default function BusinessSetupPanel() {
+  const { t } = useTranslation();
   const { active } = useActiveProject();
   const projectId = active?.id;
   const queryClient = useQueryClient();
@@ -56,7 +58,7 @@ export default function BusinessSetupPanel() {
     },
     onError: (error) => {
       trackNamedWebsiteEvent('onboarding_product_channel_save_failed', { error_category: analyticsErrorCategory(error) });
-      setSaveError((error as unknown as ApiError).message ?? 'Could not save product and channel details.');
+      setSaveError((error as unknown as ApiError).message ?? t('dashboard.settings.errors.save'));
     },
   });
 
@@ -81,7 +83,7 @@ export default function BusinessSetupPanel() {
       setLinkCheckState(resultState === 'found' ? 'found' : 'not-found');
     } catch (error) {
       trackNamedWebsiteEvent('onboarding_product_links_check_failed', { error_category: analyticsErrorCategory(error) });
-      setLinkCheckError((error as ApiError).message ?? 'Could not check this website. You can enter app links manually.');
+      setLinkCheckError((error as ApiError).message ?? t('dashboard.settings.scanBlockNotice'));
       setLinkCheckState('error');
     }
   };
@@ -106,16 +108,16 @@ export default function BusinessSetupPanel() {
   };
 
   if (progressQuery.isPending) return <Card className="saas-card"><Stack gap={2}><Skeleton height={32} /><Skeleton height={150} /><Skeleton height={120} /></Stack></Card>;
-  if (progressQuery.isError) return <Alert severity="error">Could not load product and channel settings. Refresh and try again.</Alert>;
+  if (progressQuery.isError) return <Alert severity="error">{t('dashboard.settings.businessSetupError')}</Alert>;
 
   return <Card className="saas-card">
     <Stack gap={2.5}>
       <Box>
-        <Typography variant="h4">Your products and channels</Typography>
-        <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: .5 }}>Add or update your website, app links, and communication channels anytime. Onboarding steps update to match your selections.</Typography>
+        <Typography variant="h4">{t('dashboard.settings.productsChannels')}</Typography>
+        <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: .5 }}>{t('dashboard.settings.productsChannelsDescription')}</Typography>
       </Box>
       {saveError && <Alert severity="error">{saveError}</Alert>}
-      {save.isSuccess && !dirty && <Alert severity="success">Product and channel details saved. Your onboarding steps are updated.</Alert>}
+      {save.isSuccess && !dirty && <Alert severity="success">{t('dashboard.settings.detailsSaved')}</Alert>}
       <OnboardingCommonStep
         kind="products"
         platforms={platforms}
@@ -145,7 +147,7 @@ export default function BusinessSetupPanel() {
         onApplyDetectedLink={applyDetectedLink}
       />
       <Box>
-        <Typography variant="h5" sx={{ mb: 1.5 }}>Your channels</Typography>
+        <Typography variant="h5" sx={{ mb: 1.5 }}>{t('dashboard.settings.channelsHeading')}</Typography>
         <OnboardingCommonStep
           kind="channels"
           platforms={platforms}
@@ -158,7 +160,7 @@ export default function BusinessSetupPanel() {
         />
       </Box>
       <Button variant="contained" data-firebase-ignore="true" onClick={() => { trackNamedWebsiteEvent('business_setup_save_clicked', { dirty }); handleSave(); }} disabled={!dirty || save.isPending} sx={{ alignSelf: 'flex-start' }}>
-        {save.isPending ? 'Saving…' : 'Save changes'}
+        {save.isPending ? t('dashboard.settings.saving') : t('dashboard.settings.saveChanges')}
       </Button>
     </Stack>
   </Card>;

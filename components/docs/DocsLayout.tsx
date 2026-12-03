@@ -11,6 +11,7 @@ import { tokens } from "@/lib/theme";
 import DocsSearchDialog from "./DocsSearchDialog";
 import { hiddenScrollbar } from "./DocsPrimitives";
 import { availablePlatforms, buildSearchIndex, guideHref, platforms } from "./registry";
+import { docsText, useDocsLanguage } from "./docs-i18n";
 
 const BAR = 56;
 
@@ -23,26 +24,28 @@ const topVar = {
 
 function PlatformSelect({ base, current }: { base: string; current: string }) {
   const router = useRouter();
-  return <Select value={current} onChange={(event) => router.push(guideHref(base, String(event.target.value)))} inputProps={{ "aria-label": "Platform" }} className="compact" sx={{ minWidth: 168 }}
-    renderValue={(value) => platforms.find((platform) => platform.id === value)?.label}>
-    <ListSubheader>Available</ListSubheader>
-    {availablePlatforms.map((platform) => <MenuItem key={platform.id} value={platform.id}>{platform.label}<Box component="span" sx={{ ml: "auto", pl: 2, color: tokens.textMuted, fontFamily: "var(--pp-mono)", fontSize: "var(--fs-11)" }}>v{platform.version}</Box></MenuItem>)}
-    <ListSubheader>Coming soon</ListSubheader>
-    {platforms.filter((platform) => platform.status === "coming-soon").map((platform) => <MenuItem key={platform.id} value={platform.id} disabled>{platform.label}</MenuItem>)}
+  const german = useDocsLanguage();
+  return <Select value={current} onChange={(event) => router.push(guideHref(base, String(event.target.value)))} inputProps={{ "aria-label": german ? "Plattform" : "Platform" }} className="compact" sx={{ minWidth: 168 }}
+    renderValue={(value) => docsText(platforms.find((platform) => platform.id === value)?.label ?? "", german)}>
+    <ListSubheader>{docsText("Available", german)}</ListSubheader>
+    {availablePlatforms.map((platform) => <MenuItem key={platform.id} value={platform.id}>{docsText(platform.label, german)}<Box component="span" sx={{ ml: "auto", pl: 2, color: tokens.textMuted, fontFamily: "var(--pp-mono)", fontSize: "var(--fs-11)" }}>v{platform.version}</Box></MenuItem>)}
+    <ListSubheader>{docsText("Coming soon", german)}</ListSubheader>
+    {platforms.filter((platform) => platform.status === "coming-soon").map((platform) => <MenuItem key={platform.id} value={platform.id} disabled>{docsText(platform.label, german)}</MenuItem>)}
   </Select>;
 }
 
 function GuideNav({ base, platformId, pathname, onNavigate }: { base: string; platformId: string; pathname: string; onNavigate?: () => void }) {
   const platform = availablePlatforms.find((item) => item.id === platformId) ?? availablePlatforms[0];
-  return <Box component="nav" aria-label={`${platform.label} documentation`}>
+  const german = useDocsLanguage();
+  return <Box component="nav" aria-label={`${docsText(platform.label, german)} ${german ? "Dokumentation" : "documentation"}`}>
     {platform.groups?.map((group) => <Box key={group} sx={{ mb: 2.5 }}>
-      <Typography component="h2" sx={{ px: 1.25, mb: .75, color: tokens.textMuted, fontSize: "var(--fs-11)", fontWeight: 600, letterSpacing: "var(--ls-overline)", textTransform: "uppercase" }}>{group}</Typography>
+      <Typography component="h2" sx={{ px: 1.25, mb: .75, color: tokens.textMuted, fontSize: "var(--fs-11)", fontWeight: 600, letterSpacing: "var(--ls-overline)", textTransform: "uppercase" }}>{docsText(group, german)}</Typography>
       <Stack component="ul" gap={.25} sx={{ m: 0, p: 0, listStyle: "none" }}>
         {platform.guides?.filter((guide) => guide.group === group).map((guide) => {
           const href = guideHref(base, platform.id, guide.slug);
           const current = pathname === href;
           return <li key={guide.slug}><Box component={NextLink} href={href} onClick={onNavigate} aria-current={current ? "page" : undefined}
-            sx={{ position: "relative", display: "flex", alignItems: "center", minHeight: { xs: 44, lg: 34 }, px: 1.25, borderRadius: 1.5, color: current ? tokens.accent : tokens.textSecondary, bgcolor: current ? tokens.accentSoft : "transparent", fontSize: "var(--fs-14)", fontWeight: current ? 600 : 400, textDecoration: "none", transition: "background-color var(--pp-ease), color var(--pp-ease)", "&:hover": { color: current ? tokens.accent : tokens.text, bgcolor: current ? tokens.accentSoft : tokens.subtle }, "&:focus-visible": { outline: `2px solid ${tokens.accent}`, outlineOffset: -2 } }}>{guide.title}</Box></li>;
+            sx={{ position: "relative", display: "flex", alignItems: "center", minHeight: { xs: 44, lg: 34 }, px: 1.25, borderRadius: 1.5, color: current ? tokens.accent : tokens.textSecondary, bgcolor: current ? tokens.accentSoft : "transparent", fontSize: "var(--fs-14)", fontWeight: current ? 600 : 400, textDecoration: "none", transition: "background-color var(--pp-ease), color var(--pp-ease)", "&:hover": { color: current ? tokens.accent : tokens.text, bgcolor: current ? tokens.accentSoft : tokens.subtle }, "&:focus-visible": { outline: `2px solid ${tokens.accent}`, outlineOffset: -2 } }}>{docsText(guide.title, german)}</Box></li>;
         })}
       </Stack>
     </Box>)}
@@ -55,6 +58,7 @@ export default function DocsLayout({ base, variant, children }: { base: string; 
   const [searchOpen, setSearchOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [shortcut, setShortcut] = useState("Ctrl K");
+  const german = useDocsLanguage();
   const index = useMemo(() => buildSearchIndex(base), [base]);
   const platformId = availablePlatforms.find((platform) => pathname.startsWith(`${base}/${platform.id}`))?.id ?? availablePlatforms[0].id;
 
@@ -71,18 +75,18 @@ export default function DocsLayout({ base, variant, children }: { base: string; 
   const openSearch = () => { setDrawerOpen(false); setSearchOpen(true); };
 
   return <Box className={`docs-shell docs-${variant}`} sx={{ ...topVar[variant], "--docs-offset": `calc(var(--docs-top) + ${BAR + 24}px)`, bgcolor: tokens.surface, color: tokens.text, ...(variant === "app" ? { border: `1px solid ${tokens.border}`, borderRadius: 2 } : {}) }}>
-    {variant === "site" && <Box component="a" href="#docs-content" sx={{ position: "absolute", left: 16, top: -60, zIndex: 20, px: 2, py: 1, bgcolor: tokens.accent, color: "#fff", borderRadius: 1.5, "&:focus": { top: 96 } }}>Skip to content</Box>}
+    {variant === "site" && <Box component="a" href="#docs-content" sx={{ position: "absolute", left: 16, top: -60, zIndex: 20, px: 2, py: 1, bgcolor: tokens.accent, color: "#fff", borderRadius: 1.5, "&:focus": { top: 96 } }}>{german ? "Zum Inhalt springen" : "Skip to content"}</Box>}
 
     <Stack data-docs-bar direction="row" alignItems="center" gap={1.5} sx={{ position: "sticky", top: "var(--docs-top)", zIndex: 6, height: BAR, px: variant === "site" ? { xs: 2, md: "max(32px, calc((100% - 1360px) / 2 + 32px))" } : { xs: 1, sm: 2, lg: 3 }, bgcolor: "rgba(255,255,255,.96)", backdropFilter: "blur(10px)", borderBottom: `1px solid ${tokens.border}`, ...(variant === "app" ? { borderRadius: "8px 8px 0 0" } : {}) }}>
-      <IconButton onClick={() => setDrawerOpen(true)} aria-label="Open documentation menu" sx={{ display: { lg: "none" }, width: 44, height: 44 }}><MenuRounded /></IconButton>
-      <Typography component={NextLink} href={base === "/docs" ? "/docs" : guideHref(base, platformId)} sx={{ display: { xs: "none", sm: "block" }, color: tokens.text, fontWeight: 600, fontSize: "var(--fs-14)", textDecoration: "none", whiteSpace: "nowrap" }}>Developer docs</Typography>
+      <IconButton onClick={() => setDrawerOpen(true)} aria-label={german ? "Dokumentationsmenü öffnen" : "Open documentation menu"} sx={{ display: { lg: "none" }, width: 44, height: 44 }}><MenuRounded /></IconButton>
+      <Typography component={NextLink} href={base === "/docs" ? "/docs" : guideHref(base, platformId)} sx={{ display: { xs: "none", sm: "block" }, color: tokens.text, fontWeight: 600, fontSize: "var(--fs-14)", textDecoration: "none", whiteSpace: "nowrap" }}>{docsText("Developer docs", german)}</Typography>
       <Stack direction="row" alignItems="stretch" gap={1.5}>
       <Box sx={{ display: { xs: "none", md: "flex" } }}><PlatformSelect base={base} current={platformId} /></Box>
       </Stack>
-      <Button className="docs-search-button" onClick={openSearch} aria-label="Search documentation" aria-keyshortcuts="Meta+K Control+K /" variant="outlined" startIcon={<SearchRounded />}
+      <Button className="docs-search-button" onClick={openSearch} aria-label={docsText("Search documentation", german)} aria-keyshortcuts="Meta+K Control+K /" variant="outlined" startIcon={<SearchRounded />}
         endIcon={<Box component="kbd" sx={{ display: { xs: "none", sm: "inline" }, fontFamily: "var(--pp-mono)", fontSize: "var(--fs-11)", color: tokens.textMuted }}>{shortcut}</Box>}
         sx={{ ml: "auto", width: { xs: 44, sm: 280 }, minWidth: 44, minHeight: { xs: 44, md: 36 }, px: { xs: 0, sm: 1.5 }, "& .MuiButton-startIcon": { mx: { xs: 0, sm: undefined } }, justifyContent: "flex-start", color: tokens.textMuted, fontWeight: 400, "& .MuiButton-endIcon": { ml: "auto" } }}>
-        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>Search docs</Box>
+        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{docsText("Search docs", german)}</Box>
       </Button>
     </Stack>
 
@@ -95,8 +99,8 @@ export default function DocsLayout({ base, variant, children }: { base: string; 
 
     <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} PaperProps={{ sx: { width: "min(320px, 88vw)", p: 2 } }}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
-        <Typography fontWeight={600}>Developer docs</Typography>
-        <IconButton onClick={() => setDrawerOpen(false)} aria-label="Close documentation menu" sx={{ width: 44, height: 44 }}><CloseRounded /></IconButton>
+        <Typography fontWeight={600}>{docsText("Developer docs", german)}</Typography>
+        <IconButton onClick={() => setDrawerOpen(false)} aria-label={german ? "Dokumentationsmenü schließen" : "Close documentation menu"} sx={{ width: 44, height: 44 }}><CloseRounded /></IconButton>
       </Stack>
       <Box sx={{ mb: 2.5, "& .MuiInputBase-root": { width: "100%" } }}><PlatformSelect base={base} current={platformId} /></Box>
       <GuideNav base={base} platformId={platformId} pathname={pathname} onNavigate={() => setDrawerOpen(false)} />

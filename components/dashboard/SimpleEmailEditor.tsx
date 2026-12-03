@@ -6,9 +6,9 @@ import EmailPreviewDialog from "./EmailPreviewDialog";
 import EmailTranslationPanel from "./EmailTranslationPanel";
 import EmailLanguageSettings from "./EmailLanguageSettings";
 import TemplateSaveDialog from "./TemplateSaveDialog";
-import { languageName } from "./EmailLanguageSettings";
 import { emailApi } from "@/lib/projects/api";
 import { analyticsErrorCategory, trackEditorAction } from '@/lib/analytics/events';
+import { emailLanguageName, useEmailText } from "./emailI18n";
 
 import {
   ChangeEvent,
@@ -232,9 +232,10 @@ export default function SimpleEmailEditor({
   onNotice,
   onDraftChange,
 }: Props) {
+  const { german, et } = useEmailText();
   const [name, setName] = useState(
     item?.name ||
-      (kind === "templates" ? "New reusable email" : "New email campaign"),
+      (kind === "templates" ? et("New reusable email") : et("New email campaign")),
   );
   const [activeLanguage, setActiveLanguage] = useState(language);
   const [subject, setSubject] = useState(item?.subject || "");
@@ -296,7 +297,7 @@ export default function SimpleEmailEditor({
   }, [name, subject, content, translations]);
 
   useEffect(() => {
-    setName(item?.name || (kind === "templates" ? "New reusable email" : "New email campaign"));
+    setName(item?.name || (kind === "templates" ? et("New reusable email") : et("New email campaign")));
     setSubject(item?.subject || "");
     setContent(item?.content || "");
     setTranslations(item?.translations || {});
@@ -304,6 +305,9 @@ export default function SimpleEmailEditor({
     setHistory([item?.content || ""]);
     setHistoryIndex(0);
     setInsertedFooterId(item?.content?.match(/data-footer-id="([^"]+)"/)?.[1] || null);
+    // The editor's localized default name is intentionally recalculated when the item changes.
+    // `et` is a render-scoped helper and must not trigger this reset on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id, item?.content, item?.name, item?.subject, item?.translations, item?.fallbackLanguage, kind]);
 
   useEffect(() => {
@@ -505,19 +509,19 @@ export default function SimpleEmailEditor({
           id: savedId,
           name,
           subject,
-          description: subject || "Saved email content.",
+          description: subject || et("Saved email content."),
           editor: "simple",
           kind: destination,
-          updated: "Updated just now",
+          updated: et("Updated just now"),
           content,
           translations,
           fallbackLanguage,
         },
         destination === "templates"
           ? templateMode === "update" && isExisting && item?.kind === "templates"
-            ? "Reusable email updated"
-            : "Reusable email saved"
-          : "Draft saved",
+            ? et("Reusable email updated")
+            : et("Reusable email saved")
+          : et("Draft saved"),
       );
       trackEditorAction('email', destination === 'templates' ? 'save_reusable_email' : 'save_draft', 'succeeded', { editor: 'simple' });
       return true;
@@ -525,7 +529,7 @@ export default function SimpleEmailEditor({
       trackEditorAction('email', destination === 'templates' ? 'save_reusable_email' : 'save_draft', 'failed', { editor: 'simple', error_category: analyticsErrorCategory(error) });
       onNotice(error && typeof error === "object" && "message" in error
         ? String((error as { message?: unknown }).message)
-        : "Could not save this email.");
+        : et("Could not save this email."));
       return false;
     } finally {
       setSaving(false);
@@ -548,7 +552,7 @@ export default function SimpleEmailEditor({
         onSubjectChange={setSubject}
         content={content}
         onBack={() => setReviewOpen(false)}
-        onSave={() => { save(); onNotice("Campaign saved for later"); }}
+          onSave={() => { save(); onNotice(et("Campaign saved for later")); }}
         onNotice={onNotice}
       />
     );
@@ -754,7 +758,7 @@ export default function SimpleEmailEditor({
       const message =
         error && typeof error === "object" && "message" in error
           ? String((error as { message?: unknown }).message)
-          : "Unable to generate a suggestion. Please try again.";
+          : et("Unable to generate a suggestion. Please try again.");
       onNotice(message);
     } finally {
       setAiLoading(false);
@@ -772,7 +776,7 @@ export default function SimpleEmailEditor({
     setAiOpen(false);
     setAiResult(null);
     trackEditorAction('email', 'apply_ai_suggestion', 'succeeded', { editor: 'simple' });
-    onNotice("AI suggestion applied");
+    onNotice(et("AI suggestion applied"));
   };
   const drawSignature = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = signatureCanvasRef.current;
@@ -800,7 +804,7 @@ export default function SimpleEmailEditor({
             value={name}
             onChange={(event) => setName(event.target.value)}
             size="small"
-            placeholder="Campaign name"
+            placeholder={et("Campaign name")}
           />
           <Select
             size="small"
@@ -812,40 +816,40 @@ export default function SimpleEmailEditor({
               },
             }}
           >
-            <MenuItem value={activeLanguage}>{languageName(activeLanguage)}</MenuItem>
+            <MenuItem value={activeLanguage}>{emailLanguageName(activeLanguage, german)}</MenuItem>
           </Select>
         </Stack>
         <Stack direction="row" alignItems="center" gap={1}>
           <IconButton
             onClick={undo}
             disabled={historyIndex === 0}
-            aria-label="Undo"
+            aria-label={et("Undo")}
           >
             <UndoRounded />
           </IconButton>
           <IconButton
             onClick={redo}
             disabled={historyIndex === history.length - 1}
-            aria-label="Redo"
+            aria-label={et("Redo")}
           >
             <RedoRounded />
           </IconButton>
           <Button color="inherit" endIcon={<KeyboardArrowDownRounded />} onClick={(event) => setPreviewAnchor(event.currentTarget)}>
-            Preview and test
+            {et("Preview and test")}
           </Button>
           <Menu anchorEl={previewAnchor} open={Boolean(previewAnchor)} onClose={() => setPreviewAnchor(null)}>
-            <MenuItem onClick={() => { setPreview(true); setPreviewAnchor(null); }}>Preview mode</MenuItem>
-            <MenuItem onClick={() => { setPreview(true); setPreviewAnchor(null); }}>Send a test email</MenuItem>
+            <MenuItem onClick={() => { setPreview(true); setPreviewAnchor(null); }}>{et("Preview mode")}</MenuItem>
+            <MenuItem onClick={() => { setPreview(true); setPreviewAnchor(null); }}>{et("Send a test email")}</MenuItem>
           </Menu>
           <Button variant="contained" sx={{ bgcolor: "#5b18bc", color: "#fff", "&:hover": { bgcolor: "#43108e" } }} endIcon={<KeyboardArrowDownRounded />} onClick={(event) => setSaveAnchor(event.currentTarget)}>
-            Save
+            {et("Save")}
           </Button>
           <Menu anchorEl={saveAnchor} open={Boolean(saveAnchor)} onClose={() => setSaveAnchor(null)}>
-            <MenuItem onClick={() => { saveAs("drafts"); setSaveAnchor(null); }}>Save as draft</MenuItem>
+            <MenuItem onClick={() => { saveAs("drafts"); setSaveAnchor(null); }}>{et("Save as draft")}</MenuItem>
             <MenuItem onClick={() => { saveTemplate(); setSaveAnchor(null); }}>
-              {isExistingTemplate ? "Update reusable email" : "Save reusable email"}
+              {et(isExistingTemplate ? "Update reusable email" : "Save reusable email")}
             </MenuItem>
-            <MenuItem onClick={() => { setReviewOpen(true); setSaveAnchor(null); }}>Prepare to send campaign</MenuItem>
+            <MenuItem onClick={() => { setReviewOpen(true); setSaveAnchor(null); }}>{et("Prepare to send campaign")}</MenuItem>
           </Menu>
       <TemplateSaveDialog
         open={templateSaveOpen}
@@ -861,14 +865,14 @@ export default function SimpleEmailEditor({
           <IconButton
             className={panel === "ai" ? "active" : ""}
             onClick={() => setPanel("ai")}
-            aria-label="AI translation"
+            aria-label={et("AI translation")}
           >
             <TranslateRounded />
           </IconButton>
           <IconButton
             className={panel === "settings" ? "active" : ""}
             onClick={() => setPanel("settings")}
-            aria-label="Settings"
+            aria-label={et("Settings")}
           >
             <SettingsRounded />
           </IconButton>
@@ -895,9 +899,9 @@ export default function SimpleEmailEditor({
             />
           ) : (
             <>
-              <Typography component="h3" className="admin-side-title">Settings</Typography>
+              <Typography component="h3" className="admin-side-title">{et("Settings")}</Typography>
               <Typography className="admin-side-copy">
-                Choose how new campaigns should start in the editor.
+                {et("Choose how new campaigns should start in the editor.")}
               </Typography>
               <Box className="admin-side-card">
                 <EmailLanguageSettings projectId={projectId} currentLanguage={activeLanguage} dark onNotice={onNotice} />
@@ -905,9 +909,9 @@ export default function SimpleEmailEditor({
               {insertedFooterId && <Box className="admin-side-card footer-settings-card">
                 <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
                   <Box>
-                    <Typography fontWeight={600}>Footer content</Typography>
+                    <Typography fontWeight={600}>{et("Footer content")}</Typography>
                     <Typography fontSize="var(--fs-12)" color="rgba(255,255,255,.55)" sx={{ mt: 0.5 }}>
-                      Edit footer details, app links, and social accounts.
+                      {et("Edit footer details, app links, and social accounts.")}
                     </Typography>
                   </Box>
                   <Button
@@ -922,52 +926,52 @@ export default function SimpleEmailEditor({
                     }}
                     disabled={!insertedFooterId}
                   >
-                    Remove footer
+                    {et("Remove footer")}
                   </Button>
                 </Stack>
                 <IconButton
                   size="small"
                   onClick={() => setFooterSettingsOpen((open) => !open)}
                   sx={{ position: "absolute", right: 10, top: 10, color: "rgba(255,255,255,.7)" }}
-                  aria-label="Toggle footer settings"
+                  aria-label={et("Toggle footer settings")}
                 >
                   {footerSettingsOpen ? <ExpandLessRounded /> : <ExpandMoreRounded />}
                 </IconButton>
                 {footerSettingsOpen && (
                   <Stack gap={1.25} sx={{ mt: 2 }}>
                     <TextField
-                      label="Footer layout"
+                      label={et("Footer layout")}
                       select
                       size="small"
                       value={footerConfig.type}
                       onChange={(event) => setFooterConfig((current) => ({ ...current, type: event.target.value as FooterType }))}
                     >
-                      {FOOTER_OPTIONS.map((option) => <MenuItem key={option.type} value={option.type}>{option.title}</MenuItem>)}
+                      {FOOTER_OPTIONS.map((option) => <MenuItem key={option.type} value={option.type}>{et(option.title)}</MenuItem>)}
                     </TextField>
-                    <TextField label="Brand name" size="small" value={footerConfig.brand} onChange={(event) => setFooterConfig((current) => ({ ...current, brand: event.target.value }))} />
-                    <TextField label="Postal address" size="small" value={footerConfig.address} onChange={(event) => setFooterConfig((current) => ({ ...current, address: event.target.value }))} />
-                    <TextField label="Legal text" multiline minRows={2} size="small" value={footerConfig.legal} onChange={(event) => setFooterConfig((current) => ({ ...current, legal: event.target.value }))} />
+                    <TextField label={et("Brand name")} size="small" value={footerConfig.brand} onChange={(event) => setFooterConfig((current) => ({ ...current, brand: event.target.value }))} />
+                    <TextField label={et("Postal address")} size="small" value={footerConfig.address} onChange={(event) => setFooterConfig((current) => ({ ...current, address: event.target.value }))} />
+                    <TextField label={et("Legal text")} multiline minRows={2} size="small" value={footerConfig.legal} onChange={(event) => setFooterConfig((current) => ({ ...current, legal: event.target.value }))} />
                     {(footerConfig.type === "app" || footerConfig.type === "social-app") && <>
-                      <TextField label="App heading" size="small" value={footerConfig.appHeading} onChange={(event) => setFooterConfig((current) => ({ ...current, appHeading: event.target.value }))} />
-                      <TextField label="App Store link" size="small" value={footerConfig.appStoreUrl} onChange={(event) => setFooterConfig((current) => ({ ...current, appStoreUrl: event.target.value }))} />
-                      <TextField label="Google Play link" size="small" value={footerConfig.playStoreUrl} onChange={(event) => setFooterConfig((current) => ({ ...current, playStoreUrl: event.target.value }))} />
+                      <TextField label={et("App heading")} size="small" value={footerConfig.appHeading} onChange={(event) => setFooterConfig((current) => ({ ...current, appHeading: event.target.value }))} />
+                      <TextField label={et("App Store link")} size="small" value={footerConfig.appStoreUrl} onChange={(event) => setFooterConfig((current) => ({ ...current, appStoreUrl: event.target.value }))} />
+                      <TextField label={et("Google Play link")} size="small" value={footerConfig.playStoreUrl} onChange={(event) => setFooterConfig((current) => ({ ...current, playStoreUrl: event.target.value }))} />
                     </>}
-                    <TextField label="Unsubscribe link" size="small" value={footerConfig.unsubscribeUrl} onChange={(event) => setFooterConfig((current) => ({ ...current, unsubscribeUrl: event.target.value }))} />
-                    <TextField label="Footer badge text" size="small" value={footerConfig.badgeText} onChange={(event) => setFooterConfig((current) => ({ ...current, badgeText: event.target.value }))} />
+                    <TextField label={et("Unsubscribe link")} size="small" value={footerConfig.unsubscribeUrl} onChange={(event) => setFooterConfig((current) => ({ ...current, unsubscribeUrl: event.target.value }))} />
+                    <TextField label={et("Footer badge text")} size="small" value={footerConfig.badgeText} onChange={(event) => setFooterConfig((current) => ({ ...current, badgeText: event.target.value }))} />
                     {(footerConfig.type === "social" || footerConfig.type === "social-app") && <Box className="footer-social-settings">
                       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
-                        <Typography fontSize="var(--fs-12)" fontWeight={500}>Social accounts</Typography>
-                        <Button size="small" variant="contained" startIcon={<AddRounded />} onClick={() => setFooterConfig((current) => ({ ...current, socials: [...current.socials, { platform: "Facebook", url: "https://" }] }))}>Add</Button>
+                        <Typography fontSize="var(--fs-12)" fontWeight={500}>{et("Social accounts")}</Typography>
+                        <Button size="small" variant="contained" startIcon={<AddRounded />} onClick={() => setFooterConfig((current) => ({ ...current, socials: [...current.socials, { platform: "Facebook", url: "https://" }] }))}>{et("Add")}</Button>
                       </Stack>
                       {footerConfig.socials.map((social, index) => <Box key={`${social.platform}-${index}`} className="footer-social-item">
                         <Stack direction="row" justifyContent="space-between" alignItems="center">
                           <Typography fontSize="var(--fs-12)" fontWeight={500}>{social.platform}</Typography>
                           <IconButton size="small" color="error" onClick={() => setFooterConfig((current) => ({ ...current, socials: current.socials.filter((_, socialIndex) => socialIndex !== index) }))}><DeleteOutlineRounded fontSize="small" /></IconButton>
                         </Stack>
-                        <TextField label="Platform" select size="small" value={SOCIAL_OPTIONS.includes(social.platform) ? social.platform : "Facebook"} onChange={(event) => setFooterConfig((current) => ({ ...current, socials: current.socials.map((entry, socialIndex) => socialIndex === index ? { ...entry, platform: event.target.value } : entry) }))}>
+                        <TextField label={et("Platform")} select size="small" value={SOCIAL_OPTIONS.includes(social.platform) ? social.platform : "Facebook"} onChange={(event) => setFooterConfig((current) => ({ ...current, socials: current.socials.map((entry, socialIndex) => socialIndex === index ? { ...entry, platform: event.target.value } : entry) }))}>
                           {SOCIAL_OPTIONS.map((platform) => <MenuItem key={platform} value={platform}><Stack direction="row" alignItems="center" gap={1}><SocialPlatformIcon platform={platform} />{platform}</Stack></MenuItem>)}
                         </TextField>
-                        <TextField label="Link" size="small" value={social.url} onChange={(event) => setFooterConfig((current) => ({ ...current, socials: current.socials.map((entry, socialIndex) => socialIndex === index ? { ...entry, url: event.target.value } : entry) }))} />
+                        <TextField label={et("Link")} size="small" value={social.url} onChange={(event) => setFooterConfig((current) => ({ ...current, socials: current.socials.map((entry, socialIndex) => socialIndex === index ? { ...entry, url: event.target.value } : entry) }))} />
                       </Box>)}
                     </Box>}
                   </Stack>
@@ -979,7 +983,7 @@ export default function SimpleEmailEditor({
         <Box className="admin-simple-stage">
           <Box className="admin-preview-column">
             <Typography className="admin-live-label">
-              LIVE EMAIL PREVIEW <span>Simple editor</span>
+              {et("LIVE EMAIL PREVIEW")} <span>{et("Simple editor")}</span>
             </Typography>
             <Paper className="admin-simple-card">
               <Stack
@@ -989,11 +993,11 @@ export default function SimpleEmailEditor({
                 className="admin-subject-row"
               >
                 <EmailRounded className="admin-purple-icon" />
-                <Typography fontWeight={600}>Subject</Typography>
+                <Typography fontWeight={600}>{et("Subject")}</Typography>
                 <TextField
                   value={subject}
                   onChange={(event) => setSubject(event.target.value)}
-                  placeholder="Add a subject"
+                  placeholder={et("Add a subject")}
                   size="small"
                   fullWidth
                 />
@@ -1001,7 +1005,7 @@ export default function SimpleEmailEditor({
               <Box className="admin-content-area">
                 <Stack direction="row" alignItems="center" gap={1}>
                   <TextFieldsRounded className="admin-purple-icon" />
-                  <Typography fontWeight={600}>Email content</Typography>
+                  <Typography fontWeight={600}>{et("Email content")}</Typography>
                 </Stack>
                 <Divider sx={{ my: 1.5 }} />
                 <Box
@@ -1018,7 +1022,7 @@ export default function SimpleEmailEditor({
                     updateContent(event.currentTarget.innerHTML)
                   }
                   className="admin-simple-content"
-                  data-placeholder="Write your email content here..."
+                  data-placeholder={et("Write your email content here...")}
                 />
               </Box>
               <Stack
@@ -1028,33 +1032,33 @@ export default function SimpleEmailEditor({
                 gap={0.3}
                 flexWrap="wrap"
               >
-                <Tooltip title="Undo">
+                <Tooltip title={et("Undo")}>
                   <IconButton onClick={undo}>
                     <UndoRounded />
                   </IconButton>
                 </Tooltip>
-                <Tooltip title="Redo">
+                <Tooltip title={et("Redo")}>
                   <IconButton onClick={redo}>
                     <RedoRounded />
                   </IconButton>
                 </Tooltip>
                 <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
-                <Tooltip title="Bold">
+                <Tooltip title={et("Bold")}>
                   <IconButton onClick={() => command("bold")}>
                     <FormatBoldRounded />
                   </IconButton>
                 </Tooltip>
-                <Tooltip title="Italic">
+                <Tooltip title={et("Italic")}>
                   <IconButton onClick={() => command("italic")}>
                     <FormatItalicRounded />
                   </IconButton>
                 </Tooltip>
-                <Tooltip title="Underline">
+                <Tooltip title={et("Underline")}>
                   <IconButton onClick={() => command("underline")}>
                     <FormatUnderlinedRounded />
                   </IconButton>
                 </Tooltip>
-                <Tooltip title="Strikethrough">
+                <Tooltip title={et("Strikethrough")}>
                   <IconButton onClick={() => command("strikeThrough")}>
                     <StrikethroughSRounded />
                   </IconButton>
@@ -1079,7 +1083,7 @@ export default function SimpleEmailEditor({
                   startIcon={<AutoAwesomeRounded />}
                   onClick={() => setAiOpen(true)}
                 >
-                  AI Suggestion
+                  {et("AI Suggestion")}
                 </Button>
                 <IconButton
                   onMouseDown={(event) => {
@@ -1087,22 +1091,22 @@ export default function SimpleEmailEditor({
                     rememberFormatSelection();
                   }}
                   onClick={(event) => setTokenAnchor(event.currentTarget)}
-                  aria-label="Personalization tokens"
+                  aria-label={et("Personalization tokens")}
                 >
                   <InsertEmoticonRounded />
                 </IconButton>
-                <IconButton onClick={openLinkDialog} aria-label="Insert link">
+                <IconButton onClick={openLinkDialog} aria-label={et("Insert link")}>
                   <LinkRounded />
                 </IconButton>
                 <IconButton
                   onClick={() => attachmentInputRef.current?.click()}
-                  aria-label="Add attachment"
+                  aria-label={et("Add attachment")}
                 >
                   <AttachFileRounded />
                 </IconButton>
                 <IconButton
                   onClick={() => imageInputRef.current?.click()}
-                  aria-label="Add image"
+                  aria-label={et("Add image")}
                 >
                   <ImageRounded />
                 </IconButton>
@@ -1143,17 +1147,17 @@ export default function SimpleEmailEditor({
                   onClick={(event) => setInsertAnchor(event.currentTarget)}
                   className="admin-insert-button"
                 >
-                  Insert ▾
+                  {et("Insert")} ▾
                 </Button>
                 <IconButton
                   onClick={() => attachmentInputRef.current?.click()}
-                  aria-label="Add attachment"
+                  aria-label={et("Add attachment")}
                 >
                   <AttachFileRounded />
                 </IconButton>
                 <IconButton
                   onClick={() => imageInputRef.current?.click()}
-                  aria-label="Add image"
+                  aria-label={et("Add image")}
                 >
                   <ImageRounded />
                 </IconButton>
@@ -1181,7 +1185,7 @@ export default function SimpleEmailEditor({
         onClose={() => setTokenAnchor(null)}
         className="admin-token-menu"
       >
-        <MenuItem disabled>Insert personalization token</MenuItem>
+        <MenuItem disabled>{et("Insert personalization token")}</MenuItem>
         {TOKEN_OPTIONS.map(([label, token]) => (
           <MenuItem
             key={token}
@@ -1208,7 +1212,7 @@ export default function SimpleEmailEditor({
             setInsertAnchor(null);
           }}
         >
-          ✎ &nbsp; Handwritten signature
+          ✎ &nbsp; {et("Handwritten signature")}
         </MenuItem>
         <MenuItem
           onClick={() => {
@@ -1216,7 +1220,7 @@ export default function SimpleEmailEditor({
             setInsertAnchor(null);
           }}
         >
-          ✎ &nbsp; Email signature
+          ✎ &nbsp; {et("Email signature")}
         </MenuItem>
         <MenuItem
           onClick={() => {
@@ -1224,7 +1228,7 @@ export default function SimpleEmailEditor({
             setInsertAnchor(null);
           }}
         >
-          ▤ &nbsp; Footer
+          ▤ &nbsp; {et("Footer")}
         </MenuItem>
         <MenuItem
           onClick={() => {
@@ -1232,7 +1236,7 @@ export default function SimpleEmailEditor({
             setInsertAnchor(null);
           }}
         >
-          ♙ &nbsp; Personalization token
+          ♙ &nbsp; {et("Personalization token")}
         </MenuItem>
       </Menu>
       <Dialog
@@ -1248,25 +1252,25 @@ export default function SimpleEmailEditor({
             fontWeight={500}
             letterSpacing=".14em"
           >
-            INSERT LINK
+            {et("INSERT LINK")}
           </Typography>
           <Typography variant="h2" fontSize="var(--fs-24)" sx={{ mt: 1 }}>
-            Add link
+            {et("Add link")}
           </Typography>
         </DialogTitle>
         <DialogContent>
           <Typography fontSize="var(--fs-13)" fontWeight={600} sx={{ mb: 0.75 }}>
-            Text
+            {et("Text")}
           </Typography>
           <TextField
             autoFocus
             fullWidth
             value={linkText}
             onChange={(event) => setLinkText(event.target.value)}
-            placeholder="Text to display"
+            placeholder={et("Text to display")}
           />
           <Typography fontSize="var(--fs-13)" fontWeight={600} sx={{ mt: 2, mb: 0.75 }}>
-            Link
+            {et("Link")}
           </Typography>
           <TextField
             fullWidth
@@ -1276,7 +1280,7 @@ export default function SimpleEmailEditor({
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setLinkOpen(false)}>Cancel</Button>
+          <Button onClick={() => setLinkOpen(false)}>{et("Cancel")}</Button>
           <Button
             variant="contained"
             onClick={applyLink}
@@ -1286,7 +1290,7 @@ export default function SimpleEmailEditor({
               linkUrl.trim() === "https://"
             }
           >
-            Apply link
+            {et("Apply link")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1299,16 +1303,15 @@ export default function SimpleEmailEditor({
         <DialogTitle>
           <Stack direction="row" gap={1} alignItems="center">
             <AutoAwesomeRounded color="primary" />
-            AI writing assistant
+              {et("AI writing assistant")}
           </Stack>
         </DialogTitle>
         <DialogContent>
           <Typography variant="h2" fontSize="var(--fs-24)">
-            What should I write?
+            {et("What should I write?")}
           </Typography>
           <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-            Describe your email or ask me to improve the current subject and
-            content.
+            {et("Describe your email or ask me to improve the current subject and content.")}
           </Typography>
           <TextField
             autoFocus
@@ -1317,12 +1320,11 @@ export default function SimpleEmailEditor({
             minRows={5}
             value={aiPrompt}
             onChange={(event) => setAiPrompt(event.target.value)}
-            placeholder="Example: Create a friendly weekend email inviting users to discover new matches."
+            placeholder={et("Example: Create a friendly weekend email inviting users to discover new matches.")}
             sx={{ mt: 2 }}
           />
           <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 1 }}>
-            Try: “correct my grammar”, “make this more engaging”, or “shorten
-            the email”.
+            {et("Try: “correct my grammar”, “make this more engaging”, or “shorten the email”.")}
           </Typography>
           {aiResult && (
             <Stack className="ai-results" gap={2} sx={{ mt: 2 }}>
@@ -1332,16 +1334,16 @@ export default function SimpleEmailEditor({
                   justifyContent="space-between"
                   alignItems="center"
                 >
-                  <Typography fontWeight={600}>Suggested subject</Typography>
+                  <Typography fontWeight={600}>{et("Suggested subject")}</Typography>
                   <Button
                     size="small"
                     variant="contained"
                     onClick={() => {
                       setSubject(aiResult.subject);
-                      onNotice("Suggested subject applied");
+                      onNotice(et("Suggested subject applied"));
                     }}
                   >
-                    Use this
+                    {et("Use this")}
                   </Button>
                 </Stack>
                 <TextField
@@ -1358,7 +1360,7 @@ export default function SimpleEmailEditor({
                   alignItems="center"
                 >
                   <Typography fontWeight={600}>
-                    Suggested email content
+                    {et("Suggested email content")}
                   </Typography>
                   <Button
                     size="small"
@@ -1370,10 +1372,10 @@ export default function SimpleEmailEditor({
                           .map((line) => (line ? `<p>${line}</p>` : ""))
                           .join(""),
                       );
-                      onNotice("Suggested content applied");
+                      onNotice(et("Suggested content applied"));
                     }}
                   >
-                    Use this
+                    {et("Use this")}
                   </Button>
                 </Stack>
                 <TextField
@@ -1395,11 +1397,11 @@ export default function SimpleEmailEditor({
               setAiResult(null);
             }}
           >
-            Cancel
+            {et("Cancel")}
           </Button>
           {aiResult && (
             <Button variant="contained" onClick={applyAllAiSuggestion}>
-              Use all
+              {et("Use all")}
             </Button>
           )}
           <Button
@@ -1407,7 +1409,7 @@ export default function SimpleEmailEditor({
             onClick={generateAiSuggestion}
             disabled={!aiPrompt.trim() || aiLoading}
           >
-            {aiLoading ? "Generating…" : "Generate suggestion ✨"}
+            {aiLoading ? et("Generating…") : et("Generate suggestion ✨")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1417,10 +1419,10 @@ export default function SimpleEmailEditor({
         maxWidth="md"
         fullWidth
       >
-        <DialogTitle>Draw your signature</DialogTitle>
+        <DialogTitle>{et("Draw your signature")}</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
-            Draw a handwritten signature to insert into the email.
+            {et("Draw a handwritten signature to insert into the email.")}
           </Typography>
           <canvas
             ref={signatureCanvasRef}
@@ -1442,9 +1444,9 @@ export default function SimpleEmailEditor({
                 ?.clearRect(0, 0, canvas.width, canvas.height);
             }}
           >
-            Clear
+            {et("Clear")}
           </Button>
-          <Button onClick={() => setHandwrittenOpen(false)}>Cancel</Button>
+          <Button onClick={() => setHandwrittenOpen(false)}>{et("Cancel")}</Button>
           <Button
             variant="contained"
             onClick={() => {
@@ -1456,7 +1458,7 @@ export default function SimpleEmailEditor({
               setHandwrittenOpen(false);
             }}
           >
-            Save signature
+            {et("Save signature")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1466,11 +1468,10 @@ export default function SimpleEmailEditor({
         maxWidth="md"
         fullWidth
       >
-        <DialogTitle>Email signature</DialogTitle>
+        <DialogTitle>{et("Email signature")}</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary" fontSize="var(--fs-13)">
-            Edit the local HTML signature and preview it before inserting it
-            into the email.
+            {et("Edit the local HTML signature and preview it before inserting it into the email.")}
           </Typography>
           <TextField
             fullWidth
@@ -1481,7 +1482,7 @@ export default function SimpleEmailEditor({
             sx={{ mt: 2 }}
           />
           <Typography fontWeight={600} sx={{ mt: 2 }}>
-            Preview
+            {et("Preview")}
           </Typography>
           <Paper
             className="signature-preview"
@@ -1489,7 +1490,7 @@ export default function SimpleEmailEditor({
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setSignatureOpen(false)}>Cancel</Button>
+          <Button onClick={() => setSignatureOpen(false)}>{et("Cancel")}</Button>
           <Button
             variant="contained"
             onClick={() => {
@@ -1499,7 +1500,7 @@ export default function SimpleEmailEditor({
               setSignatureOpen(false);
             }}
           >
-            Use this signature
+            {et("Use this signature")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1511,11 +1512,11 @@ export default function SimpleEmailEditor({
       >
         <DialogTitle>
           <Typography color="primary" fontSize="var(--fs-12)" fontWeight={500} letterSpacing=".14em">
-            EMAIL FOOTER
+            {et("EMAIL FOOTER")}
           </Typography>
-          <Typography variant="h4" sx={{ mt: 0.5 }}>Choose a footer</Typography>
+          <Typography variant="h4" sx={{ mt: 0.5 }}>{et("Choose a footer")}</Typography>
           <Typography color="text.secondary" fontSize="var(--fs-14)" sx={{ mt: 0.5 }}>
-            Preview each footer layout and choose the one you want to add to your email.
+            {et("Preview each footer layout and choose the one you want to add to your email.")}
           </Typography>
         </DialogTitle>
         <DialogContent>
@@ -1534,9 +1535,9 @@ export default function SimpleEmailEditor({
                   setFooterOpen(false);
                 }}
               >
-                <Typography fontWeight={600} fontSize="var(--fs-16)">{option.title}</Typography>
+                <Typography fontWeight={600} fontSize="var(--fs-16)">{et(option.title)}</Typography>
                 <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 1 }}>
-                  {option.description}
+                  {et(option.description)}
                 </Typography>
                 <Divider sx={{ my: 2 }} />
                 <Box className="footer-preview-card" dangerouslySetInnerHTML={{ __html: footerInnerMarkup(optionConfig) }} />
@@ -1579,6 +1580,7 @@ function SimpleCampaignReview({
   onSave: () => void;
   onNotice: (message: string) => void;
 }) {
+  const { et } = useEmailText();
   const [deliveryMode, setDeliveryMode] = useState<"immediately" | "specific">("immediately");
   // ponytail: the preheader is not stored or sent yet; it lives here until the campaign API has a field for it
   const [preheader, setPreheader] = useState("");
@@ -1586,23 +1588,23 @@ function SimpleCampaignReview({
     <Box className="campaign-review-screen">
       <Box className="campaign-review-inner">
         <Stack className="campaign-review-topbar" direction="row" justifyContent="space-between" alignItems="center">
-          <Button startIcon={<ArrowBackRounded />} onClick={onBack}>Back to editor</Button>
-          <Button variant="outlined" onClick={onSave}>Save for later</Button>
+          <Button startIcon={<ArrowBackRounded />} onClick={onBack}>{et("Back to editor")}</Button>
+          <Button variant="outlined" onClick={onSave}>{et("Save for later")}</Button>
         </Stack>
         <Stack className="campaign-review-heading" direction={{ xs: "column", md: "row" }} justifyContent="space-between" gap={2}>
-          <Box><Typography className="campaign-eyebrow">Campaign setup</Typography><Typography variant="h1" component="h2">Review your campaign</Typography><Typography color="text.secondary">Check the details, preview your email, and send when you’re ready.</Typography></Box>
-          <Chip className="campaign-ready" color="success" size="small" label="Draft ready for review" />
+          <Box><Typography className="campaign-eyebrow">{et("Campaign setup")}</Typography><Typography variant="h1" component="h2">{et("Review your campaign")}</Typography><Typography color="text.secondary">{et("Check the details, preview your email, and send when you’re ready.")}</Typography></Box>
+          <Chip className="campaign-ready" color="success" size="small" label={et("Draft ready for review")} />
         </Stack>
         <Box className="campaign-review-grid">
           <Stack gap={2.5}>
-            <Paper className="campaign-review-card"><Stack direction="row" justifyContent="space-between" alignItems="flex-start"><Box><Typography variant="h3">Campaign details</Typography><Typography color="text.secondary" fontSize="var(--fs-12)">Give your campaign a clear identity.</Typography></Box><Chip label="Simple editor" size="small" /></Stack><TextField fullWidth label="Campaign name" value={name} onChange={(event) => onNameChange(event.target.value)} /><TextField fullWidth label="Subject line" value={subject} placeholder="Add a subject" onChange={(event) => onSubjectChange(event.target.value)} /><TextField fullWidth label="Preheader (optional)" value={preheader} placeholder="A short preview of your email content" onChange={(event) => setPreheader(event.target.value)} /></Paper>
-            <ReviewPanel icon={<EmailRounded />} title="Sender details" copy="These details come from Email Marketing settings."><Box className="review-info-grid"><span><small>From name</small><b>PixlPush</b></span><span><small>From email</small><b>hello@pixlpush.com</b></span></Box></ReviewPanel>
-            <ReviewPanel icon={<InsertEmoticonRounded />} title="Recipients" copy="Who should receive this campaign?"><Select fullWidth size="small" value="All eligible users"><MenuItem value="All eligible users">All eligible users</MenuItem></Select><Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 1.5 }}>You can change your recipient selection before the campaign is sent.</Typography><Typography fontWeight={500} fontSize="var(--fs-12)" sx={{ mt: 1 }}>87,493 eligible recipients</Typography></ReviewPanel>
-            <Paper className="campaign-review-card"><Stack direction="row" gap={1.5}><Box className="review-icon"><ScheduleRounded /></Box><Box><Typography variant="h3">Schedule delivery</Typography><Typography color="text.secondary" fontSize="var(--fs-12)">Leave it blank to start delivery now, or choose a future time.</Typography></Box></Stack><Tabs value={deliveryMode} onChange={(_, value) => setDeliveryMode(value)} aria-label="Delivery time"><Tab value="immediately" label="Immediately" /><Tab value="specific" label="Specific date" /></Tabs>{deliveryMode === "specific" ? <Box className="review-schedule-panel"><TextField fullWidth type="date" label="Date" InputLabelProps={{ shrink: true }} /><Stack direction="row" gap={1} sx={{ mt: 1.5 }}><TextField size="small" label="Hour" defaultValue="12" /><TextField size="small" label="Minute" defaultValue="00" /><Select size="small" defaultValue="AM"><MenuItem value="AM">AM</MenuItem><MenuItem value="PM">PM</MenuItem></Select></Stack><Typography className="review-timezone">Scheduled using your workspace timezone (UTC+1).</Typography></Box> : <Typography className="review-note">Immediate campaigns start through the background delivery pipeline.</Typography>}</Paper>
+            <Paper className="campaign-review-card"><Stack direction="row" justifyContent="space-between" alignItems="flex-start"><Box><Typography variant="h3">{et("Campaign details")}</Typography><Typography color="text.secondary" fontSize="var(--fs-12)">{et("Give your campaign a clear identity.")}</Typography></Box><Chip label={et("Simple editor")} size="small" /></Stack><TextField fullWidth label={et("Campaign name")} value={name} onChange={(event) => onNameChange(event.target.value)} /><TextField fullWidth label={et("Subject line")} value={subject} placeholder={et("Add a subject")} onChange={(event) => onSubjectChange(event.target.value)} /><TextField fullWidth label={et("Preheader (optional)")} value={preheader} placeholder={et("A short preview of your email content")} onChange={(event) => setPreheader(event.target.value)} /></Paper>
+              <ReviewPanel icon={<EmailRounded />} title={et("Sender details")} copy={et("These details come from Email Marketing settings.")}><Box className="review-info-grid"><span><small>{et("From name")}</small><b>PixlPush</b></span><span><small>{et("From email")}</small><b>hello@pixlpush.com</b></span></Box></ReviewPanel>
+            <ReviewPanel icon={<InsertEmoticonRounded />} title={et("Recipients")} copy={et("Who should receive this campaign?")}><Select fullWidth size="small" value="All eligible users"><MenuItem value="All eligible users">{et("All eligible users")}</MenuItem></Select><Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 1.5 }}>{et("You can change your recipient selection before the campaign is sent.")}</Typography><Typography fontWeight={500} fontSize="var(--fs-12)" sx={{ mt: 1 }}>87,493 {et("eligible recipients")}</Typography></ReviewPanel>
+            <Paper className="campaign-review-card"><Stack direction="row" gap={1.5}><Box className="review-icon"><ScheduleRounded /></Box><Box><Typography variant="h3">{et("Schedule delivery")}</Typography><Typography color="text.secondary" fontSize="var(--fs-12)">{et("Leave it blank to start delivery now, or choose a future time.")}</Typography></Box></Stack><Tabs value={deliveryMode} onChange={(_, value) => setDeliveryMode(value)} aria-label={et("Delivery time")}><Tab value="immediately" label={et("Immediately")} /><Tab value="specific" label={et("Specific date")} /></Tabs>{deliveryMode === "specific" ? <Box className="review-schedule-panel"><TextField fullWidth type="date" label={et("Date")} InputLabelProps={{ shrink: true }} /><Stack direction="row" gap={1} sx={{ mt: 1.5 }}><TextField size="small" label={et("Hour")} defaultValue="12" /><TextField size="small" label={et("Minute")} defaultValue="00" /><Select size="small" defaultValue="AM"><MenuItem value="AM">AM</MenuItem><MenuItem value="PM">PM</MenuItem></Select></Stack><Typography className="review-timezone">{et("Scheduled using your workspace timezone (UTC+1).")}</Typography></Box> : <Typography className="review-note">{et("Immediate campaigns start through the background delivery pipeline.")}</Typography>}</Paper>
           </Stack>
-          <Paper className="campaign-review-card campaign-review-preview"><Stack direction="row" justifyContent="space-between" alignItems="center"><Box><Typography variant="h3">Email preview</Typography><Typography color="text.secondary" fontSize="var(--fs-12)">This is how your campaign will look.</Typography></Box><Button variant="outlined" onClick={onBack}>Edit content</Button></Stack><Paper className="review-email-frame" dangerouslySetInnerHTML={{ __html: `<h3>${subject || "Add a subject"}</h3>${content || "<p>Your email content will appear here.</p>"}` }} /></Paper>
+          <Paper className="campaign-review-card campaign-review-preview"><Stack direction="row" justifyContent="space-between" alignItems="center"><Box><Typography variant="h3">{et("Email preview")}</Typography><Typography color="text.secondary" fontSize="var(--fs-12)">{et("This is how your campaign will look.")}</Typography></Box><Button variant="outlined" onClick={onBack}>{et("Edit content")}</Button></Stack><Paper className="review-email-frame" dangerouslySetInnerHTML={{ __html: `<h3>${subject || et("Add a subject")}</h3>${content || `<p>${et("Your email content will appear here.")}</p>`}` }} /></Paper>
         </Box>
-        <Paper className="campaign-review-footer"><Box><Typography fontWeight={600}>Ready to send this campaign?</Typography><Typography color="text.secondary" fontSize="var(--fs-12)">The campaign is prepared locally and can be sent when you are ready.</Typography></Box><Button variant="contained" startIcon={<SendRounded />} onClick={() => onNotice("Campaign ready to send locally")}>Send campaign</Button></Paper>
+        <Paper className="campaign-review-footer"><Box><Typography fontWeight={600}>{et("Ready to send this campaign?")}</Typography><Typography color="text.secondary" fontSize="var(--fs-12)">{et("The campaign is prepared locally and can be sent when you are ready.")}</Typography></Box><Button variant="contained" startIcon={<SendRounded />} onClick={() => onNotice(et("Campaign ready to send locally"))}>{et("Send campaign")}</Button></Paper>
       </Box>
     </Box>
   );

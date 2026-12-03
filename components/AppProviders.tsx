@@ -11,6 +11,7 @@ import { theme } from '@/lib/theme';
 import { QueryProvider } from './QueryProvider';
 import NavigationProgress from './NavigationProgress';
 import FirebaseAnalyticsProvider from './analytics/FirebaseAnalyticsProvider';
+import { LanguageProvider } from './i18n/LanguageProvider';
 import PixlPushClient from './analytics/PixlPushClient';
 
 /**
@@ -51,5 +52,5 @@ function EmotionRegistry({ children }: { children: React.ReactNode }) {
 }
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
-  return <EmotionRegistry><Provider store={store}><QueryProvider><ThemeProvider theme={theme}><CssBaseline /><NavigationProgress /><PixlPushClient /><FirebaseAnalyticsProvider>{children}</FirebaseAnalyticsProvider></ThemeProvider></QueryProvider></Provider></EmotionRegistry>;
+  return <EmotionRegistry><Provider store={store}><QueryProvider><ThemeProvider theme={theme}><CssBaseline /><NavigationProgress /><PixlPushClient /><LanguageProvider><FirebaseAnalyticsProvider>{children}</FirebaseAnalyticsProvider></LanguageProvider></ThemeProvider></QueryProvider></Provider></EmotionRegistry>;
 }

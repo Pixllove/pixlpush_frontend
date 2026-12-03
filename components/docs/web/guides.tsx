@@ -14,6 +14,7 @@ import { SuggestedEvents } from "../SuggestedEvents";
 import { LinkBox } from "../links";
 import { guideHref } from "../registry";
 import { code, configOptions, errorCodes, installCommands, methods, PACKAGE, SDK_VERSION, troubleshooting } from "./content";
+import { DocsText } from "../docs-i18n";
 
 export type WebGuideProps = { base: string };
 const A = ({ href, children }: { href: string; children: ReactNode }) => <LinkBox href={href} sx={{ color: "inherit" }}>{children}</LinkBox>;
@@ -463,9 +464,9 @@ export function Troubleshooting() {
   return <>{Object.entries(troubleshooting).map(([id, rows]) => <Section key={id} id={id} title={titles[id]}>
     <Stack sx={{ border: "1px solid var(--pp-border)", borderRadius: 2 }}>
       {rows.map(([symptom, cause, fix], index) => <Box key={symptom} sx={{ p: 2, borderTop: index ? "1px solid var(--pp-border)" : 0 }}>
-        <Typography component="h3" sx={{ fontSize: "var(--fs-14)", fontWeight: 600, color: "var(--pp-text)", fontFamily: /^[A-Z_]+$/.test(symptom) ? "var(--pp-mono)" : undefined, overflowWrap: "anywhere" }}>{symptom}</Typography>
+        <Typography component="h3" sx={{ fontSize: "var(--fs-14)", fontWeight: 600, color: "var(--pp-text)", fontFamily: /^[A-Z_]+$/.test(symptom) ? "var(--pp-mono)" : undefined, overflowWrap: "anywhere" }}><DocsText value={symptom} /></Typography>
         <Box component="dl" sx={{ m: 0, mt: 1, display: "grid", gridTemplateColumns: { xs: "1fr", sm: "88px 1fr" }, rowGap: .5, columnGap: 2, fontSize: "var(--fs-14)", lineHeight: 1.6, "& dt": { color: "var(--pp-text-3)" }, "& dd": { m: 0, mb: { xs: 1, sm: 0 }, color: "var(--pp-text-2)" } }}>
-          <dt>Cause</dt><dd>{cause}</dd><dt>Fix</dt><dd>{fix}</dd>
+          <dt><DocsText value="Cause" /></dt><dd><DocsText value={cause} /></dd><dt><DocsText value="Fix" /></dt><dd><DocsText value={fix} /></dd>
         </Box>
       </Box>)}
     </Stack>
@@ -477,7 +478,7 @@ function MethodGroup({ id, title, list }: { id: string; title: string; list: [st
     {list.map(([name, returns, description]) => <Box key={name} component="article" id={name.split("(")[0]} sx={{ scrollMarginTop: "var(--docs-offset, 140px)", pb: 2.5, borderBottom: "1px solid var(--pp-border)", "&:last-of-type": { borderBottom: 0 } }}>
       <Typography component="h3" sx={{ fontFamily: "var(--pp-mono)", fontSize: "var(--fs-16)", fontWeight: 600, color: "var(--pp-text)" }}>{name}</Typography>
       <Box component="pre" sx={{ m: 0, mt: 1, p: 1.25, borderRadius: 1.5, bgcolor: "var(--pp-subtle)", overflowX: "auto", fontFamily: "var(--pp-mono)", fontSize: "var(--fs-13)", color: "var(--pp-text)" }}><code>{returns}</code></Box>
-      <Typography sx={{ mt: 1.25, color: "var(--pp-text-2)", fontSize: "var(--fs-14)", lineHeight: 1.7 }}>{description}</Typography>
+      <Typography sx={{ mt: 1.25, color: "var(--pp-text-2)", fontSize: "var(--fs-14)", lineHeight: 1.7 }}><DocsText value={description} /></Typography>
     </Box>)}
   </Section>;
 }

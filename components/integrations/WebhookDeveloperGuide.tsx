@@ -25,6 +25,17 @@ import {
 import Link from "next/link";
 import { onboardingApi } from "@/lib/projects/api";
 import { FEED_FETCH, FEED_FETCH_SIZE, FEED_MAX_MB, FEED_PAGE, FEED_TIMEOUT_SECONDS } from "@/lib/webhook-feed";
+import { useTranslation } from "@/components/i18n/LanguageProvider";
+
+const guideText = (isGerman: boolean, key: string) => {
+  const en: Record<string, string> = {
+    emailDeveloper: "Email developer", copied: "AI prompt copied", copyPrompt: "Copy AI prompt", docs: "Go to developer docs", hide: "Hide instructions", preview: "Preview instructions", emailTitle: "Email your developer", close: "Close email panel", emailIntro: "We’ll email the Webhook setup steps and developer documentation link for this project.", sent: "Instructions sent to {{email}}.", done: "Done", developerEmail: "Developer email", cancel: "Cancel", sending: "Sending…", sendEmail: "Send email", setup: "Step-by-step setup (without the AI prompt)", response: "Response format", fields: "Fields", field: "Field", required: "Required", what: "What it is", profile: "Profile fields (inside user)", key: "Key", send: "What to send", events: "Event names", when: "When this happens", sendEvent: "Send event_name", anything: "Anything else", anythingHelp: "Any other name is saved too and can be used in segments and journeys.", history: "History from your previous tool (optional)", paging: "Paging", emailError: "The email could not be sent. Please try again.",
+  };
+  const de: Record<string, string> = {
+    emailDeveloper: "Entwickler per E-Mail informieren", copied: "KI-Prompt kopiert", copyPrompt: "KI-Prompt kopieren", docs: "Entwicklerdokumentation öffnen", hide: "Anleitung ausblenden", preview: "Anleitung anzeigen", emailTitle: "Deinem Entwickler eine E-Mail senden", close: "E-Mail-Bereich schließen", emailIntro: "Wir senden die Webhook-Einrichtungsschritte und den Link zur Entwicklerdokumentation für dieses Projekt per E-Mail.", sent: "Anleitung an {{email}} gesendet.", done: "Fertig", developerEmail: "E-Mail des Entwicklers", cancel: "Abbrechen", sending: "Wird gesendet…", sendEmail: "E-Mail senden", setup: "Schritt-für-Schritt-Einrichtung (ohne KI-Prompt)", response: "Antwortformat", fields: "Felder", field: "Feld", required: "Erforderlich", what: "Bedeutung", profile: "Profilfelder (innerhalb von user)", key: "Schlüssel", send: "Was gesendet wird", events: "Ereignisnamen", when: "Wenn dies passiert", sendEvent: "event_name senden", anything: "Sonstiges", anythingHelp: "Jeder andere Name wird ebenfalls gespeichert und kann in Segmenten und Journeys verwendet werden.", history: "Verlauf aus deinem vorherigen Tool (optional)", paging: "Seitennavigation", emailError: "Die E-Mail konnte nicht gesendet werden. Bitte versuche es erneut.",
+  };
+  return (isGerman ? de : en)[key];
+};
 
 /** One source for the on-screen guide and the copied AI prompt, so they never drift apart. */
 const EXAMPLE = `{
@@ -233,6 +244,8 @@ export default function WebhookDeveloperGuide({
 }: {
   projectId?: string;
 }) {
+  const { language } = useTranslation();
+  const de = language === "de";
   const [open, setOpen] = useState(false);
   const [promptCopied, setPromptCopied] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
@@ -267,7 +280,7 @@ export default function WebhookDeveloperGuide({
       setEmailError(
         error instanceof Error
           ? error.message
-          : "The email could not be sent. Please try again.",
+          : guideText(de, "emailError"),
       );
     } finally {
       setEmailSending(false);
@@ -289,14 +302,14 @@ export default function WebhookDeveloperGuide({
           onClick={openEmailPanel}
           disabled={!projectId}
         >
-          Email developer
+          {guideText(de, "emailDeveloper")}
         </Button>
         <Button
           size="small"
           startIcon={<SmartToyRounded />}
           onClick={() => void copyPrompt()}
         >
-          {promptCopied ? "AI prompt copied" : "Copy AI prompt"}
+          {promptCopied ? guideText(de, "copied") : guideText(de, "copyPrompt")}
         </Button>
         <Button
           size="small"
@@ -304,10 +317,10 @@ export default function WebhookDeveloperGuide({
           href={DEVELOPER_DOCS}
           endIcon={<OpenInNewRounded />}
         >
-          Go to developer docs
+          {guideText(de, "docs")}
         </Button>
         <Button size="small" onClick={() => setOpen((value) => !value)}>
-          {open ? "Hide instructions" : "Preview instructions"}
+          {open ? guideText(de, "hide") : guideText(de, "preview")}
         </Button>
       </Stack>
       <Drawer
@@ -333,9 +346,9 @@ export default function WebhookDeveloperGuide({
             alignItems="center"
             justifyContent="space-between"
           >
-            <Typography variant="h5">Email your developer</Typography>
+            <Typography variant="h5">{guideText(de, "emailTitle")}</Typography>
             <IconButton
-              aria-label="Close email panel"
+              aria-label={guideText(de, "close")}
               onClick={() => setEmailOpen(false)}
               disabled={emailSending}
             >
@@ -343,27 +356,26 @@ export default function WebhookDeveloperGuide({
             </IconButton>
           </Stack>
           <Typography variant="body2" color="text.secondary">
-            We’ll email the Webhook setup steps and developer documentation link
-            for this project.
+            {guideText(de, "emailIntro")}
           </Typography>
           {emailError && <Alert severity="error">{emailError}</Alert>}
           {emailSent ? (
             <Stack gap={2}>
               <Alert severity="success">
-                Instructions sent to {developerEmail.trim()}.
+                {guideText(de, "sent").replace("{{email}}", developerEmail.trim())}
               </Alert>
               <Button
                 variant="contained"
                 onClick={() => setEmailOpen(false)}
                 sx={{ alignSelf: "flex-start" }}
               >
-                Done
+                {guideText(de, "done")}
               </Button>
             </Stack>
           ) : (
             <>
               <TextField
-                label="Developer email"
+                label={guideText(de, "developerEmail")}
                 type="email"
                 required
                 autoFocus
@@ -378,7 +390,7 @@ export default function WebhookDeveloperGuide({
                   onClick={() => setEmailOpen(false)}
                   disabled={emailSending}
                 >
-                  Cancel
+                  {guideText(de, "cancel")}
                 </Button>
                 <Button
                   type="submit"
@@ -386,7 +398,7 @@ export default function WebhookDeveloperGuide({
                   startIcon={<EmailRounded />}
                   disabled={!projectId || emailSending || !validDeveloperEmail}
                 >
-                  {emailSending ? "Sending…" : "Send email"}
+                  {emailSending ? guideText(de, "sending") : guideText(de, "sendEmail")}
                 </Button>
               </Stack>
             </>
@@ -406,7 +418,7 @@ export default function WebhookDeveloperGuide({
         >
           <Box>
             <Typography variant="subtitle1" sx={{ mb: 1 }}>
-              Step-by-step setup (without the AI prompt)
+              {guideText(de, "setup")}
             </Typography>
             <Box component="ol" sx={{ m: 0, pl: 2.5, "& li": { mb: 0.75 } }}>
               {STEPS.map((step) => (
@@ -419,7 +431,7 @@ export default function WebhookDeveloperGuide({
 
           <Box>
             <Typography variant="subtitle1" sx={{ mb: 1 }}>
-              Response format
+              {guideText(de, "response")}
             </Typography>
             <Box
               component="pre"
@@ -438,14 +450,14 @@ export default function WebhookDeveloperGuide({
 
           <Box sx={{ overflowX: "auto" }}>
             <Typography variant="subtitle1" sx={{ mb: 1 }}>
-              Fields
+              {guideText(de, "fields")}
             </Typography>
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Field</TableCell>
-                  <TableCell>Required</TableCell>
-                  <TableCell>What it is</TableCell>
+                  <TableCell>{guideText(de, "field")}</TableCell>
+                  <TableCell>{guideText(de, "required")}</TableCell>
+                  <TableCell>{guideText(de, "what")}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -462,13 +474,13 @@ export default function WebhookDeveloperGuide({
 
           <Box sx={{ overflowX: "auto" }}>
             <Typography variant="subtitle1" sx={{ mb: 1 }}>
-              Profile fields (inside user)
+              {guideText(de, "profile")}
             </Typography>
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Key</TableCell>
-                  <TableCell>What to send</TableCell>
+                  <TableCell>{guideText(de, "key")}</TableCell>
+                  <TableCell>{guideText(de, "send")}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -484,13 +496,13 @@ export default function WebhookDeveloperGuide({
 
           <Box sx={{ overflowX: "auto" }}>
             <Typography variant="subtitle1" sx={{ mb: 1 }}>
-              Event names
+              {guideText(de, "events")}
             </Typography>
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>When this happens</TableCell>
-                  <TableCell>Send event_name</TableCell>
+                  <TableCell>{guideText(de, "when")}</TableCell>
+                  <TableCell>{guideText(de, "sendEvent")}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -503,10 +515,9 @@ export default function WebhookDeveloperGuide({
                   </TableRow>
                 ))}
                 <TableRow>
-                  <TableCell>Anything else</TableCell>
+                  <TableCell>{guideText(de, "anything")}</TableCell>
                   <TableCell>
-                    Any other name is saved too and can be used in segments and
-                    journeys.
+                    {guideText(de, "anythingHelp")}
                   </TableCell>
                 </TableRow>
               </TableBody>
@@ -515,7 +526,7 @@ export default function WebhookDeveloperGuide({
 
           <Box sx={{ overflowX: "auto" }}>
             <Typography variant="subtitle1" sx={{ mb: 1 }}>
-              History from your previous tool (optional)
+              {guideText(de, "history")}
             </Typography>
             <Table size="small">
               <TableBody>
@@ -536,7 +547,7 @@ export default function WebhookDeveloperGuide({
 
           <Box>
             <Typography variant="subtitle1" sx={{ mb: 0.5 }}>
-              Paging
+              {guideText(de, "paging")}
             </Typography>
             <Typography variant="body2" color="text.secondary">
               {PAGING}

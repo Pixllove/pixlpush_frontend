@@ -13,16 +13,22 @@ import TwoFactorSettings from './TwoFactorSettings';
 import RegionSettings from './RegionSettings';
 import UserAvatar from './UserAvatar';
 import { analyticsErrorCategory, trackNamedWebsiteEvent, trackProfileAction } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 const display = (value: string | null | undefined) => value?.trim() || '-';
-// A fixed locale and time zone: the server and the browser must print the same text.
-const memberSince = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 // While a value loads, the real field is drawn with a shimmer line where the value will appear, so the
 // section looks the same before and after and nothing moves. It is read-only, not disabled, for that moment.
 const loadingField = { InputLabelProps: { shrink: true }, InputProps: { readOnly: true, startAdornment: <Skeleton width={96} /> } };
-const roleLabel = (role: string) => role === '-' ? role : role.charAt(0).toUpperCase() + role.slice(1).replace('_', ' ');
+const roleLabel = (role: string, t: (key: string) => string) => {
+  if (role === '-') return role;
+  const key = role.toLowerCase().replace(/\s+/g, '_');
+  const translated = t(`dashboard.account.roles.${key}`);
+  return translated === `dashboard.account.roles.${key}` ? role.charAt(0).toUpperCase() + role.slice(1).replace('_', ' ') : translated;
+};
 
 export default function AccountProfile({ section = 'all', showCompanyHeading = true, embedded = false }: { section?: 'all' | 'profile' | 'company'; showCompanyHeading?: boolean; embedded?: boolean } = {}) {
+  const { language, t } = useTranslation();
+  const memberSince = new Intl.DateTimeFormat(language === 'de' ? 'de-DE' : 'en-US', { dateStyle: 'medium', timeZone: 'UTC' });
   const { account, isLoading, isError } = useCurrentUser();
   const { active, isEmpty, isPending: projectsPending } = useActiveProject();
   const queryClient = useQueryClient();
@@ -42,7 +48,7 @@ export default function AccountProfile({ section = 'all', showCompanyHeading = t
     onError: (cause) => {
       trackProfileAction('delete_account', 'failed', { error_category: analyticsErrorCategory(cause) });
       trackNamedWebsiteEvent('profile_account_deletion_failed', { error_category: analyticsErrorCategory(cause) });
-      setDeleteError((cause as { message?: string }).message ?? 'We could not delete your account. Please try again.');
+      setDeleteError((cause as { message?: string }).message ?? t('dashboard.account.accountDeletionError'));
     },
   });
   useEffect(() => setCompany(billingQuery.data?.billingContact?.company ?? ''), [billingQuery.data?.billingContact?.company]);
@@ -72,17 +78,17 @@ export default function AccountProfile({ section = 'all', showCompanyHeading = t
   const companyLoading = projectPending || billingQuery.isLoading;
   const roleLoading = projectPending;
   const canEditCompany = ['owner', 'admin', 'billing'].includes(active?.role ?? '');
-  if (isError) return <Alert severity="error">Could not load your profile. Please refresh and try again.</Alert>;
+  if (isError) return <Alert severity="error">{t('dashboard.account.profileLoadError')}</Alert>;
   const companyContent = (section === 'all' || section === 'company') && <section className={`pp-profile-section${embedded ? ' is-embedded' : ''}`}>
     {showCompanyHeading && <div>
-      <Typography variant="h3">Company & workspace</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>Company information used for billing and workspace identification.</Typography>
+      <Typography variant="h3">{t('dashboard.account.companyWorkspace')}</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>{t('dashboard.account.companyWorkspaceDescription')}</Typography>
     </div>}
     <Stack gap={3}>
-      <TextField label="Company name" value={companyLoading ? '' : company} onChange={event => setCompany(event.target.value)} {...(companyLoading ? loadingField : {})} disabled={!companyLoading && (!active || saveCompany.isPending || !canEditCompany)} helperText={!companyLoading && !canEditCompany ? 'Only owners, admins, and billing managers can update this.' : undefined} />
-      {saveCompany.isSuccess && <Alert severity="success">Company name saved.</Alert>}
-      {saveCompany.isError && <Alert severity="error">Could not save company name.</Alert>}
-      <Button type="button" variant="contained" data-firebase-button="save_company_name" data-firebase-event="profile_company_save_clicked" data-firebase-section="profile" onClick={() => !companyLoading && saveCompany.mutate()} disabled={!companyLoading && (saveCompany.isPending || !canEditCompany)} sx={{ alignSelf: 'flex-start' }}>{saveCompany.isPending ? 'Saving…' : 'Save company name'}</Button>
+      <TextField label={t('dashboard.account.companyName')} value={companyLoading ? '' : company} onChange={event => setCompany(event.target.value)} {...(companyLoading ? loadingField : {})} disabled={!companyLoading && (!active || saveCompany.isPending || !canEditCompany)} helperText={!companyLoading && !canEditCompany ? t('dashboard.account.onlyAuthorizedCanUpdate') : undefined} />
+      {saveCompany.isSuccess && <Alert severity="success">{t('dashboard.account.companyNameSaved')}</Alert>}
+      {saveCompany.isError && <Alert severity="error">{t('dashboard.account.companyNameSaveError')}</Alert>}
+      <Button type="button" variant="contained" data-firebase-button="save_company_name" data-firebase-event="profile_company_save_clicked" data-firebase-section="profile" onClick={() => !companyLoading && saveCompany.mutate()} disabled={!companyLoading && (saveCompany.isPending || !canEditCompany)} sx={{ alignSelf: 'flex-start' }}>{saveCompany.isPending ? t('dashboard.account.saving') : t('dashboard.account.saveCompanyName')}</Button>
     </Stack>
   </section>;
 
@@ -96,12 +102,12 @@ export default function AccountProfile({ section = 'all', showCompanyHeading = t
           <Typography variant="h2" noWrap>{isLoading ? <Skeleton width={180} /> : display(account?.name)}</Typography>
           <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
             <Typography color="text.secondary" noWrap>{isLoading ? <Skeleton width={220} /> : display(account?.email)}</Typography>
-            {account && <Chip size="small" color={account.emailVerified ? 'success' : 'default'} label={account.emailVerified ? 'Verified' : 'Not verified'} />}
+            {account && <Chip size="small" color={account.emailVerified ? 'success' : 'default'} label={account.emailVerified ? t('dashboard.account.verified') : t('dashboard.account.notVerified')} />}
           </Stack>
         </Box>
       </Stack>
       <Box>
-        <Typography variant="caption" className="pp-profile-label">Member since</Typography>
+        <Typography variant="caption" className="pp-profile-label">{t('dashboard.account.memberSince')}</Typography>
         <Typography className="pp-profile-date">{isLoading ? <Skeleton width={90} /> : account?.createdAt ? memberSince.format(new Date(account.createdAt)) : '-'}</Typography>
       </Box>
     </Stack>}
@@ -109,13 +115,13 @@ export default function AccountProfile({ section = 'all', showCompanyHeading = t
     <Card>
       {(section === 'all' || section === 'profile') && <section className="pp-profile-section">
         <div>
-          <Typography variant="h3">Project role</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>Your access level for this PixlPush project.</Typography>
+          <Typography variant="h3">{t('dashboard.account.projectRole')}</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>{t('dashboard.account.projectRoleDescription')}</Typography>
         </div>
         <Box sx={{ minWidth: 0 }}>
-          <Typography variant="caption" className="pp-profile-label">Current role</Typography>
-          <Typography noWrap>{roleLoading ? <Skeleton width="70%" /> : roleLabel(active?.role ?? '-')}</Typography>
-          <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: .5 }}>Managed in Team & Access.</Typography>
+          <Typography variant="caption" className="pp-profile-label">{t('dashboard.account.currentRole')}</Typography>
+          <Typography noWrap>{roleLoading ? <Skeleton width="70%" /> : roleLabel(active?.role ?? '-', t)}</Typography>
+          <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: .5 }}>{t('dashboard.account.managedInTeamAccess')}</Typography>
         </Box>
       </section>}
 
@@ -127,27 +133,27 @@ export default function AccountProfile({ section = 'all', showCompanyHeading = t
       {(section === 'all' || section === 'profile') && <ChangePasswordForm />}
       {(section === 'all' || section === 'profile') && <Box className="pp-profile-section">
         <div>
-          <Typography variant="h3">Delete personal account</Typography>
-          <Typography color="text.secondary" sx={{ mt: .5 }}>This signs you out everywhere and permanently removes your personal access after the recovery period.</Typography>
+          <Typography variant="h3">{t('dashboard.account.deletePersonalAccount')}</Typography>
+          <Typography color="text.secondary" sx={{ mt: .5 }}>{t('dashboard.account.deletePersonalAccountDescription')}</Typography>
         </div>
         <Box sx={{ minWidth: 0 }}>
-          {deletionQuery.isLoading ? <Skeleton width="70%" /> : deletionQuery.isError ? <Alert severity="error">We could not check account deletion eligibility. Please refresh and try again.</Alert> : deletionQuery.data?.canDelete ? <>
-            <Typography color="text.secondary" fontSize="var(--fs-12)">Eligible projects stay active. If you created one, ownership will be transferred to another owner or admin.</Typography>
-            <Button color="error" variant="outlined" data-firebase-button="delete_personal_account" data-firebase-event="profile_account_deletion_dialog_opened" data-firebase-section="profile" data-firebase-ignore="true" sx={{ mt: 2 }} onClick={() => { setDeleteError(null); setConfirmEmail(''); setDeleteOpen(true); trackProfileAction('delete_account_confirmation', 'started'); trackNamedWebsiteEvent('profile_account_deletion_dialog_opened'); }}>Delete personal account</Button>
-          </> : <Alert severity="warning">Delete or transfer ownership of {deletionQuery.data?.blockingProjects.length ?? 0} project{deletionQuery.data?.blockingProjects.length === 1 ? '' : 's'} before deleting your account.</Alert>}
+          {deletionQuery.isLoading ? <Skeleton width="70%" /> : deletionQuery.isError ? <Alert severity="error">{t('dashboard.account.deletionEligibilityError')}</Alert> : deletionQuery.data?.canDelete ? <>
+            <Typography color="text.secondary" fontSize="var(--fs-12)">{t('dashboard.account.eligibleProjectsStayActive')}</Typography>
+            <Button color="error" variant="outlined" data-firebase-button="delete_personal_account" data-firebase-event="profile_account_deletion_dialog_opened" data-firebase-section="profile" data-firebase-ignore="true" sx={{ mt: 2 }} onClick={() => { setDeleteError(null); setConfirmEmail(''); setDeleteOpen(true); trackProfileAction('delete_account_confirmation', 'started'); trackNamedWebsiteEvent('profile_account_deletion_dialog_opened'); }}>{t('dashboard.account.deletePersonalAccount')}</Button>
+          </> : <Alert severity="warning">{t('dashboard.account.deleteProjectsFirst', { count: deletionQuery.data?.blockingProjects.length ?? 0, suffix: deletionQuery.data?.blockingProjects.length === 1 ? '' : 's' })}</Alert>}
         </Box>
       </Box>}
     </Card>
     <Dialog open={deleteOpen} onClose={() => { if (!deleteAccount.isPending) { setDeleteOpen(false); trackProfileAction('delete_account_confirmation', 'cancelled'); trackNamedWebsiteEvent('profile_account_deletion_cancelled', { source: 'backdrop' }); } }} maxWidth="sm" fullWidth>
-      <DialogTitle>Delete your personal account?</DialogTitle>
+      <DialogTitle>{t('dashboard.account.deleteAccountQuestion')}</DialogTitle>
       <DialogContent>
         <Stack gap={2} sx={{ mt: 1 }}>
-          <Alert severity="warning">You will be signed out everywhere. Active projects will not be deleted when another owner or admin can continue managing them.</Alert>
+          <Alert severity="warning">{t('dashboard.account.deleteAccountWarning')}</Alert>
           {deleteError && <Alert severity="error">{deleteError}</Alert>}
-          <TextField label={`Type “${account?.email ?? ''}” to confirm`} value={confirmEmail} onChange={(event) => setConfirmEmail(event.target.value)} autoComplete="off" fullWidth />
+          <TextField label={t('dashboard.account.typeToConfirm', { email: account?.email ?? '' })} value={confirmEmail} onChange={(event) => setConfirmEmail(event.target.value)} autoComplete="off" fullWidth />
         </Stack>
       </DialogContent>
-      <DialogActions><Button data-firebase-button="cancel_delete_account" data-firebase-event="profile_account_deletion_cancelled" data-firebase-section="profile" data-firebase-ignore="true" onClick={() => { setDeleteOpen(false); trackProfileAction('delete_account_confirmation', 'cancelled'); trackNamedWebsiteEvent('profile_account_deletion_cancelled', { source: 'button' }); }} disabled={deleteAccount.isPending}>Cancel</Button><Button color="error" variant="contained" data-firebase-button="confirm_delete_account" data-firebase-event="profile_account_deletion_confirmed" data-firebase-section="profile" data-firebase-ignore="true" disabled={confirmEmail.trim().toLowerCase() !== account?.email?.toLowerCase() || deleteAccount.isPending} onClick={() => { trackNamedWebsiteEvent('profile_account_deletion_confirmed'); deleteAccount.mutate(); }}>{deleteAccount.isPending ? 'Deleting…' : 'Delete account'}</Button></DialogActions>
+      <DialogActions><Button data-firebase-button="cancel_delete_account" data-firebase-event="profile_account_deletion_cancelled" data-firebase-section="profile" data-firebase-ignore="true" onClick={() => { setDeleteOpen(false); trackProfileAction('delete_account_confirmation', 'cancelled'); trackNamedWebsiteEvent('profile_account_deletion_cancelled', { source: 'button' }); }} disabled={deleteAccount.isPending}>{t('dashboard.account.cancel')}</Button><Button color="error" variant="contained" data-firebase-button="confirm_delete_account" data-firebase-event="profile_account_deletion_confirmed" data-firebase-section="profile" data-firebase-ignore="true" disabled={confirmEmail.trim().toLowerCase() !== account?.email?.toLowerCase() || deleteAccount.isPending} onClick={() => { trackNamedWebsiteEvent('profile_account_deletion_confirmed'); deleteAccount.mutate(); }}>{deleteAccount.isPending ? t('dashboard.account.deleting') : t('dashboard.account.deleteAccount')}</Button></DialogActions>
     </Dialog>
   </Stack>;
 }

@@ -12,6 +12,7 @@ import { FormError } from './AuthFeedback';
 import PasswordField from './PasswordField';
 import SubmitButton from './SubmitButton';
 import { analyticsErrorCategory, trackNamedWebsiteEvent, trackProfileAction } from '@/lib/analytics/events';
+import { useTranslation } from '@/components/i18n/LanguageProvider';
 
 /**
  * "Change password" for accounts with a password; "Set a password" for
@@ -46,6 +47,7 @@ function PasswordForm({ hasPassword, email, done, setDone }: {
   done: 'changed' | 'set' | null;
   setDone: (value: 'changed' | 'set' | null) => void;
 }) {
+  const { t } = useTranslation();
   const changePassword = useChangePassword();
   const [formError, setFormError] = useState<string>();
 
@@ -87,11 +89,11 @@ function PasswordForm({ hasPassword, email, done, setDone }: {
   return (
     <section className="pp-profile-section">
       <div>
-        <Typography variant="h3">{hasPassword ? 'Change password' : 'Set a password'}</Typography>
+        <Typography variant="h3">{hasPassword ? t('dashboard.account.changePassword') : t('dashboard.account.setPassword')}</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
           {hasPassword
-            ? 'Changing your password signs you out of every other device.'
-            : 'You sign in with Google. Add a password to also sign in with your email address.'}
+            ? t('dashboard.account.changingPasswordDescription')
+            : t('dashboard.account.setPasswordDescription')}
         </Typography>
       </div>
 
@@ -99,12 +101,12 @@ function PasswordForm({ hasPassword, email, done, setDone }: {
         {/* Tells password managers which account these passwords belong to. */}
         <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
         <FormError message={formError} />
-        {done === 'changed' && <Alert severity="success">Password updated. Other sessions have been signed out.</Alert>}
-        {done === 'set' && <Alert severity="success">Password set. You can now sign in with Google or with your email and password.</Alert>}
+        {done === 'changed' && <Alert severity="success">{t('dashboard.account.passwordUpdated')}</Alert>}
+        {done === 'set' && <Alert severity="success">{t('dashboard.account.passwordSet')}</Alert>}
 
         {hasPassword && (
           <PasswordField
-            label="Current password"
+            label={t('dashboard.account.currentPassword')}
             autoComplete="current-password"
             fullWidth
             disabled={pending}
@@ -115,17 +117,17 @@ function PasswordForm({ hasPassword, email, done, setDone }: {
         )}
 
         <PasswordField
-          label="New password"
+          label={t('dashboard.account.newPassword')}
           autoComplete="new-password"
           fullWidth
           disabled={pending}
           error={Boolean(errors.newPassword)}
-          helperText={errors.newPassword?.message ?? 'At least 12 characters.'}
+          helperText={errors.newPassword?.message ?? t('dashboard.account.atLeastCharacters')}
           {...register('newPassword')}
         />
 
         <PasswordField
-          label="Confirm new password"
+          label={t('dashboard.account.confirmNewPassword')}
           autoComplete="new-password"
           fullWidth
           disabled={pending}
@@ -135,7 +137,7 @@ function PasswordForm({ hasPassword, email, done, setDone }: {
         />
 
         <SubmitButton type="submit" variant="contained" size="large" pending={pending}>
-          {hasPassword ? 'Update password' : 'Set password'}
+          {hasPassword ? t('dashboard.account.updatePassword') : t('dashboard.account.setPasswordButton')}
         </SubmitButton>
       </Box>
     </section>

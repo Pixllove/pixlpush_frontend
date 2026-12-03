@@ -5,6 +5,7 @@ import DateField from './DateField';
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ElementType, type ReactNode } from 'react';
 import { SOCIAL_ICON_PATHS } from '@/lib/social-icons';
 import type { Block, FormDraft, FormField } from './model';
+import { useFormText } from './i18n';
 
 /*
  * The one renderer for a form, as a website visitor sees it. The editor canvas, Preview, list
@@ -113,6 +114,7 @@ export function FormStage(props: RenderProps) {
 }
 
 export function FormCard(props: RenderProps) {
+  const { ft } = useFormText();
   const { draft, view = 'form', mode = 'editor', narrow = false, wrap, onSubmit, onClose } = props;
   const d = draft.design;
   const fullBleed = isFullBleed(draft);
@@ -181,7 +183,7 @@ export function FormCard(props: RenderProps) {
         </div>
       </form>
       {showClose && (
-        <button type="button" aria-label="Close" tabIndex={editor ? -1 : undefined} onClick={onClose} data-pixlpush-close=""
+        <button type="button" aria-label={ft('Close')} tabIndex={editor ? -1 : undefined} onClick={onClose} data-pixlpush-close=""
           style={{ position: 'absolute', top: 8, right: 8, width: 32, height: 32, border: 0, borderRadius: 16, background: 'transparent', color: d.closeColor, fontSize: 22, lineHeight: '32px', cursor: 'pointer' }}>
           ×
         </button>
@@ -209,6 +211,7 @@ export const buttonStyle = (d: FormDraft['design'], fullWidth = true): CSSProper
 const justify = (align?: string) => (align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start');
 
 function BlockView({ block, draft, mode, narrow }: { block: Block; draft: FormDraft; mode: RenderMode; narrow: boolean }) {
+  const { ft } = useFormText();
   const d = draft.design;
   const editor = mode === 'editor';
   const edit = useContext(EditContext);
@@ -219,19 +222,19 @@ function BlockView({ block, draft, mode, narrow }: { block: Block; draft: FormDr
 
   switch (block.type) {
     case 'heading':
-      return <h2 style={{ margin: 0, fontSize: block.size ?? 24, fontWeight: block.weight ?? 700, lineHeight: 1.25, color: block.color ?? d.headingColor, textAlign: block.align }}>{text(block.text, 'text', 'Add a heading')}</h2>;
+      return <h2 style={{ margin: 0, fontSize: block.size ?? 24, fontWeight: block.weight ?? 700, lineHeight: 1.25, color: block.color ?? d.headingColor, textAlign: block.align }}>{text(block.text, 'text', ft('Add a heading'))}</h2>;
     case 'text':
-      return <p style={{ margin: 0, fontSize: block.size ?? 15, fontWeight: block.weight ?? 400, color: block.color ?? d.textColor, textAlign: block.align, whiteSpace: 'pre-line' }}>{text(block.text, 'text', 'Add some text', true)}</p>;
+      return <p style={{ margin: 0, fontSize: block.size ?? 15, fontWeight: block.weight ?? 400, color: block.color ?? d.textColor, textAlign: block.align, whiteSpace: 'pre-line' }}>{text(block.text, 'text', ft('Add some text'), true)}</p>;
     case 'image': {
-      if (!block.src) return editor ? placeholder('Image: upload one in the settings panel') : null;
+      if (!block.src) return editor ? placeholder(ft('Image: upload one in the settings panel')) : null;
       const img = <img src={block.src} alt={block.alt ?? ''} style={{ display: 'block', width: `${block.width ?? 100}%`, maxWidth: '100%', height: 'auto', borderRadius: 6 }} />;
       return <div style={{ display: 'flex', justifyContent: justify(block.align) }}>{block.href ? <a href={block.href} {...linkProps} style={{ display: 'contents' }}>{img}</a> : img}</div>;
     }
     case 'imageText':
       return (
         <div style={{ display: 'flex', flexDirection: narrow ? 'column' : block.side === 'right' ? 'row-reverse' : 'row', gap: 16, alignItems: narrow ? 'stretch' : 'center' }}>
-          <div style={{ flex: '0 0 40%' }}>{block.src ? <img src={block.src} alt={block.alt ?? ''} style={{ display: 'block', width: '100%', height: 'auto', borderRadius: 6 }} /> : editor ? placeholder('Add an image') : null}</div>
-          <p style={{ margin: 0, flex: 1, color: block.color ?? d.textColor, whiteSpace: 'pre-line' }}>{text(block.text, 'text', 'Add some text', true)}</p>
+          <div style={{ flex: '0 0 40%' }}>{block.src ? <img src={block.src} alt={block.alt ?? ''} style={{ display: 'block', width: '100%', height: 'auto', borderRadius: 6 }} /> : editor ? placeholder(ft('Add an image')) : null}</div>
+          <p style={{ margin: 0, flex: 1, color: block.color ?? d.textColor, whiteSpace: 'pre-line' }}>{text(block.text, 'text', ft('Add some text'), true)}</p>
         </div>
       );
     case 'button': {
@@ -239,7 +242,7 @@ function BlockView({ block, draft, mode, narrow }: { block: Block; draft: FormDr
       return (
         <div style={{ display: 'flex', justifyContent: justify(block.align) }}>
           {edit
-            ? <div style={style}>{text(block.label, 'label', 'Button text', false, 'inline-block')}</div>
+            ? <div style={style}>{text(block.label, 'label', ft('Button text'), false, 'inline-block')}</div>
             : block.action === 'submit'
             ? <button type="submit" tabIndex={editor ? -1 : undefined} style={style}>{block.label}</button>
             : <a href={block.href} {...linkProps} style={style}>{block.label}</a>}
@@ -267,7 +270,7 @@ function BlockView({ block, draft, mode, narrow }: { block: Block; draft: FormDr
       const youtube = /(?:youtu\.be\/|[?&]v=|embed\/)([\w-]{11})/.exec(block.href ?? '')?.[1];
       if (youtube) return <iframe title="Video" src={`https://www.youtube-nocookie.com/embed/${youtube}`} allow="encrypted-media; picture-in-picture" allowFullScreen style={{ width: '100%', aspectRatio: '16 / 9', border: 0, borderRadius: 6, pointerEvents: editor ? 'none' : undefined }} />;
       if (/\.(mp4|webm|ogg)(\?|$)/i.test(block.href ?? '')) return <video src={block.href} controls style={{ width: '100%', borderRadius: 6 }} />;
-      return editor ? placeholder('Video: paste a YouTube or .mp4 link in the settings panel') : null;
+      return editor ? placeholder(ft('Video: paste a YouTube or .mp4 link in the settings panel')) : null;
     }
     case 'code':
       return mode === 'export' ? <div dangerouslySetInnerHTML={{ __html: block.html ?? '' }} /> : <CodeFrame html={block.html ?? ''} editor={editor} />;
@@ -279,6 +282,7 @@ function BlockView({ block, draft, mode, narrow }: { block: Block; draft: FormDr
 /* ---------- signup fields ---------- */
 
 function FieldsBlock({ block, draft, mode, narrow }: { block: Block; draft: FormDraft; mode: RenderMode; narrow: boolean }) {
+  const { ft } = useFormText();
   const d = draft.design;
   const o = draft.options;
   const editor = mode === 'editor';
@@ -290,7 +294,7 @@ function FieldsBlock({ block, draft, mode, narrow }: { block: Block; draft: Form
   const inputId = (field: FormField) => `ppf-${draft.id}-${field.id}`;
   const edit = useContext(EditContext);
   const labelText = (field: FormField) => edit
-    ? <Editable value={field.label} placeholder="Field label" onChange={(label) => edit.field(field.id, { label }, `${field.id}.label`)} />
+    ? <Editable value={field.label} placeholder={ft('Field label')} onChange={(label) => edit.field(field.id, { label }, `${field.id}.label`)} />
     : field.label;
 
   const control = (field: FormField) => {
@@ -305,7 +309,7 @@ function FieldsBlock({ block, draft, mode, narrow }: { block: Block; draft: Form
     }
     if (field.type === 'textarea') {
       return edit
-        ? <textarea id={common.id} aria-label={`${field.label} hint text`} title="Click and type to change the hint text" placeholder="Hint text (optional)" rows={3} value={field.placeholder}
+        ? <textarea id={common.id} aria-label={`${field.label} ${ft('Hint text')}`} title={ft('Click and type to change the hint text')} placeholder={ft('Hint text (optional)')} rows={3} value={field.placeholder}
             onChange={(event) => edit.field(field.id, { placeholder: event.target.value }, `${field.id}.placeholder`)} style={{ ...input, height: 'auto', padding: '10px 12px', resize: 'vertical', color: '#8a8195' }} />
         : <textarea {...common} rows={3} maxLength={2000} placeholder={field.placeholder} style={{ ...input, height: 'auto', padding: '10px 12px', resize: 'vertical' }} />;
     }
@@ -314,7 +318,7 @@ function FieldsBlock({ block, draft, mode, narrow }: { block: Block; draft: Form
     const type = field.type === 'phone' ? 'tel' : field.type === 'email' || field.type === 'number' || field.type === 'date' ? field.type : 'text';
     // Editor: type straight into the box to change its hint text.
     if (edit && field.type !== 'date') {
-      return <input id={common.id} type="text" aria-label={`${field.label} hint text`} title="Click and type to change the hint text" placeholder="Hint text (optional)" value={field.placeholder}
+      return <input id={common.id} type="text" aria-label={`${field.label} ${ft('Hint text')}`} title={ft('Click and type to change the hint text')} placeholder={ft('Hint text (optional)')} value={field.placeholder}
         onChange={(event) => edit.field(field.id, { placeholder: event.target.value }, `${field.id}.placeholder`)} style={{ ...input, color: '#8a8195', cursor: 'text' }} />;
     }
     return <input {...common} type={type} placeholder={field.placeholder} autoComplete={field.type === 'email' ? 'email' : undefined} style={input} />;
@@ -325,8 +329,8 @@ function FieldsBlock({ block, draft, mode, narrow }: { block: Block; draft: Form
   const full = !horizontal && d.buttonAlign === 'full';
   const submitStyle: CSSProperties = { ...buttonStyle(d, full), whiteSpace: 'nowrap', fontSize: d.buttonSize, ...(d.buttonStyle === 'outline' ? outline(d.buttonBg) : null) };
   const submitButton = edit
-    ? <div data-pp-part="submit" style={{ ...submitStyle, cursor: 'pointer' }}><Editable value={block.label ?? ''} placeholder="Subscribe" style={{ display: 'inline-block' }} onChange={(label) => edit.block(block.id, { label }, `${block.id}.label`)} /></div>
-    : <button type="submit" tabIndex={editor ? -1 : undefined} style={submitStyle}>{block.label || 'Subscribe'}</button>;
+    ? <div data-pp-part="submit" style={{ ...submitStyle, cursor: 'pointer' }}><Editable value={block.label ?? ''} placeholder={ft('Subscribe')} style={{ display: 'inline-block' }} onChange={(label) => edit.block(block.id, { label }, `${block.id}.label`)} /></div>
+    : <button type="submit" tabIndex={editor ? -1 : undefined} style={submitStyle}>{block.label || ft('Subscribe')}</button>;
   const submit = horizontal || full ? submitButton : <div style={{ display: 'flex', justifyContent: justify(d.buttonAlign) }}>{submitButton}</div>;
 
   return (
@@ -360,8 +364,8 @@ function FieldsBlock({ block, draft, mode, narrow }: { block: Block; draft: Form
       )}
       {o.consent.on && <label style={check}><input type="checkbox" name="consent" required disabled={editor} style={{ marginTop: 3 }} /><span>{o.consent.text}</span></label>}
       {!horizontal && submit}
-      {o.privacy.on && <p style={{ margin: 0, fontSize: 12, color: d.textColor }}>{o.privacy.text} {o.privacy.url && <a href={o.privacy.url} {...(editor ? { tabIndex: -1 } : { target: '_blank', rel: 'noopener noreferrer' })} style={{ color: 'inherit' }}>privacy policy</a>}.</p>}
-      {o.recaptcha && <p style={{ margin: 0, fontSize: 11, color: d.textColor, opacity: 0.8 }}>Protected by reCAPTCHA.</p>}
+      {o.privacy.on && <p style={{ margin: 0, fontSize: 12, color: d.textColor }}>{o.privacy.text} {o.privacy.url && <a href={o.privacy.url} {...(editor ? { tabIndex: -1 } : { target: '_blank', rel: 'noopener noreferrer' })} style={{ color: 'inherit' }}>{ft('privacy policy')}</a>}.</p>}
+      {o.recaptcha && <p style={{ margin: 0, fontSize: 11, color: d.textColor, opacity: 0.8 }}>{ft('Protected by reCAPTCHA.')}</p>}
     </div>
   );
 }
@@ -385,12 +389,13 @@ export function countdownParts(endsAt: string, now: number) {
 }
 
 function Countdown({ block, draft, mode }: { block: Block; draft: FormDraft; mode: RenderMode }) {
+  const { ft } = useFormText();
   const d = draft.design;
   const now = useNow(mode !== 'export' && Boolean(block.endsAt));
-  if (!block.endsAt) return mode === 'editor' ? placeholder('Countdown: choose an end date in the settings panel') : null;
+  if (!block.endsAt) return mode === 'editor' ? placeholder(ft('Countdown: choose an end date in the settings panel')) : null;
   const parts = countdownParts(block.endsAt, now);
   if (parts.done && mode !== 'editor') return block.onExpire === 'text' ? <p style={{ margin: 0, textAlign: block.align, color: d.textColor }}>{block.expiredText}</p> : null;
-  const units: Array<[keyof typeof parts, string]> = [['days', 'Days'], ['hours', 'Hours'], ['minutes', 'Minutes'], ['seconds', 'Seconds']];
+  const units: Array<[keyof typeof parts, string]> = [['days', ft('Days')], ['hours', ft('Hours')], ['minutes', ft('Minutes')], ['seconds', ft('Seconds')]];
   return (
     <div data-pixlpush-countdown={new Date(block.endsAt).toISOString()} style={{ display: 'grid', gap: 8, textAlign: block.align }}>
       {block.text && <span style={{ fontSize: 13, color: d.textColor }}>{block.text}</span>}
@@ -413,6 +418,7 @@ function Countdown({ block, draft, mode }: { block: Block; draft: FormDraft; mod
  * reach the dashboard's cookies, storage or styles. The frame reports its height to size itself.
  */
 export function CodeFrame({ html, editor }: { html: string; editor: boolean }) {
+  const { ft } = useFormText();
   const key = useId();
   const [height, setHeight] = useState(48);
   useEffect(() => {
@@ -423,12 +429,13 @@ export function CodeFrame({ html, editor }: { html: string; editor: boolean }) {
     return () => window.removeEventListener('message', onMessage);
   }, [key]);
   const doc = `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>html,body{margin:0;overflow:hidden}body{display:flow-root;font:14px/1.5 system-ui,sans-serif}</style></head><body>${html}<script>(function(){function s(){parent.postMessage({ppfFrame:${JSON.stringify(key)},height:document.body.scrollHeight},'*')}new ResizeObserver(s).observe(document.body);addEventListener('load',s);s()})()</script></body></html>`;
-  return <iframe title="Custom code" scrolling="no" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads" srcDoc={doc} style={{ display: 'block', width: '100%', height, border: 0, pointerEvents: editor ? 'none' : undefined }} />;
+  return <iframe title={ft('Custom code')} scrolling="no" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads" srcDoc={doc} style={{ display: 'block', width: '100%', height, border: 0, pointerEvents: editor ? 'none' : undefined }} />;
 }
 
 /* ---------- success ---------- */
 
 function SuccessView({ draft, mode }: { draft: FormDraft; mode: RenderMode }) {
+  const { ft } = useFormText();
   const d = draft.design;
   const s = draft.success;
   const headingColor = s.headingColor ?? d.headingColor;
@@ -438,24 +445,24 @@ function SuccessView({ draft, mode }: { draft: FormDraft; mode: RenderMode }) {
   if (s.mode === 'redirect') {
     return mode === 'export' ? null : (
       <div style={{ display: 'grid', gap: 8, textAlign: 'center', color: textColor }}>
-        <strong style={{ color: headingColor, fontSize: 18 }}>After someone subscribes</strong>
+        <strong style={{ color: headingColor, fontSize: 18 }}>{ft('After someone subscribes')}</strong>
         {s.redirectUrl && s.redirectUrl !== 'https://'
-          ? <><span>People will go to this page:</span><strong style={{ wordBreak: 'break-all', color: buttonColor }}>{s.redirectUrl}</strong></>
-          : <span>Add a page address in Settings. Until then, people will see your success page.</span>}
+          ? <><span>{ft('People will go to this page:')}</span><strong style={{ wordBreak: 'break-all', color: buttonColor }}>{s.redirectUrl}</strong></>
+          : <span>{ft('Add a page address in Settings. Until then, people will see your success page.')}</span>}
       </div>
     );
   }
   return (
     <div style={{ display: 'grid', gap: 12, textAlign: 'center' }}>
       <h2 style={{ margin: 0, fontSize: 24, color: headingColor }}>
-        {edit ? <Editable value={s.heading} placeholder="Heading" onChange={(heading) => edit.success({ heading }, 'success.heading')} /> : s.heading}
+        {edit ? <Editable value={s.heading} placeholder={ft('Heading')} onChange={(heading) => edit.success({ heading }, 'success.heading')} /> : s.heading}
       </h2>
       {edit
-        ? <p style={{ margin: 0, color: textColor, whiteSpace: 'pre-line' }}><Editable value={s.text} multiline placeholder="Add a message" onChange={(text) => edit.success({ text }, 'success.text')} /></p>
+        ? <p style={{ margin: 0, color: textColor, whiteSpace: 'pre-line' }}><Editable value={s.text} multiline placeholder={ft('Add a message')} onChange={(text) => edit.success({ text }, 'success.text')} /></p>
         : s.text && <p style={{ margin: 0, color: textColor, whiteSpace: 'pre-line' }}>{s.text}</p>}
       {s.coupon && <div style={{ padding: '10px 16px', border: `2px dashed ${buttonColor}`, borderRadius: 6, fontSize: 20, fontWeight: 700, letterSpacing: '.08em', color: headingColor, fontFamily: 'monospace' }}>{s.coupon}</div>}
       {edit && s.buttonLabel.trim()
-        ? <span style={{ ...buttonStyle(d), background: buttonColor, color: s.buttonText ?? d.buttonText }}><Editable value={s.buttonLabel} placeholder="Button text" onChange={(buttonLabel) => edit.success({ buttonLabel }, 'success.buttonLabel')} /></span>
+        ? <span style={{ ...buttonStyle(d), background: buttonColor, color: s.buttonText ?? d.buttonText }}><Editable value={s.buttonLabel} placeholder={ft('Button text')} onChange={(buttonLabel) => edit.success({ buttonLabel }, 'success.buttonLabel')} /></span>
         : s.buttonLabel.trim() && <a href={s.buttonUrl} {...(mode === 'editor' ? { tabIndex: -1 } : { target: '_blank', rel: 'noopener noreferrer' })} style={{ ...buttonStyle(d), background: buttonColor, color: s.buttonText ?? d.buttonText }}>{s.buttonLabel}</a>}
     </div>
   );

@@ -45,23 +45,78 @@ import { eventsApi, usersApi } from "@/lib/projects/api";
 import type { UserActivity, UserProfile } from "@/types/project";
 import { formatUserDateTime } from "@/lib/timezone";
 import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
+import { useTranslation } from "@/components/i18n/LanguageProvider";
 import UserStatusChip from "./UserStatusChip";
 import ImportedHistory from "./ImportedHistory";
 
 const formatDate = (value?: string | null) => formatUserDateTime(value);
+const userText = (german: boolean, english: string, germanText: string) => german ? germanText : english;
+const localizeKnownValue = (value: string | null | undefined, german: boolean) => {
+  if (!value || !german) return value;
+  return ({
+    subscribed: "Abonniert",
+    unsubscribed: "Abgemeldet",
+    bounced: "Unzustellbar",
+    complained: "Beschwert",
+    active: "Aktiv",
+    inactive: "Inaktiv",
+    enabled: "Aktiviert",
+    disabled: "Deaktiviert",
+  } as Record<string, string>)[value.toLowerCase()] ?? value;
+};
+const localizeActivityCategory = (value: string | undefined, german: boolean) => {
+  if (!value || !german) return value;
+  return ({
+    account: "Konto",
+    integrations: "Integrationen",
+    project: "Projekt",
+    settings: "Einstellungen",
+    workspace: "Arbeitsbereich",
+    "team & access": "Team & Zugriff",
+    "sign-in & security": "Anmeldung & Sicherheit",
+    "sdk events": "SDK-Ereignisse",
+  } as Record<string, string>)[value.toLowerCase()] ?? value;
+};
+const localizeActivityTitle = (value: string | undefined, german: boolean) => {
+  if (!value || !german) return value;
+  return ({
+    "account restored": "Konto wiederhergestellt",
+    "logged in": "Angemeldet",
+    "user identified": "Nutzer identifiziert",
+    "new install": "Neue Installation",
+    "logged out": "Abgemeldet",
+    "account deleted": "Konto gelöscht",
+    "hard bounce": "Hard Bounce",
+    "user imported": "Nutzer importiert",
+    "user updated by import": "Nutzer durch Import aktualisiert",
+  } as Record<string, string>)[value.toLowerCase()] ?? value;
+};
+const localizeActivityDetailLabel = (value: string, german: boolean) => {
+  if (!german) return value;
+  return ({
+    title: "Titel",
+    subject: "Betreff",
+    status: "Status",
+    platform: "Plattform",
+    device: "Gerät",
+    source: "Quelle",
+    campaign: "Kampagne",
+    journey: "Journey",
+  } as Record<string, string>)[value.toLowerCase()] ?? value;
+};
 /** granted → "Allowed", as browsers and phones word it. */
-const permissionLabel = (value?: string | null) =>
+const permissionLabel = (value: string | null | undefined, german = false) =>
   !value ? value
-  : ["granted", "provisional", "authorized", "ephemeral"].includes(value) ? (value === "provisional" ? "Allowed (provisional)" : "Allowed")
-  : value === "denied" ? "Blocked"
-  : "Not asked yet";
-const display = (value: unknown) =>
+  : ["granted", "provisional", "authorized", "ephemeral"].includes(value) ? (value === "provisional" ? userText(german, "Allowed (provisional)", "Erlaubt (vorläufig)") : userText(german, "Allowed", "Erlaubt"))
+  : value === "denied" ? userText(german, "Blocked", "Blockiert")
+  : userText(german, "Not asked yet", "Noch nicht abgefragt");
+const display = (value: unknown, german = false) =>
   value === null || value === undefined || value === ""
     ? "—"
     : typeof value === "boolean"
       ? value
-        ? "Yes"
-        : "No"
+        ? userText(german, "Yes", "Ja")
+        : userText(german, "No", "Nein")
       : String(value);
 
 const count = (n?: number) => (n === undefined ? "…" : n.toLocaleString());
@@ -70,6 +125,8 @@ const percent = (n?: number) => (n === undefined ? "…" : `${n}%`);
 const ACTIVITY_PAGE_SIZE = 10;
 
 export default function UserDetailsWorkspace({ userId }: { userId: string }) {
+  const { language } = useTranslation();
+  const german = language === "de";
   const router = useRouter();
   const searchParams = useSearchParams();
   const { active } = useActiveProject();
@@ -136,11 +193,11 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
         }}
         className="group-back-button"
       >
-        Back to Users
+        {userText(german, "Back to Users", "Zurück zu den Nutzern")}
       </Button>
       <Box className="user-detail-breadcrumb">
         <Typography color="text.secondary" fontSize="var(--fs-12)">
-          Users&nbsp; › &nbsp;{user?.email || user?.externalUserId || userId}
+          {userText(german, "Users", "Nutzer")}&nbsp; › &nbsp;{user?.email || user?.externalUserId || userId}
         </Typography>
         <Stack
           direction={{ xs: "column", sm: "row" }}
@@ -153,7 +210,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
           <UserStatusChip status={user?.status} />
         </Stack>
         <Typography color="text.secondary" fontSize="var(--fs-12)">
-          {user?.name || "No name provided"}
+          {user?.name || userText(german, "No name provided", "Kein Name angegeben")}
         </Typography>
       </Box>
       {profileQuery.isLoading ? (
@@ -161,7 +218,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
       ) : profileQuery.isError ? (
         <Card className="saas-card">
           <Typography color="error">
-            Could not load this user. Please try again.
+            {userText(german, "Could not load this user. Please try again.", "Dieser Nutzer konnte nicht geladen werden. Bitte versuche es erneut.")}
           </Typography>
         </Card>
       ) : (
@@ -174,10 +231,9 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
               className="user-detail-card-header"
             >
               <Box>
-                <Typography fontWeight={600}>User Details</Typography>
+                <Typography fontWeight={600}>{userText(german, "User Details", "Nutzerdetails")}</Typography>
                 <Typography color="text.secondary" fontSize="var(--fs-12)">
-                  Account identity, subscription, permissions, device, and
-                  profile information
+                  {userText(german, "Account identity, subscription, permissions, device, and profile information", "Kontokennung, Abonnement, Berechtigungen, Gerät und Profilinformationen")}
                 </Typography>
               </Box>
               <Button
@@ -188,195 +244,198 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
                   setJson(user);
                 }}
               >
-                &#123; &#125;&nbsp; View JSON
+                &#123; &#125;&nbsp; {userText(german, "View JSON", "JSON anzeigen")}
               </Button>
             </Stack>
             <Divider />
-            <UserDetailSection title="Account Information">
+            <UserDetailSection title={userText(german, "Account Information", "Kontoinformationen")}>
               <DetailItem
                 icon={GroupsRounded}
                 label="Name"
-                value={display(user?.name)}
+                value={display(user?.name, german)}
               />
               <DetailItem
                 icon={CodeRounded}
-                label="User ID"
-                value={display(user?.externalUserId ?? user?.id)}
+                label={userText(german, "User ID", "Nutzer-ID")}
+                value={display(user?.externalUserId ?? user?.id, german)}
               />
               <DetailItem
                 icon={EmailRounded}
-                label="Email address"
-                value={display(user?.email)}
+                label={userText(german, "Email address", "E-Mail-Adresse")}
+                value={display(user?.email, german)}
               />
               <DetailItem
                 icon={CheckCircleRounded}
-                label="Email consent"
-                value={display(user?.emailConsent)}
+                label={userText(german, "Email consent", "E-Mail-Einwilligung")}
+                value={display(user?.emailConsent, german)}
                 badge={user?.emailConsent === true}
               />
               <DetailItem
                 icon={EmailRounded}
-                label="Email status"
-                value={display(user?.emailStatus && user.emailStatus.charAt(0).toUpperCase() + user.emailStatus.slice(1))}
+                label={userText(german, "Email status", "E-Mail-Status")}
+                value={display(localizeKnownValue(user?.emailStatus, german), german)}
               />
               <DetailItem
                 icon={CalendarTodayRounded}
-                label="Last active"
+                label={userText(german, "Last active", "Zuletzt aktiv")}
                 value={formatDate(user?.lastActiveAt)}
               />
               <DetailItem
                 icon={RouteRounded}
-                label="Signup source"
-                value={display(user?.signupSource ?? user?.properties?.signupSource)}
+                label={userText(german, "Signup source", "Registrierungsquelle")}
+                value={display(user?.signupSource ?? user?.properties?.signupSource, german)}
               />
               <DetailItem
                 icon={LocationOnRounded}
                 label="Region"
-                value={display(user?.region)}
+                value={display(user?.region, german)}
               />
               <DetailItem
                 icon={CalendarTodayRounded}
-                label="Account created"
+                label={userText(german, "Account created", "Konto erstellt")}
                 value={formatDate(user?.createdAt)}
               />
               <DetailItem
                 icon={CalendarTodayRounded}
-                label="First seen"
+                label={userText(german, "First seen", "Zum ersten Mal gesehen")}
                 value={formatDate(user?.firstSeenAt ?? undefined)}
               />
               <DetailItem
                 icon={CodeRounded}
-                label="PixlPush ID"
-                value={display(user?.pixlpushId)}
+                label="PixlPush-ID"
+                value={display(user?.pixlpushId, german)}
               />
               <DetailItem
                 icon={CheckCircleRounded}
-                label="Account status"
-                value={display(user?.accountStatus)}
+                label={userText(german, "Account status", "Kontostatus")}
+                value={display(user?.accountStatus, german)}
               />
               <DetailItem
                 icon={GroupsRounded}
-                label="User type"
-                value={display(user?.userType)}
+                label={userText(german, "User type", "Nutzertyp")}
+                value={display(user?.userType, german)}
               />
             </UserDetailSection>
-            <UserDetailSection title="Device & App">
+            <UserDetailSection title={userText(german, "Device & App", "Gerät & App")}>
               <DetailItem
                 icon={NotificationsActiveRounded}
-                label="Push permission"
+                label={userText(german, "Push permission", "Push-Berechtigung")}
                 // The device's own reading (allowed / blocked / reset), kept current by the SDK.
                 value={display(
-                  (fromServer && device?.pushPermission ? `${permissionLabel(device.pushPermission)}${fromServer}` : null) ??
-                  permissionLabel(device?.pushPermission ?? activePush?.permission ?? user?.pushSubscriptions?.[0]?.permission) ??
+                  (fromServer && device?.pushPermission ? `${permissionLabel(device.pushPermission, german)}${german ? " (von deinem Server)" : fromServer}` : null) ??
+                  permissionLabel(device?.pushPermission ?? activePush?.permission ?? user?.pushSubscriptions?.[0]?.permission, german) ??
                     // No app device yet: show the choice the customer's server sent.
-                    (user?.pushMarketingConsent == null ? null : user.pushMarketingConsent ? "Allowed (from your server)" : "Turned off (from your server)") ??
-                    (fromServer ? "Not reported" : null),
+                    (user?.pushMarketingConsent == null ? null : user.pushMarketingConsent ? userText(german, "Allowed (from your server)", "Erlaubt (von deinem Server)") : userText(german, "Turned off (from your server)", "Deaktiviert (von deinem Server)")) ??
+                    (fromServer ? userText(german, "Not reported", "Nicht gemeldet") : null),
                 )}
               />
               <DetailItem
                 icon={PhoneAndroidRounded}
-                label="Platform"
+                label={userText(german, "Platform", "Plattform")}
                 value={display(
                   device
-                    ? [device.platform, device.deviceModel, device.osVersion].filter(Boolean).join(" · ") + (device.platform || device.deviceModel ? fromServer : "") || (typeof user?.properties?.platform === "string" ? `${user.properties.platform} (from your server)` : "Not reported")
+                    ? [device.platform, device.deviceModel, device.osVersion].filter(Boolean).join(" · ") + (device.platform || device.deviceModel ? (german ? " (von deinem Server)" : fromServer) : "") || (typeof user?.properties?.platform === "string" ? `${user.properties.platform} (${userText(german, "from your server", "von deinem Server")})` : userText(german, "Not reported", "Nicht gemeldet"))
                     : typeof user?.properties?.platform === "string"
-                      ? `${user.properties.platform === "ios" ? "iOS" : user.properties.platform === "android" ? "Android" : user.properties.platform} (from your server)`
+                      ? `${user.properties.platform === "ios" ? "iOS" : user.properties.platform === "android" ? "Android" : user.properties.platform} (${userText(german, "from your server", "von deinem Server")})`
                       : null,
+                  german,
                 )}
               />
               <DetailItem
                 icon={NotificationsActiveRounded}
-                label="Push token"
+                label={userText(german, "Push token", "Push-Token")}
                 value={
                   activePush
-                    ? `Available (${activePush.provider.toUpperCase()}${isServerDevice(activePush.installation?.installationId) ? ", from your server" : ""})`
+                    ? `${userText(german, "Available", "Verfügbar")} (${activePush.provider.toUpperCase()}${isServerDevice(activePush.installation?.installationId) ? userText(german, ", from your server", ", von deinem Server") : ""})`
                     : storedPush
-                      ? `Stored (${storedPush.provider.toUpperCase()}, from your server) · not sendable yet: your server has not sent push_consent: true for this user, and the SDK has not registered the device`
-                      : "Not available"
+                      ? german
+                        ? `Gespeichert (${storedPush.provider.toUpperCase()}, von deinem Server) · nicht sendbar, bis der Nutzer zustimmt oder das SDK das Gerät registriert`
+                        : `Stored (${storedPush.provider.toUpperCase()}, from your server) · not sendable yet: your server has not sent push_consent: true for this user, and the SDK has not registered the device`
+                      : userText(german, "Not available", "Nicht verfügbar")
                 }
               />
             </UserDetailSection>
-            <UserDetailSection title="Location & Preferences">
+            <UserDetailSection title={userText(german, "Location & Preferences", "Standort & Einstellungen")}>
               <DetailItem
                 icon={LocationOnRounded}
-                label="Country"
-                value={display(user?.country)}
+                label={userText(german, "Country", "Land")}
+                value={display(user?.country, german)}
               />
               <DetailItem
                 icon={PublicRounded}
-                label="Timezone"
-                value={display(user?.timezone)}
+                label={userText(german, "Timezone", "Zeitzone")}
+                value={display(user?.timezone, german)}
               />
               <DetailItem
                 icon={LanguageRounded}
-                label="Language"
-                value={display(user?.preferredLanguage)}
+                label={userText(german, "Language", "Sprache")}
+                value={display(user?.preferredLanguage, german)}
               />
             </UserDetailSection>
-            <UserDetailSection title="Account Status">
+            <UserDetailSection title={userText(german, "Account Status", "Kontostatus")}>
               <DetailItem
                 icon={CheckCircleRounded}
-                label="Status"
-                value={user?.status === "deleted" ? "Deleted" : user?.status === "logged_out" ? "Logged out" : "Active"}
+                label={userText(german, "Status", "Status")}
+                value={user?.status === "deleted" ? userText(german, "Deleted", "Gelöscht") : user?.status === "logged_out" ? userText(german, "Logged out", "Abgemeldet") : userText(german, "Active", "Aktiv")}
               />
               <DetailItem
                 icon={CalendarTodayRounded}
-                label="Last logout"
-                value={user?.loggedOutAt ? formatDate(user.loggedOutAt) : "Never"}
+                label={userText(german, "Last logout", "Letzte Abmeldung")}
+                value={user?.loggedOutAt ? formatDate(user.loggedOutAt) : userText(german, "Never", "Nie")}
               />
               <DetailItem
                 icon={CalendarTodayRounded}
-                label="Account deleted"
-                value={user?.accountDeletedAt ? formatDate(user.accountDeletedAt) : "Not deleted"}
+                label={userText(german, "Account deleted", "Konto gelöscht")}
+                value={user?.accountDeletedAt ? formatDate(user.accountDeletedAt) : userText(german, "Not deleted", "Nicht gelöscht")}
               />
               {user?.accountStatus ? (
                 <DetailItem
                   icon={CheckCircleRounded}
-                  label="Status in your app"
-                  value={display(user.accountStatus)}
+                  label={userText(german, "Status in your app", "Status in deiner App")}
+                  value={display(user.accountStatus, german)}
                 />
               ) : null}
             </UserDetailSection>
           </Card>
           <ImportedHistory kind="user" projectId={active?.id} userId={userId} />
           <Card className="group-section-card user-engagement-card">
-            <Typography variant="h3">Engagement</Typography>
+            <Typography variant="h3">{userText(german, "Engagement", "Interaktion")}</Typography>
             <Typography color="text.secondary" fontSize="var(--fs-12)">
-              Email and push performance are calculated independently by channel
+              {userText(german, "Email and push performance are calculated independently by channel", "E-Mail- und Push-Leistung werden unabhängig nach Kanal berechnet.")}
             </Typography>
             <Grid container spacing={1.2} sx={{ mt: 1 }}>
-              {metric(EmailRounded, "Emails sent", count(email?.sent))}
-              {metric(EmailRounded, "Emails opened", count(email?.opened))}
-              {metric(NotificationsActiveRounded, "Pushes sent", count(push?.sent))}
-              {metric(SendRounded, "Pushes opened", count(push?.clicked))}
+              {metric(EmailRounded, userText(german, "Emails sent", "Gesendete E-Mails"), count(email?.sent))}
+              {metric(EmailRounded, userText(german, "Emails opened", "Geöffnete E-Mails"), count(email?.opened))}
+              {metric(NotificationsActiveRounded, userText(german, "Pushes sent", "Gesendete Push-Nachrichten"), count(push?.sent))}
+              {metric(SendRounded, userText(german, "Pushes opened", "Geöffnete Push-Nachrichten"), count(push?.clicked))}
             </Grid>
             <Divider sx={{ my: 1.5 }} />
             <Grid container spacing={2}>
               <Grid item xs={12} md={6}>
                 <Box className="group-engagement-panel">
-                <Typography fontWeight={600}>Email engagement</Typography>
+                <Typography fontWeight={600}>{userText(german, "Email engagement", "E-Mail-Interaktion")}</Typography>
                 <MetricRows
                   rows={[
-                    `Open rate|${percent(email?.openRate)}`,
-                    `Click rate|${percent(email?.clickRate)}`,
-                    `Delivery rate|${percent(email?.deliveryRate)}`,
-                    `Bounce rate|${percent(email?.bounceRate)}`,
-                    `Unsubscribe rate|${percent(email?.unsubscribeRate)}`,
-                    `Spam complaint rate|${percent(email?.complaintRate)}`,
+                    `${userText(german, "Open rate", "Öffnungsrate")}|${percent(email?.openRate)}`,
+                    `${userText(german, "Click rate", "Klickrate")}|${percent(email?.clickRate)}`,
+                    `${userText(german, "Delivery rate", "Zustellrate")}|${percent(email?.deliveryRate)}`,
+                    `${userText(german, "Bounce rate", "Unzustellbarkeitsrate")}|${percent(email?.bounceRate)}`,
+                    `${userText(german, "Unsubscribe rate", "Abmelderate")}|${percent(email?.unsubscribeRate)}`,
+                    `${userText(german, "Spam complaint rate", "Spam-Beschwerderate")}|${percent(email?.complaintRate)}`,
                   ]}
                 />
                 </Box>
               </Grid>
               <Grid item xs={12} md={6}>
                 <Box className="group-engagement-panel">
-                <Typography fontWeight={600}>Push engagement</Typography>
+                <Typography fontWeight={600}>{userText(german, "Push engagement", "Push-Interaktion")}</Typography>
                 <MetricRows
                   rows={[
-                    `Sent|${count(push?.sent)}`,
-                    `Delivered|${count(push?.delivered)}`,
-                    `Failed|${count(push?.failed)}`,
-                    `Open rate|${percent(push?.clickRate)}`,
-                    `No token|${percent(push?.noTokenRate)}`,
+                    `${userText(german, "Sent", "Gesendet")}|${count(push?.sent)}`,
+                    `${userText(german, "Delivered", "Zugestellt")}|${count(push?.delivered)}`,
+                    `${userText(german, "Failed", "Fehlgeschlagen")}|${count(push?.failed)}`,
+                    `${userText(german, "Open rate", "Öffnungsrate")}|${percent(push?.clickRate)}`,
+                    `${userText(german, "No token", "Kein Token")}|${percent(push?.noTokenRate)}`,
                   ]}
                 />
                 </Box>
@@ -386,12 +445,12 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
             <Grid container spacing={2}>
               <DetailItem
                 icon={RouteRounded}
-                label="Current Lifecycle Segment"
-                value={display(user?.lifecycleSegment?.name)}
+                label={userText(german, "Current Lifecycle Segment", "Aktuelles Lifecycle-Segment")}
+                value={display(user?.lifecycleSegment?.name, german)}
               />
               <DetailItem
                 icon={GroupsRounded}
-                label="Current Audience Groups"
+                label={userText(german, "Current Audience Groups", "Aktuelle Zielgruppen")}
                 value={
                   user?.audienceGroups?.map((group) => group.name).join(", ") ||
                   "—"
@@ -399,15 +458,15 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
               />
               <DetailItem
                 icon={TimelineRounded}
-                label="Journey Automation"
-                value="No"
+                label={userText(german, "Journey Automation", "Journey-Automatisierung")}
+                value={userText(german, "No", "Nein")}
               />
             </Grid>
             {customProperties.length > 0 && (
               <>
                 <Divider sx={{ my: 1.5 }} />
                 <Typography fontWeight={600} fontSize="var(--fs-13)" sx={{ mb: 1 }}>
-                  Custom fields
+                  {userText(german, "Custom fields", "Benutzerdefinierte Felder")}
                 </Typography>
                 <Grid container spacing={2}>
                   {customProperties.map(([key, value]) => (
@@ -415,18 +474,19 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
                       key={key}
                       icon={CodeRounded}
                       label={key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())}
-                      value={display(typeof value === "object" && value !== null ? JSON.stringify(value) : value)}
+                      value={display(typeof value === "object" && value !== null ? JSON.stringify(value) : value, german)}
                     />
                   ))}
                 </Grid>
               </>
             )}
             <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 1 }}>
-              SDK events recorded:{" "}
+              {userText(german, "SDK events recorded:", "Aufgezeichnete SDK-Ereignisse:")} {" "}
               {count(user?.engagement?.sdkEvents ?? (eventsQuery.isLoading ? undefined : events.length))}
             </Typography>
           </Card>
           <ActivityCard
+            german={german}
             activities={activities}
             loading={activityQuery.isLoading}
             fetching={activityQuery.isFetching}
@@ -478,9 +538,9 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
             justifyContent: "space-between",
           }}
         >
-          JSON details
+          {userText(german, "JSON details", "JSON-Details")}
           <IconButton
-            aria-label="Copy JSON"
+            aria-label={userText(german, "Copy JSON", "JSON kopieren")}
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(JSON.stringify(json, null, 2));
@@ -516,7 +576,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
         <DialogActions sx={{ justifyContent: "space-between" }}>
           {copied ? (
             <Typography color="success.main" fontSize="var(--fs-12)" fontWeight={500}>
-              JSON copied
+              {userText(german, "JSON copied", "JSON kopiert")}
             </Typography>
           ) : (
             <span />
@@ -527,7 +587,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
               setCopied(false);
             }}
           >
-            Close
+            {userText(german, "Close", "Schließen")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -536,6 +596,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
 }
 
 function ActivityCard({
+  german,
   activities,
   loading,
   fetching,
@@ -551,6 +612,7 @@ function ActivityCard({
   onCategoryChange,
   onViewJson,
 }: {
+  german: boolean;
   activities: UserActivity[];
   loading: boolean;
   fetching: boolean;
@@ -576,8 +638,8 @@ function ActivityCard({
       >
         <DetailHeader
           icon={TimelineRounded}
-          title="Activity History"
-          subtitle="App, account, segment, group, journey, email, push, and SDK activity"
+          title={userText(german, "Activity History", "Aktivitätsverlauf")}
+          subtitle={userText(german, "App, account, segment, group, journey, email, push, and SDK activity", "App-, Konto-, Segment-, Zielgruppen-, Journey-, E-Mail-, Push- und SDK-Aktivitäten")}
         />
         <Stack direction="row" gap={1}>
           <Button
@@ -590,7 +652,7 @@ function ActivityCard({
             }
             onClick={onToggleOrder}
           >
-            {order === "desc" ? "Newest first" : "Oldest first"}
+            {order === "desc" ? userText(german, "Newest first", "Neueste zuerst") : userText(german, "Oldest first", "Älteste zuerst")}
           </Button>
           <Select
             size="small"
@@ -599,7 +661,7 @@ function ActivityCard({
             onChange={(event) => onCategoryChange(String(event.target.value))}
             sx={{ minWidth: 150, fontSize: "var(--fs-13)" }}
           >
-            <MenuItem value="">All activity</MenuItem>
+            <MenuItem value="">{userText(german, "All activity", "Alle Aktivitäten")}</MenuItem>
             {categories.map((name) => (
               <MenuItem key={name} value={name}>
                 {name}
@@ -633,10 +695,10 @@ function ActivityCard({
                 <Box>
                   <Stack direction="row" gap={1} alignItems="center">
                     <Typography fontSize="var(--fs-12)" fontWeight={500}>
-                      {activity.title || activity.type || "Activity"}
+                      {localizeActivityTitle(activity.title, german) || activity.type || userText(german, "Activity", "Aktivität")}
                     </Typography>
                     <Chip
-                      label={activity.category || "Activity"}
+                      label={localizeActivityCategory(activity.category, german) || userText(german, "Activity", "Aktivität")}
                       size="small"
                     />
                   </Stack>
@@ -647,7 +709,7 @@ function ActivityCard({
                     activity.details.map((item) => (
                       <Typography key={item.label} fontSize="var(--fs-12)">
                         <Box component="span" sx={{ color: "text.secondary" }}>
-                          {item.label}:
+                          {localizeActivityDetailLabel(item.label, german)}:
                         </Box>{" "}
                         {item.value}
                       </Typography>
@@ -663,7 +725,7 @@ function ActivityCard({
                     sx={{ mt: 1 }}
                     onClick={() => onViewJson(activity)}
                   >
-                    &#123; &#125;&nbsp; View JSON
+                    &#123; &#125;&nbsp; {userText(german, "View JSON", "JSON anzeigen")}
                   </Button>
                 </Box>
               </Stack>
@@ -671,14 +733,14 @@ function ActivityCard({
           ))
         ) : (
           <Typography color="text.secondary" fontSize="var(--fs-12)">
-            No activity recorded for this user.
+            {userText(german, "No activity recorded for this user.", "Für diesen Nutzer wurden keine Aktivitäten aufgezeichnet.")}
           </Typography>
         )}
       </Stack>
       <Stack direction="row" justifyContent="space-between" sx={{ mt: 2 }}>
         <Typography color="text.secondary" fontSize="var(--fs-12)">
-          Page {page} of {totalPages} • {total.toLocaleString()}{" "}
-          {total === 1 ? "activity" : "activities"}
+          {userText(german, "Page", "Seite")} {page} {userText(german, "of", "von")} {totalPages} • {total.toLocaleString()}{" "}
+          {total === 1 ? userText(german, "activity", "Aktivität") : userText(german, "activities", "Aktivitäten")}
         </Typography>
         <Stack direction="row" gap={1}>
           <Button
@@ -687,7 +749,7 @@ function ActivityCard({
             disabled={page <= 1 || fetching}
             onClick={onPrevious}
           >
-            Previous
+            {userText(german, "Previous", "Zurück")}
           </Button>
           <Button
             size="small"
@@ -695,7 +757,7 @@ function ActivityCard({
             disabled={page >= totalPages || fetching}
             onClick={onNext}
           >
-            Next
+            {userText(german, "Next", "Weiter")}
           </Button>
         </Stack>
       </Stack>
