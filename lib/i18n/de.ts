@@ -30,6 +30,14 @@ const de = {
       description: 'Verstehe, was deine Nutzer zum Bleiben bewegt. Dein KI-Marketingteam verwandelt Kundendaten in automatisierte, personalisierte Journeys, die Nutzer aktiv halten und die Bindung steigern.',
       startFree: 'Kostenlos starten',
       bookDemo: 'Demo buchen',
+      team: {
+        ariaLabel: 'Lerne dein KI-Marketingteam kennen',
+        heading: 'DAS KI-TEAM',
+        maxRole: 'Wachstumsberater',
+        benRole: 'Analyst für Kundenlebenszyklus und Kampagnendaten',
+        novaRole: 'Erstellerin von Kampagnen und Journeys',
+        annaRole: 'Cross-Sell- und Marketingexpertin',
+      },
     },
     footer: {
       description: 'Verhaltensbasierte Journeys für digitale Produkte, deren Kundenbindung nachhaltig wächst.',

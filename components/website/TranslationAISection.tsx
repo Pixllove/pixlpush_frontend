@@ -10,25 +10,28 @@ const productViews = [
   {
     labelKey: 'push',
     image: '/assets/translation-push.webp',
+    germanImage: '/assets/translation-push-de.svg?v=2',
     altKey: 'pushAlt',
     ratio: '2190 / 1460',
   },
   {
     labelKey: 'languages',
     image: '/assets/translation-languages-enhanced.png',
+    germanImage: '/assets/translation-languages-de.svg?v=2',
     altKey: 'languagesAlt',
     ratio: '1603 / 981',
   },
   {
     labelKey: 'email',
     image: '/assets/translation-email.webp',
+    germanImage: '/assets/translation-email-de.svg?v=3',
     altKey: 'emailAlt',
     ratio: '2540 / 1526',
   },
 ];
 
 export default function TranslationAISection() {
-  const { t } = useTranslation();
+  const { language, t } = useTranslation();
   const [activeView, setActiveView] = useState(0);
   const trackRef = useRef<HTMLDivElement>(null);
   const selectedView = productViews[activeView];
@@ -109,7 +112,7 @@ export default function TranslationAISection() {
                   <Box
                     key={view.image}
                     component="img"
-                    src={view.image}
+                    src={language === 'de' ? view.germanImage : view.image}
                     alt={index === activeView ? viewLabel(view.altKey) : ''}
                     aria-hidden={index !== activeView}
                     className={index === activeView ? 'is-active' : ''}
