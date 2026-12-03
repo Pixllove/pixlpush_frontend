@@ -90,7 +90,7 @@ export default function WebhookSyncStatus({
   const reachable = c.reachableUsers ?? 0;
   const next =
     phase === "off" ? "Automatic sync is off"
-    : phase === "limit" ? "Resumes after you upgrade"
+    : phase === "limit" ? "New users are added after you upgrade"
     : phase === "importing" ? "Continuous until history is imported"
     : c.nextSyncAt && new Date(c.nextSyncAt).getTime() > now ? `Next sync ${relativeTime(c.nextSyncAt, now)}`
     : live ? "Running now" : "Next sync within a minute";
@@ -98,7 +98,7 @@ export default function WebhookSyncStatus({
     phase === "importing" ? (applying > 0 ? `${applying.toLocaleString()} events being applied` : "Reading the next batch from your server")
     : phase === "syncing" ? (applying > 0 ? `Applying ${applying.toLocaleString()} events` : "Checking your server for changes")
     : phase === "error" ? "The last run failed. It retries automatically."
-    : phase === "limit" ? "No more users are imported until your plan has room."
+    : phase === "limit" ? "Existing users keep updating. New users wait until you choose a paid plan."
     : phase === "off" ? "Turn automatic sync on to keep users up to date."
     : "All changes from your server are in PixlPush.";
 
@@ -141,7 +141,7 @@ export default function WebhookSyncStatus({
           <Button
             size="small"
             variant="contained"
-            disabled={!canEdit || !c.syncEnabled || live || phase === "limit" || syncNowPending}
+            disabled={!canEdit || !c.syncEnabled || live || syncNowPending}
             onClick={onSyncNow}
             startIcon={syncNowPending || live ? <CircularProgress size={14} color="inherit" /> : undefined}
           >

@@ -12,6 +12,7 @@ import {
   CreditCardRounded,
   EmailRounded,
   InsightsRounded,
+  TimelineRounded,
   PeopleAltRounded,
   ReceiptLongRounded,
   ExpandMoreRounded,
@@ -311,6 +312,7 @@ export function BillingSection() {
     { label: "Email sends", value: usage.usage.email_sends, limit: usage.limits.emailSendsPerMonth, over: usage.overLimit.emailSends, icon: EmailRounded, color: "#db3291" },
     { label: "Push sends", value: usage.usage.push_sends, limit: usage.limits.pushSendsPerMonth, over: usage.overLimit.pushSends, icon: SendRounded, color: "#7a3be0" },
     { label: "Active journeys", value: usage.usage.active_journeys, limit: usage.limits.activeJourneys, over: usage.overLimit.activeJourneys, icon: AutoGraphRounded, color: "#18a677" },
+    { label: "Events", value: usage.usage.event_ingestion, limit: usage.limits.eventsPerMonth, over: false, icon: TimelineRounded, color: "#2f7de1" },
     { label: "AI credits", value: usage.usage.ai_credits, limit: usage.limits.aiCreditsPerMonth, over: false, icon: InsightsRounded, color: "#ee9c35" },
   ] : [];
   const overCount = usageRows.filter((row) => row.over).length;
@@ -748,6 +750,7 @@ export function BillingSection() {
                       limits.emailSendsPerMonth && `${number(limits.emailSendsPerMonth)} emails`,
                       limits.pushSendsPerMonth && `${number(limits.pushSendsPerMonth)} pushes`,
                       limits.activeJourneys && `${limits.activeJourneys} journeys`,
+                      limits.eventsPerMonth && `${number(limits.eventsPerMonth)} events`,
                     ].filter(Boolean) : [];
                     const action = isCurrent ? "Current plan"
                       : !subscribed ? "Choose plan"

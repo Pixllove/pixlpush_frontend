@@ -312,8 +312,8 @@ export default function WebhookIntegration() {
           }
           sx={{ width: "100%", alignItems: "center" }}
         >
-          <AlertTitle sx={{ mb: 0.25 }}>Webhook sync paused: plan limit reached</AlertTitle>
-          {limitText ? `${limitText}. ` : ""}No more users are imported. Upgrade your plan and syncing resumes automatically.
+          <AlertTitle sx={{ mb: 0.25 }}>Free plan limit reached: new users are not added</AlertTitle>
+          {limitText ? `${limitText}. ` : ""}Existing users keep updating. Choose a paid plan and the new users are imported automatically.
         </Alert>
       </Snackbar>
       {error && (
@@ -568,11 +568,11 @@ export default function WebhookIntegration() {
                         }
                         sx={{ alignItems: "center", borderRadius: 1.5 }}
                       >
-                        <AlertTitle sx={{ mb: 0.25 }}>{syncPaused ? "Webhook sync paused: reachable-user limit reached" : "Reachable-user limit reached"}</AlertTitle>
+                        <AlertTitle sx={{ mb: 0.25 }}>{syncPaused ? "Free plan limit reached: new users are not added" : "Reachable-user limit reached"}</AlertTitle>
                         {limitText ? `${limitText}. ` : ""}
                         {syncPaused
-                          ? "PixlPush stopped importing users from your webhook. Your existing users are unchanged. Upgrade your plan to raise the limit: syncing resumes automatically where it stopped."
-                          : "Webhook sync stops as soon as it would add another user. Upgrade your plan to keep importing."}
+                          ? "Your existing users keep updating from your webhook, but new users are not added. Choose a paid plan: the users that were held back are then imported automatically."
+                          : "New users are not added once the limit is reached; existing users keep updating. Choose a paid plan to keep adding users."}
                       </Alert>
                     )}
                     {connected && (
