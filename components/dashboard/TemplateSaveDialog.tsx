@@ -10,6 +10,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import { useEmailText } from "./emailI18n";
 
 type SaveAction = "update" | "new";
 
@@ -24,6 +25,7 @@ export default function TemplateSaveDialog({
   onUpdate: () => Promise<boolean>;
   onSaveAsNew: () => Promise<boolean>;
 }) {
+  const { et } = useEmailText();
   const [pending, setPending] = useState<SaveAction | null>(null);
 
   const run = async (action: SaveAction, save: () => Promise<boolean>) => {
@@ -44,16 +46,15 @@ export default function TemplateSaveDialog({
       fullWidth
       aria-labelledby="reusable-email-save-dialog-title"
     >
-      <DialogTitle id="reusable-email-save-dialog-title">Save reusable email</DialogTitle>
+      <DialogTitle id="reusable-email-save-dialog-title">{et("Save reusable email")}</DialogTitle>
       <DialogContent>
         <Typography color="text.secondary" fontSize="var(--fs-13)">
-          You are editing an existing reusable email. Choose whether to update
-          it or save the current version as a separate reusable email.
+          {et("You are editing an existing reusable email. Choose whether to update it or save the current version as a separate reusable email.")}
         </Typography>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={Boolean(pending)}>
-          Cancel
+          {et("Cancel")}
         </Button>
         <Stack direction="row" gap={1}>
           <Button
@@ -61,14 +62,14 @@ export default function TemplateSaveDialog({
             onClick={() => void run("new", onSaveAsNew)}
             disabled={Boolean(pending)}
           >
-            {pending === "new" ? "Saving…" : "Save as new reusable email"}
+            {pending === "new" ? et("Saving…") : et("Save as new reusable email")}
           </Button>
           <Button
             variant="contained"
             onClick={() => void run("update", onUpdate)}
             disabled={Boolean(pending)}
           >
-            {pending === "update" ? "Updating…" : "Update reusable email"}
+            {pending === "update" ? et("Updating…") : et("Update reusable email")}
           </Button>
         </Stack>
       </DialogActions>

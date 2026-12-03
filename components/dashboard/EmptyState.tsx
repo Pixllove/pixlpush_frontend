@@ -42,6 +42,7 @@ export default function EmptyState({
       "No segments yet": "Noch keine Segmente",
       "No audience groups yet": "Noch keine Zielgruppen",
       "No groups yet": "Noch keine Zielgruppen",
+      "No emails yet": "Noch keine E-Mails",
       "Nothing to show yet": "Noch nichts anzuzeigen",
       "Check the spelling or try a different search.":
         "Prüfe die Schreibweise oder versuche eine andere Suche.",
@@ -52,7 +53,7 @@ export default function EmptyState({
     };
     if (exact[value]) return exact[value];
     const match = value.match(
-      /^No (users|segments|audience groups|groups) match “(.+)”$/,
+      /^No (users|segments|audience groups|groups|emails) match “(.+)”$/,
     );
     if (match) {
       const noun = (
@@ -61,6 +62,7 @@ export default function EmptyState({
           segments: "Segmente",
           "audience groups": "Zielgruppen",
           groups: "Zielgruppen",
+          emails: "E-Mails",
         } as Record<string, string>
       )[match[1]];
       return `Keine ${noun} entsprechen „${match[2]}“`;

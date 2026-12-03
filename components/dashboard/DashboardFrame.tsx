@@ -85,7 +85,7 @@ export default function DashboardFrame({
   const { language } = useTranslation();
   const german = language === "de";
   const renderedTitle = german
-    ? ({ Users: "Nutzer", Forms: "Formulare" }[title] ?? title)
+    ? ({ Users: "Nutzer", Forms: "Formulare", Email: "E-Mail" }[title] ?? title)
     : title;
   useEffect(() => {
     setAppealFormOpen(false);
@@ -225,7 +225,9 @@ export default function DashboardFrame({
     typeof description === "string"
       ? (german && description === "Create signup experiences that turn visitors into engaged subscribers."
         ? "Erstelle Anmeldeformulare, die Besucher zu engagierten Abonnenten machen."
-        : description).replace("PixlTrace", projectName)
+        : german && description === "Create, manage, and reuse email content for future campaigns and Journey Automations."
+          ? "Erstelle, verwalte und verwende E-Mail-Inhalte für zukünftige Kampagnen und Journey-Automatisierungen."
+          : description).replace("PixlTrace", projectName)
       : description;
   return (
     <>
