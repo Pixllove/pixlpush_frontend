@@ -231,8 +231,14 @@ export interface AuditLogQuery {
   limit?: number;
 }
 
+export type UserSource = "sdk" | "webhook" | "import";
+
 export interface EndUser {
   id: string;
+  /** Where the user came from; a user can have several. */
+  sources?: UserSource[];
+  /** Only users that exist purely because of a CSV import can be deleted. */
+  deletable?: boolean;
   externalUserId: string | null;
   email: string | null;
   name: string | null;
@@ -499,14 +505,20 @@ export type IntegrationSettings = {
       fetching?: boolean;
       /** Webhook: fetched events still being applied; the next fetch waits until this is 0. */
       applying?: number;
-      /** Webhook: records rejected because the plan's reachable-user limit is full. */
-      planLimited?: number;
-      /** Imported users waiting for a bigger plan. */
-      waiting?: number;
-      /** Plan full and no more users may wait: pulling stopped. */
+      /** One status: disabled, paused_limit, processing, failed, active (importing) or completed. */
+      state?: 'disabled' | 'paused_limit' | 'processing' | 'failed' | 'active' | 'completed';
+      /** "reachable_limit" while the webhook is stopped at the plan limit. */
+      pausedReason?: string | null;
+      pausedAt?: string | null;
+      /** Webhook stopped at the plan limit: nothing is fetched until the plan has room; it then resumes by itself. */
       syncPaused?: boolean;
-      /** Plan's reachable-user limit is full: the webhook sync is stopped. */
+      /** The plan's reachable-user limit is full. */
       limitReached?: boolean;
+      /** Webhook: users in the project now (the counts above are CRM-only). */
+      users?: number;
+      reachableUsers?: number;
+      /** null = unlimited. */
+      reachableLimit?: number | null;
       lastCheckedAt?: string | null;
       nextSyncAt?: string;
       /** Webhook only: where the customer's server pushes live events. */

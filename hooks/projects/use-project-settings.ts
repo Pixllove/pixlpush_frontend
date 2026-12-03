@@ -85,6 +85,8 @@ function useIntegrationMutation<TIn>(projectId: string | undefined, run: (id: st
 export function integrationPollMs(data: IntegrationSettings | undefined, failures = 0): number | false {
   if (failures > 0) return Math.min(5_000 * 2 ** failures, 300_000);
   if (!data?.connected || !data.syncEnabled) return false;
+  // Plan limit: nothing runs until an upgrade; refetch on focus/mount picks that up.
+  if (data.syncPaused) return false;
   // Running, or queued by "Sync now" and waiting for the worker to pick it up.
   if (data.fetching || data.applying || (data.syncing && !data.importing)) return 5_000;
   if (!data.nextSyncAt) return 60_000;
@@ -107,6 +109,8 @@ export function useIntegration(projectId: string | undefined, provider: Connecti
     connect: useIntegrationMutation(projectId, (id, input: IntegrationCredentials) => integrationsApi.connect(id, provider, input)),
     setSyncEnabled: useIntegrationMutation(projectId, (id, on: boolean) => integrationsApi.setSyncEnabled(id, provider, on)),
     syncNow: useIntegrationMutation(projectId, (id, _: void) => integrationsApi.syncNow(id, provider)),
+    // Re-import all is turned off for now.
+    // resyncAll: useIntegrationMutation(projectId, (id, _: void) => integrationsApi.resyncAll(id, provider)),
     disconnect: useIntegrationMutation(projectId, (id, _: void) => integrationsApi.disconnect(id, provider)),
     oauthCallback: useIntegrationMutation(projectId, (id, input: { code: string; state?: string }) => integrationsApi.oauthCallback(id, provider, input)),
   };

@@ -348,7 +348,9 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
                   activePush
                     ? `${userText(german, "Available", "Verfügbar")} (${activePush.provider.toUpperCase()}${isServerDevice(activePush.installation?.installationId) ? userText(german, ", from your server", ", von deinem Server") : ""})`
                     : storedPush
-                      ? `${userText(german, "Stored", "Gespeichert")} (${storedPush.provider.toUpperCase()}${userText(german, ", from your server", ", von deinem Server")}) · ${userText(german, "not sendable until the user agrees or the SDK registers", "nicht sendbar, bis der Nutzer zustimmt oder das SDK registriert wird")}`
+                      ? german
+                        ? `Gespeichert (${storedPush.provider.toUpperCase()}, von deinem Server) · nicht sendbar, bis der Nutzer zustimmt oder das SDK das Gerät registriert`
+                        : `Stored (${storedPush.provider.toUpperCase()}, from your server) · not sendable yet: your server has not sent push_consent: true for this user, and the SDK has not registered the device`
                       : userText(german, "Not available", "Nicht verfügbar")
                 }
               />
@@ -832,7 +834,7 @@ function DetailItem({
 }) {
   return (
     <Grid item xs={12} sm={4}>
-      <Box className="user-detail-item">
+      <Box className="user-detail-item" sx={{ minWidth: 0 }}>
         <Stack direction="row" gap={0.7} alignItems="center">
           <Icon sx={{ fontSize: 13, color: "#6678ee" }} />
           <Typography color="text.secondary" fontSize="var(--fs-12)">
@@ -842,7 +844,8 @@ function DetailItem({
         {badge ? (
           <Chip label={value} size="small" className="active-chip" />
         ) : (
-          <Typography fontSize="var(--fs-12)" fontWeight={500}>
+          // Long ids (PixlPush ID, push tokens) wrap inside their column instead of running into the next one.
+          <Typography fontSize="var(--fs-12)" fontWeight={500} sx={{ overflowWrap: "anywhere" }}>
             {value}
           </Typography>
         )}

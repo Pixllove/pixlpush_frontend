@@ -249,6 +249,7 @@ export default function UserImportDialog({
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  // No confirm or success text: the row's status and the users list update right away.
   const deleteImportedUsers = async (record: UserImport) => {
     if (
       !projectId ||
@@ -262,18 +263,25 @@ export default function UserImportDialog({
     setDeletingId(record.id);
     setNotice("");
     try {
-      const { deletedUsers } = await userImportApi.deleteUsers(
-        projectId,
-        record.id,
-      );
+      const { deletedUsers } = await userImportApi.deleteUsers(projectId, record.id);
       setNotice(
-        german ? `${deletedUsers} ${deletedUsers === 1 ? "Nutzer" : "Nutzer"} aus „${record.fileName}“ gelöscht.` : `${deletedUsers} user${deletedUsers === 1 ? "" : "s"} deleted from "${record.fileName}".`,
+        german
+          ? `${deletedUsers} Nutzer aus „${record.fileName}“ gelöscht.`
+          : `${deletedUsers} user${deletedUsers === 1 ? "" : "s"} deleted from "${record.fileName}".`,
       );
-      queryClient.invalidateQueries({ queryKey: ["projects", "users"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["projects", "users"] }),
+        queryClient.invalidateQueries({ queryKey: ["projects", "audience-groups"] }),
+      ]);
       loadHistory();
     } catch (e) {
       setNotice(
-        (e as ApiError).message ?? importText(german, "Could not delete the imported users.", "Die importierten Nutzer konnten nicht gelöscht werden."),
+        (e as ApiError).message ??
+          importText(
+            german,
+            "Could not delete the imported users.",
+            "Die importierten Nutzer konnten nicht gelöscht werden.",
+          ),
       );
     } finally {
       setDeletingId(null);

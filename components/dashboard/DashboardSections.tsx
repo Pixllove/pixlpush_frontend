@@ -92,7 +92,7 @@ import {
 } from "@/lib/projects/api";
 import type { SegmentRulesInput, UserListFilter } from "@/lib/projects/api";
 import { usersToCsv } from "@/lib/users-export";
-import type { AudienceGroup, EndUser, LifecycleSegment, UserStats } from "@/types/project";
+import type { AudienceGroup, EndUser, LifecycleSegment, UserSource, UserStats } from "@/types/project";
 import type {
   EmailCampaign,
   EmailTemplate,
@@ -763,6 +763,30 @@ export function LegacyOverviewSection() {
   );
 }
 
+const SOURCE_BADGE: Record<UserSource, { label: string; color: string; bg: string }> = {
+  sdk: { label: "SDK", color: "#1d4ed8", bg: "#e0ecff" },
+  webhook: { label: "Webhook", color: "#6d28d9", bg: "#efe7fd" },
+  import: { label: "Import", color: "#b45309", bg: "#fdf0dc" },
+};
+
+/** Short source badges; a user known to the SDK and the webhook shows both. */
+function SourceBadges({ sources }: { sources?: UserSource[] }) {
+  if (!sources?.length) return <Typography fontSize="var(--fs-12)" color="text.secondary">—</Typography>;
+  return (
+    <Stack direction="row" gap={0.5} flexWrap="wrap">
+      {sources.map((source) => (
+        <Box
+          key={source}
+          component="span"
+          sx={{ px: 0.75, py: 0.125, borderRadius: 1, fontSize: "var(--fs-11)", fontWeight: 600, lineHeight: 1.6, color: SOURCE_BADGE[source].color, bgcolor: SOURCE_BADGE[source].bg, whiteSpace: "nowrap" }}
+        >
+          {SOURCE_BADGE[source].label}
+        </Box>
+      ))}
+    </Stack>
+  );
+}
+
 export function UsersSection() {
   const { language } = useTranslation();
   const german = language === "de";
@@ -941,7 +965,27 @@ export function UsersSection() {
     },
   ];
   const users = usersQuery.data?.users ?? [];
-  const formatDate = (value: string | null) => value ? formatUserDateTime(value) : (german ? "Nie" : "Never");
+  // One imported user at a time; a whole file is removed from Import users → Previous imports.
+  const [deleteUser, setDeleteUser] = useState<EndUser | null>(null);
+  const [deleteNotice, setDeleteNotice] = useState("");
+  const deleteUsers = useMutation({
+    mutationFn: (ids: string[]) => usersApi.deleteImported(active!.id, ids),
+    onSuccess: ({ deleted }) => {
+      setDeleteNotice(
+        deleted
+          ? german
+            ? `${deleteUser?.externalUserId || deleteUser?.email || "Nutzer"} gelöscht.`
+            : `${deleteUser?.externalUserId || deleteUser?.email || "User"} deleted.`
+          : german
+            ? "Dieser Nutzer kann nicht gelöscht werden: Er stammt auch aus deiner App oder deinem Webhook."
+            : "This user can't be deleted: it also comes from your app or webhook.",
+      );
+      setDeleteUser(null);
+      queryClient.invalidateQueries({ queryKey: ["projects", "users"] });
+    },
+  });
+  const formatDate = (value: string | null) =>
+    value ? formatUserDateTime(value) : german ? "Nie" : "Never";
   const handleTabChange = (nextTab: "users" | "segments" | "groups") => {
     trackNamedWebsiteEvent("users_view_changed", { view_name: nextTab });
     setTab(nextTab);
@@ -1010,6 +1054,11 @@ export function UsersSection() {
       ),
     },
     {
+      key: "sources",
+      label: "Source",
+      render: (row) => <SourceBadges sources={row.sources} />,
+    },
+    {
       key: "lifecycleSegment",
       label: german ? "Lifecycle-Segment" : "Lifecycle segment",
       render: (row) => (
@@ -1038,6 +1087,24 @@ export function UsersSection() {
       render: (row) => (
         <Typography fontSize="var(--fs-12)">{row.country || (german ? "Unbekannt" : "Unknown")}</Typography>
       ),
+    },
+    {
+      key: "actions",
+      label: "",
+      align: "right",
+      render: (row) =>
+        row.deletable ? (
+          <IconButton
+            size="small"
+            aria-label={`Delete ${row.externalUserId || row.email || row.id}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              setDeleteUser(row);
+            }}
+          >
+            <DeleteOutlineRounded fontSize="small" color="error" />
+          </IconButton>
+        ) : null,
     },
   ];
   const segments = (segmentsQuery.data ?? []).filter((segment) =>
@@ -1364,6 +1431,24 @@ export function UsersSection() {
                 {exportError}
               </Alert>
             )}
+            {deleteNotice && (
+              <Alert severity="success" onClose={() => setDeleteNotice("")} sx={{ mb: 1.5 }}>
+                {deleteNotice}
+              </Alert>
+            )}
+            {deleteUsers.isError && (
+              <Alert severity="error" onClose={() => deleteUsers.reset()} sx={{ mb: 1.5 }}>
+                We couldn&apos;t delete those users. Please try again.
+              </Alert>
+            )}
+            <DeleteConfirmDialog
+              open={Boolean(deleteUser)}
+              onClose={() => setDeleteUser(null)}
+              loading={deleteUsers.isPending}
+              onConfirm={() => deleteUser && deleteUsers.mutate([deleteUser.id])}
+              title={`Delete ${deleteUser?.externalUserId || deleteUser?.email || "this user"}?`}
+              description="This imported user is removed from your users, audiences and sends. To remove everyone from one file, delete it under Import users → Previous imports."
+            />
             {usersQuery.isError ? (
               <EmptyState
                 size="compact"

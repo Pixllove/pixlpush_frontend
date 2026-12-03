@@ -1,6 +1,6 @@
 "use client";
 
-import { formatUserDateTime, formatUserTime } from "@/lib/timezone";
+import { formatUserDateTime } from "@/lib/timezone";
 
 import { useEffect, useState, type ReactNode } from "react";
 import NextLink from "next/link";
@@ -25,19 +25,18 @@ import {
   Card,
   Chip,
   CircularProgress,
-  FormControlLabel,
   IconButton,
   InputAdornment,
   InputBase,
   Skeleton,
   Snackbar,
   Stack,
-  Switch,
   TextField,
   Typography,
 } from "@mui/material";
 import DataSyncMigrations from "@/components/dashboard/DataSyncMigrations";
 import WebhookPush from "./WebhookPush";
+import WebhookSyncStatus from "./WebhookSyncStatus";
 import SettingsStatus from "@/components/dashboard/SettingsStatus";
 import { useCurrentUser } from "@/hooks/auth/use-current-user";
 import { useActiveProject } from "@/hooks/projects/use-active-project";
@@ -207,8 +206,6 @@ export default function WebhookIntegration() {
   const kept = settings && !settings.connected ? settings : undefined;
   const savedUrl = kept?.serverUrl ?? "";
   const tokenKept = Boolean(kept?.tokenSaved);
-  const lastSyncAt = connected?.lastCheckedAt ?? connected?.lastSyncedAt;
-  const nextSyncAt = connected?.syncEnabled ? connected.nextSyncAt : undefined;
   // Cron-like: "Syncing…" while the worker runs (server-reported lock), or for up to 90 s after a
   // sync is due (the worker cron picks it up within a minute). Otherwise "Sync now" + next time.
   // "Sync now" just makes it due now, so it follows exactly the same path.
@@ -219,23 +216,27 @@ export default function WebhookIntegration() {
   }, []);
   const overdueMs = connected?.syncEnabled && connected.nextSyncAt ? now - new Date(connected.nextSyncAt).getTime() : -1;
   const applying = connected?.applying ?? 0;
-  // Plan limit: toast while the plan is full and more users start waiting (not on every poll). Profiles
-  // rejected under an earlier, smaller plan are re-queued on their own, so they never mean "full".
-  const planLimited = connected?.planLimited ?? 0;
+  // Plan limit: the webhook stops importing. One toast per pause (keyed by pausedAt), never on every poll.
   const limitReached = Boolean(connected?.limitReached);
-  const waiting = (connected?.waiting ?? 0) + planLimited;
-  const [planToastAt, setPlanToastAt] = useState(0);
+  const syncPaused = Boolean(connected?.syncPaused);
+  const pausedAt = syncPaused ? connected?.pausedAt ?? "" : "";
+  const reachableUsers = connected?.reachableUsers ?? 0;
+  const reachableLimit = connected?.reachableLimit ?? null;
+  const [planToastFor, setPlanToastFor] = useState("");
   const [planToastOpen, setPlanToastOpen] = useState(false);
   useEffect(() => {
-    if (!limitReached) {
-      setPlanToastAt(0);
+    if (!pausedAt) {
       setPlanToastOpen(false);
-    } else if (waiting > planToastAt) {
-      setPlanToastAt(waiting);
+    } else if (pausedAt !== planToastFor) {
+      setPlanToastFor(pausedAt);
       setPlanToastOpen(true);
     }
-  }, [limitReached, waiting, planToastAt]);
-  const syncPaused = Boolean(connected?.syncPaused);
+  }, [pausedAt, planToastFor]);
+  const limitText = reachableLimit === null
+    ? ""
+    : de
+      ? `${reachableUsers.toLocaleString()} von ${reachableLimit.toLocaleString()} erreichbaren Nutzern`
+      : `${reachableUsers.toLocaleString()} of ${reachableLimit.toLocaleString()} reachable users`;
   // The import stopped on an error (shown below the button) and nothing is running: not "Importing".
   const importPaused = Boolean(connected?.importing && connected.syncEnabled && connected.lastError && !connected.fetching && applying === 0);
   const busySync = !syncPaused && (importPaused ? syncNow.isPending : syncNow.isPending || Boolean(connected?.fetching) || applying > 0 || Boolean(connected?.importing && connected.syncEnabled) || (overdueMs >= 0 && overdueMs < 90_000));
@@ -345,8 +346,13 @@ export default function WebhookIntegration() {
           }
           sx={{ width: "100%", alignItems: "center" }}
         >
-          <AlertTitle sx={{ mb: 0.25 }}>{w("planLimit")}</AlertTitle>
-          {w("planLimitText")}
+          <AlertTitle sx={{ mb: 0.25 }}>
+            {de ? "Webhook-Abgleich pausiert: Tariflimit erreicht" : "Webhook sync paused: plan limit reached"}
+          </AlertTitle>
+          {limitText ? `${limitText}. ` : ""}
+          {de
+            ? "Keine weiteren Nutzer werden importiert. Upgrade deinen Tarif, damit der Abgleich automatisch fortgesetzt wird."
+            : "No more users are imported. Upgrade your plan and syncing resumes automatically."}
         </Alert>
       </Snackbar>
       {error && (
@@ -587,7 +593,7 @@ export default function WebhookIntegration() {
                         {w("historicalStarts")}
                       </Typography>
                     </Stack>
-                    {connected && limitReached && (
+                    {connected && (limitReached || syncPaused) && (
                       <Alert
                         severity="warning"
                         variant="outlined"
@@ -598,102 +604,38 @@ export default function WebhookIntegration() {
                         }
                         sx={{ alignItems: "center", borderRadius: 1.5 }}
                       >
-                        <AlertTitle sx={{ mb: 0.25 }}>{syncPaused ? (de ? "Abgleich pausiert: Tariflimit erreicht" : "Sync paused: plan limit reached") : w("planLimit")}</AlertTitle>
-                        {waiting > 0 ? `${waiting.toLocaleString()} users are waiting for a bigger plan. ` : ""}
+                        <AlertTitle sx={{ mb: 0.25 }}>
+                          {syncPaused
+                            ? de
+                              ? "Webhook-Abgleich pausiert: Limit der erreichbaren Nutzer erreicht"
+                              : "Webhook sync paused: reachable-user limit reached"
+                            : de
+                              ? "Limit der erreichbaren Nutzer erreicht"
+                              : "Reachable-user limit reached"}
+                        </AlertTitle>
+                        {limitText ? `${limitText}. ` : ""}
                         {syncPaused
-                          ? (de ? "Es können keine weiteren Nutzer warten. Upgrade deinen Tarif, um fortzufahren." : "No more users can wait, so sync is paused. Upgrade to continue.")
-                          : (de ? "Der Abgleich läuft weiter: Neue Nutzer werden importiert, können aber nicht angeschrieben werden. Nach dem Upgrade werden die ältesten automatisch erreichbar." : "Sync keeps running: new users are imported but can't be messaged. When you upgrade, the oldest become reachable automatically.")}
+                          ? de
+                            ? "PixlPush importiert keine weiteren Nutzer aus deinem Webhook. Deine bestehenden Nutzer bleiben unverändert. Upgrade deinen Tarif, damit der Abgleich automatisch an dieser Stelle fortgesetzt wird."
+                            : "PixlPush stopped importing users from your webhook. Your existing users are unchanged. Upgrade your plan to raise the limit: syncing resumes automatically where it stopped."
+                          : de
+                            ? "Der Webhook-Abgleich wird pausiert, sobald ein weiterer Nutzer hinzugefügt würde. Upgrade deinen Tarif, um den Import fortzusetzen."
+                            : "Webhook sync stops as soon as it would add another user. Upgrade your plan to keep importing."}
                       </Alert>
                     )}
                     {connected && (
-                      <Box sx={{ p: 1.5, bgcolor: "#ece3fb", border: "1px solid rgba(91, 33, 182, 0.12)", borderRadius: 1.5 }}>
-                        <Stack
-                          direction={{ xs: "column", xl: "row" }}
-                          gap={1.5}
-                          justifyContent="space-between"
-                          alignItems={{ xl: "center" }}
-                        >
-                          <Stack direction="row" gap={1} alignItems="center" sx={{ minWidth: 0, flex: 1 }}>
-                            <Stack
-                              direction={{ xs: "column", sm: "row" }}
-                              gap={{ xs: 0.25, sm: 1.5 }}
-                              flexWrap="wrap"
-                              sx={{ minWidth: 0 }}
-                            >
-                              <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: { sm: "nowrap" } }}>
-                                {importPaused ? w("importPaused") : connected.importing ? w("importingLast") : w("lastSynced")}: {lastSyncAt
-                                  ? formatUserDateTime(lastSyncAt)
-                                  : w("waitingFirst")}
-                              </Typography>
-                              <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: { sm: "nowrap" } }}>
-                                {syncPaused
-                                  ? w("nextPaused")
-                                  : importPaused
-                                  ? w("nextContinues")
-                                  : connected.importing && connected.syncEnabled
-                                  ? w("nextContinuous")
-                                  : `${de ? "Nächster Abgleich" : "Next sync"}: ${nextSyncAt ? formatUserTime(nextSyncAt) : w("paused")}`}
-                              </Typography>
-                            </Stack>
-                          </Stack>
-                          <Stack
-                            direction={{ xs: "column", sm: "row" }}
-                            gap={1.5}
-                            alignItems={{ sm: "center" }}
-                            sx={{ flexShrink: 0 }}
-                          >
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              disabled={!canEdit || !connected.syncEnabled || busySync}
-                              onClick={() => (syncPaused ? setPlanToastOpen(true) : run(() => syncNow.mutateAsync()))}
-                              startIcon={busySync ? <CircularProgress size={16} color="inherit" /> : undefined}
-                              sx={{ minWidth: 104, minHeight: 36, whiteSpace: "nowrap" }}
-                            >
-                              {importPaused
-                                ? busySync ? w("syncing") : w("syncNow")
-                                : syncPaused
-                                ? w("syncNow")
-                                : connected.importing && connected.syncEnabled
-                                ? applying > 0 ? w("importApplying", { count: applying.toLocaleString() }) : w("importing")
-                                : applying > 0 ? w("applying", { count: applying.toLocaleString() }) : busySync ? w("syncing") : w("syncNow")}
-                            </Button>
-                            <FormControlLabel
-                              sx={{
-                                ml: 0,
-                                mr: 0,
-                                gap: 1,
-                                whiteSpace: "nowrap",
-                                "& .MuiFormControlLabel-label": { lineHeight: 1.2 },
-                              }}
-                              label={w("automatic")}
-                              control={
-                                <Switch
-                                  size="small"
-                                  sx={webhookSwitchSx}
-                                  checked={connected.syncEnabled}
-                                  disabled={!canEdit || setSyncEnabled.isPending}
-                                  onChange={(_, on) => run(() => setSyncEnabled.mutateAsync(on))}
-                                />
-                              }
-                            />
-                            <Button
-                              size="small"
-                              color="error"
-                              disabled={!canEdit || disconnect.isPending}
-                              onClick={() => run(() => disconnect.mutateAsync())}
-                              sx={{ minHeight: 36, whiteSpace: "nowrap" }}
-                            >
-                              {disconnect.isPending ? w("disconnecting") : w("disconnect")}
-                            </Button>
-                          </Stack>
-                        </Stack>
-                        {connected.lastError && (
-                          <Alert severity="warning" sx={{ mt: 1 }}>
-                            {connected.lastError}
-                          </Alert>
-                        )}
-                      </Box>
+                      <WebhookSyncStatus
+                        connected={connected}
+                        now={now}
+                        busy={busySync}
+                        canEdit={canEdit}
+                        syncNowPending={syncNow.isPending}
+                        togglePending={setSyncEnabled.isPending}
+                        disconnectPending={disconnect.isPending}
+                        onSyncNow={() => run(() => syncNow.mutateAsync())}
+                        onToggle={(on) => run(() => setSyncEnabled.mutateAsync(on))}
+                        onDisconnect={() => run(() => disconnect.mutateAsync())}
+                      />
                     )}
                   </Stack>
                 </Card>
