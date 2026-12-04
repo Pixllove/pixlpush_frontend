@@ -8,6 +8,7 @@ import type { RealtimeClient } from '@supabase/realtime-js';
  */
 export type RealtimeAccess =
   | { mode: 'sse' }
+  | { mode: 'poll' }
   | { mode: 'supabase'; url: string; apiKey: string; topic: string; token: string; expiresAt: string };
 
 type Options = {
@@ -45,7 +46,8 @@ export function listenLive({ access, events, onEvent, onState, sse }: Options): 
   void access()
     .then(async (info) => {
       if (stopped) return;
-      if (info.mode !== 'supabase') { stopSse = sse(); return; }
+      if (info.mode === 'poll') { onState?.(false); return; }
+      if (info.mode === 'sse') { stopSse = sse(); return; }
       const { RealtimeClient: Client } = await import('@supabase/realtime-js');
       if (stopped) return;
       client = new Client(`${info.url}/realtime/v1`, { params: { apikey: info.apiKey } });
@@ -57,7 +59,7 @@ export function listenLive({ access, events, onEvent, onState, sse }: Options): 
       channel.subscribe((status) => { if (!stopped) onState?.(status === 'SUBSCRIBED'); });
       scheduleRefresh(info.expiresAt);
     })
-    .catch(() => { if (!stopped) stopSse = sse(); });
+    .catch(() => { if (!stopped) onState?.(false); });
 
   return () => {
     stopped = true;
