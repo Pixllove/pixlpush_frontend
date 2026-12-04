@@ -501,6 +501,23 @@ export type IntegrationSettings = {
       syncing: boolean;
       /** A long import is in progress, one batch per interval (Webhook). */
       importing?: boolean;
+      syncStartedAt?: string | null;
+      /** Optional v2 source progress; absent for legacy feeds. */
+      syncProgress?: {
+        protocolVersion?: number;
+        phase?: string;
+        phaseLabel?: string;
+        sourceUserTotal?: number | null;
+        sourceUserTotalExact?: boolean;
+        usersProcessed?: number;
+        phaseProcessed?: number;
+        phaseTotal?: number | null;
+        snapshotAt?: string;
+        estimatedSecondsRemaining?: number | null;
+        /** Users per minute, smoothed over recent batches (what the estimate is based on). */
+        usersPerMinute?: number | null;
+        updatedAt?: string;
+      } | null;
       /** A batch is being fetched right now. */
       fetching?: boolean;
       /** Webhook: fetched events still being applied; the next fetch waits until this is 0. */

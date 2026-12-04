@@ -191,9 +191,32 @@ export default function WebhookDeveloperDocsPage() {
           [<code key="limit">limit</code>, `Events per request. PixlPush asks for ${FEED_FETCH_SIZE} at a time and follows next until it reaches your last page. Never return more than limit events, and keep each page under ${FEED_MAX_MB} MB. Use limit as-is in your database LIMIT; do not cap or hardcode a page size. Reject only a value that is not a positive integer.`],
           [<code key="since">since</code>, "ISO timestamp checkpoint. Filter inclusively so events at the boundary are not lost."],
           [<code key="cursor">cursor</code>, "Opaque cursor returned in next. Use it to continue the same query on the next page."],
+          [<code key="protocol">protocol</code>, "Always 2. Feeds that support it run the first import in stages and report progress (see First import in stages). Feeds that ignore it keep working."],
         ]} />
         <Body><p>Return events in stable chronological order. Use a deterministic tie-breaker such as event id when timestamps match. Keep cursor values opaque to the caller. If a page has more events, return a non-empty <code>next</code> cursor; return <code>null</code> when it is the final page. PixlPush may re-read an overlapping time range, so keep event ids stable and make reading the feed safe to repeat.</p></Body>
         <CodeBlock language="JSON" code={responseExample} />
+      </Section>
+
+      <Section id="staged-import" title="First import in stages (progress and time estimate)">
+        <Body><p>With <code>protocol=2</code>, a request with no <code>since</code> and no <code>cursor</code> starts the first import. Take <code>snapshot_at</code> = now and count, once, the users your users stage will send: the same filter as that stage, with <code>updated_at &lt;= snapshot_at</code>. That count is the total PixlPush shows as &quot;x of N users&quot;. Above about a million rows you may send a fast estimate with <code>source_user_total_exact: false</code>.</p></Body>
+        <DataTable headers={["Stage", "What it sends", "User data"]} rows={[
+          ["1. templates, segments, campaigns, journeys", "push_template_updated, email_template_updated, segment_definition_updated, push/email_campaign_updated, journey_updated", "None. Imported first, as completed campaigns and draft journeys."],
+          ["2. users", "One user_updated per user (profile and devices), updated_at ≤ snapshot_at", "Only the documented profile, consent and device fields."],
+          ["3. history", "Segment memberships, journey_step_entered (journey participants), message_* for sent campaigns, purchases", "Linked to users imported in stage 2."],
+          ["4. catchup", "Everything changed since snapshot_at", "Then return next: null and phase: complete."],
+        ]} />
+        <Body><p>Skip stages you have no data for. Keep the state in the opaque <code>next</code> cursor (stage, keyset position, total, users sent, snapshot), so your server stores nothing and a retry resumes exactly. After the first import, PixlPush pulls with <code>since</code> every 2 minutes: answer those as a normal incremental feed. Add this to every first-import page:</p></Body>
+        <CodeBlock language="JSON" code={`"sync": {
+  "protocol_version": 2,
+  "phase": "users",
+  "phase_label": "Importing user profiles and devices",
+  "source_user_total": 120000,
+  "source_user_total_exact": true,
+  "users_processed": 104952,
+  "snapshot_at": "2026-12-04T10:00:00.000Z",
+  "updated_at": "2026-12-04T11:52:10.000Z"
+}`} />
+        <Callout title="Time estimate">Do not calculate a time estimate. PixlPush measures how fast your users are actually imported (shared fairly with other imports) and shows the remaining time and finish time.</Callout>
       </Section>
 
       <Section id="performance" title="Make the feed fast">

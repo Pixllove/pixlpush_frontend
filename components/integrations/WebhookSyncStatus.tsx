@@ -6,6 +6,7 @@ import { Alert, Box, Button, CircularProgress, FormControlLabel, LinearProgress,
 import { keyframes } from "@mui/system";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
 import { webhookSwitchSx } from "./WebhookMapping";
+import ImportProgress from "./ImportProgress";
 
 type Connected = Extract<IntegrationSettings, { connected: true }>;
 
@@ -94,6 +95,7 @@ export default function WebhookSyncStatus({
   const live = phase === "importing" || phase === "syncing";
   const limit = c.reachableLimit ?? null;
   const reachable = c.reachableUsers ?? 0;
+  const progress = c.syncProgress;
   const next =
     phase === "off" ? (de ? "Automatischer Abgleich ist deaktiviert" : "Automatic sync is off")
     : phase === "limit" ? (de ? "Wird nach dem Tarifupgrade fortgesetzt" : "New users are added after you upgrade")
@@ -163,6 +165,10 @@ export default function WebhookSyncStatus({
 
       {live && <LinearProgress sx={{ mt: 1.5, height: 4, borderRadius: 2 }} aria-label={de ? "Abgleich läuft" : "Sync in progress"} />}
 
+      {progress?.protocolVersion && (
+        <ImportProgress progress={progress} connectedAt={c.connectedAt} syncStartedAt={c.syncStartedAt} de={de} />
+      )}
+
       {/* Numbers since connecting */}
       <Box sx={{ mt: 1.5, display: "grid", gap: 1, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 1fr))" } }}>
         <Metric label={de ? "Nutzer" : "Users"} value={(c.users ?? 0).toLocaleString()} hint={de ? "in diesem Projekt" : "in this project"} />
@@ -200,3 +206,4 @@ export default function WebhookSyncStatus({
     </Box>
   );
 }
+
