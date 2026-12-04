@@ -50,6 +50,7 @@ export function syncPhase(c: Connected, busy: boolean): Phase {
 }
 
 const SHOW_METRICS = false;
+const SHOW_SYNC_BAR = false;
 
 function Metric({ label, value, hint, children }: { label: string; value: string; hint?: string; children?: React.ReactNode }) {
   return (
@@ -165,7 +166,8 @@ export default function WebhookSyncStatus({
         </Stack>
       </Stack>
 
-      {live && <LinearProgress sx={{ mt: 1.5, height: 4, borderRadius: 2 }} aria-label={de ? "Abgleich läuft" : "Sync in progress"} />}
+      {/* Thin "syncing" bar: hidden for now, the import card shows progress. */}
+      {SHOW_SYNC_BAR && live && <LinearProgress sx={{ mt: 1.5, height: 4, borderRadius: 2 }} aria-label={de ? "Abgleich läuft" : "Sync in progress"} />}
 
       {progress?.protocolVersion && (
         <ImportProgress progress={progress} projectUsers={c.users} connectedAt={c.connectedAt} syncStartedAt={c.syncStartedAt} de={de} />
