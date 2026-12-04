@@ -4,6 +4,12 @@ export type BlogContentBlock =
   | { type: 'text'; text: string }
   | { type: 'image'; url: string; alt?: string; caption?: string };
 
+export type BlogTranslation = {
+  title: string;
+  description: string;
+  content: BlogContentBlock[];
+};
+
 export type PublishedBlog = {
   id: string;
   slug: string;
@@ -13,6 +19,7 @@ export type PublishedBlog = {
   category?: string | null;
   readTime?: string | null;
   content: BlogContentBlock[];
+  translations?: { de?: BlogTranslation };
   publishedAt?: string | null;
 };
 
@@ -54,7 +61,20 @@ function isPublishedBlog(value: unknown): value is PublishedBlog {
     && typeof blog.description === 'string'
     && typeof blog.thumbnailUrl === 'string'
     && Array.isArray(blog.content)
-    && blog.content.every((block) => isBlogContentBlock(block));
+    && blog.content.every((block) => isBlogContentBlock(block))
+    && (blog.translations === undefined || isBlogTranslations(blog.translations));
+}
+
+function isBlogTranslations(value: unknown): value is NonNullable<PublishedBlog['translations']> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const german = (value as { de?: unknown }).de;
+  if (german === undefined) return true;
+  if (!german || typeof german !== 'object' || Array.isArray(german)) return false;
+  const translation = german as Partial<BlogTranslation>;
+  return typeof translation.title === 'string'
+    && typeof translation.description === 'string'
+    && Array.isArray(translation.content)
+    && translation.content.every(isBlogContentBlock);
 }
 
 function isBlogContentBlock(value: unknown): value is BlogContentBlock {

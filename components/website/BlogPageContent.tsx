@@ -9,6 +9,7 @@ import { useTranslation } from '@/components/i18n/LanguageProvider';
 import { SiteShell } from '@/components/website/SiteShell';
 import { CTA } from '@/components/website/PageBlocks';
 import type { PublishedBlog } from '@/lib/blog-api';
+import { localizeBlog } from '@/lib/blog-localization';
 
 export function BlogUnavailableMessage() {
   const { t } = useTranslation();
@@ -20,7 +21,7 @@ export function BlogUnavailableMessage() {
 
 export function BlogPageContent({ articles }: { articles: PublishedBlog[] | null }) {
   const { language, t } = useTranslation();
-  const posts = articles ?? [];
+  const posts = (articles ?? []).map((post) => localizeBlog(post, language));
 
   useEffect(() => {
     document.title = t('site.blog.pageTitle');
