@@ -285,7 +285,7 @@ function InteractionFormCard({ interaction, projectId, projectSlug, canCreateSdk
       trackWebsiteEvent('ai_interaction_failed', { interaction_type: interaction.type, error_category: 'interaction_failed' });
       trackNamedWebsiteEvent('home_ai_interaction_failed', { interaction_type: interaction.type, step_number: interaction.step, error_category: 'interaction_failed' });
     }
-  }, [interaction.type, interaction.status, kind]);
+  }, [interaction.type, interaction.status, interaction.step, kind]);
   useEffect(() => {
     setUrlErrors({});
     setLinkCheckState("idle");

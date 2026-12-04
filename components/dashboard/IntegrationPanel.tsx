@@ -100,6 +100,9 @@ export default function IntegrationPanel({ provider }: { provider: IntegrationPr
   // If a PixlPush tab started the sign-in (see startOauth) it takes the result and this tab closes;
   // with no answer (popup was blocked, or the install started in the CRM's marketplace) it is finished here.
   const handledReturn = useRef(false);
+  // Latest handler without re-running the effect: the return is handled once anyway.
+  const handleReturnRef = useRef(handleReturn);
+  handleReturnRef.current = handleReturn;
   useEffect(() => {
     if (!active?.id || handledReturn.current) return;
     const params = new URLSearchParams(window.location.search);
@@ -108,7 +111,7 @@ export default function IntegrationPanel({ provider }: { provider: IntegrationPr
     handledReturn.current = true;
     window.history.replaceState(null, '', window.location.pathname);
     const channel = new BroadcastChannel(OAUTH_CHANNEL);
-    const fallback = setTimeout(() => { channel.close(); handleReturn(result); }, 1500);
+    const fallback = setTimeout(() => { channel.close(); handleReturnRef.current(result); }, 1500);
     channel.onmessage = (event) => {
       if (event.data?.ack !== provider) return;
       clearTimeout(fallback);
@@ -116,7 +119,7 @@ export default function IntegrationPanel({ provider }: { provider: IntegrationPr
       window.close();
     };
     channel.postMessage(result);
-  }, [active?.id, finishOauth, crmName, provider]);
+  }, [active?.id, provider]);
 
   // This tab waits for the sign-in result while the consent page is open in the other tab.
   const listener = useRef<BroadcastChannel>();

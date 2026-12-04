@@ -40,7 +40,8 @@ export default function ReusableDataTable<T extends { id: string }>({ columns, r
   const [rowsPerPage, setRowsPerPage] = useState(25);
   // Pages through the rows already loaded first; only asks the server once those run out.
   const [localPage, setLocalPage] = useState(0);
-  useEffect(() => setLocalPage(0), [rows.length, rows[0]?.id, rowsPerPage]);
+  const firstRowId = rows[0]?.id;
+  useEffect(() => setLocalPage(0), [rows.length, firstRowId, rowsPerPage]);
   const visibleRows = rows.slice(localPage * rowsPerPage, (localPage + 1) * rowsPerPage);
   const hasMoreLoaded = (localPage + 1) * rowsPerPage < rows.length;
   const rangeStart = visibleRows.length ? (serverPageSize ? (page - 1) * serverPageSize : 0) + localPage * rowsPerPage + 1 : 0;

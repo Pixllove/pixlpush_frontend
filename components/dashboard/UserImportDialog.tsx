@@ -317,7 +317,7 @@ export default function UserImportDialog({
       2000,
     );
     return () => window.clearTimeout(timer);
-  }, [step, importJob, projectId, queryClient, loadHistory]);
+  }, [step, importJob, projectId, queryClient, loadHistory, importMethod]);
 
   const reset = () => {
     setStep(0);
