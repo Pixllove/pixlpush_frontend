@@ -14,6 +14,7 @@ import RegionSettings from './RegionSettings';
 import UserAvatar from './UserAvatar';
 import { analyticsErrorCategory, trackNamedWebsiteEvent, trackProfileAction } from '@/lib/analytics/events';
 import { useTranslation } from '@/components/i18n/LanguageProvider';
+import LanguageSwitcher from '@/components/i18n/LanguageSwitcher';
 
 const display = (value: string | null | undefined) => value?.trim() || '-';
 // While a value loads, the real field is drawn with a shimmer line where the value will appear, so the
@@ -128,6 +129,16 @@ export default function AccountProfile({ section = 'all', showCompanyHeading = t
       {(section === 'all' || section === 'profile') && <RegionSettings />}
 
       {!embedded && companyContent}
+
+      {(section === 'all' || section === 'profile') && <section className="pp-profile-section" aria-labelledby="language-settings-title">
+        <div>
+          <Typography variant="h3" id="language-settings-title">{t('dashboard.account.platformLanguage')}</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>{t('dashboard.account.platformLanguageDescription')}</Typography>
+        </div>
+        <Box sx={{ minWidth: 0 }}>
+          <LanguageSwitcher />
+        </Box>
+      </section>}
 
       {(section === 'all' || section === 'profile') && <TwoFactorSettings />}
       {(section === 'all' || section === 'profile') && <ChangePasswordForm />}

@@ -1019,6 +1019,8 @@ const de = {
       countryTimeZoneSaved: 'Land und Zeitzone gespeichert.',
       saveError: 'Speichern nicht möglich. Bitte versuche es erneut.',
       saveChanges: 'Änderungen speichern',
+      platformLanguage: 'Plattformsprache',
+      platformLanguageDescription: 'Wähle die Sprache, die in der gesamten PixlPush-Plattform verwendet wird.',
       twoFactor: 'Zwei-Faktor-Authentifizierung',
       twoFactorDescription: 'Füge eine Authenticator-App als zusätzlichen Verifizierungsschritt für dein PixlPush-Konto hinzu.',
       checking: 'Wird geprüft …',

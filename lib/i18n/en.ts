@@ -1313,6 +1313,8 @@ const en = {
       countryTimeZoneSaved: 'Country and time zone saved.',
       saveError: 'Could not save. Please try again.',
       saveChanges: 'Save changes',
+      platformLanguage: 'Platform language',
+      platformLanguageDescription: 'Choose the language used throughout the PixlPush platform.',
       twoFactor: 'Two-factor authentication',
       twoFactorDescription: 'Add an authenticator app as an extra verification step for your PixlPush account.',
       checking: 'Checking…',

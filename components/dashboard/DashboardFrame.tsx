@@ -42,7 +42,6 @@ import {
   analyticsErrorCategory,
   trackNamedWebsiteEvent,
 } from "@/lib/analytics/events";
-import LanguageSwitcher from "@/components/i18n/LanguageSwitcher";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
 
 export default function DashboardFrame({
@@ -290,7 +289,6 @@ export default function DashboardFrame({
                     Upgrade to Pro
                   </Button>
                 )}
-              <LanguageSwitcher />
               <NotificationMenu />
               <AccountMenu />
             </Stack>

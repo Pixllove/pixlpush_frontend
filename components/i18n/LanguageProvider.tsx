@@ -52,20 +52,24 @@ function translate(dictionary: Dictionary, key: string, variables?: Record<strin
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguage] = useState<Language>('en');
+  const [storageReady, setStorageReady] = useState(false);
 
   useEffect(() => {
     const stored = readStoredLanguage();
     setLanguage(stored);
+    setStorageReady(true);
   }, []);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
       document.documentElement.lang = language;
+      // Do not persist the initial server-safe English value before the stored
+      // language has been read. Otherwise a reload overwrites German with EN.
+      if (storageReady) window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
     } catch {
       // Language switching still works when storage is unavailable.
     }
-  }, [language]);
+  }, [language, storageReady]);
 
   const value = useMemo<LanguageContextValue>(() => {
     const dictionary = dictionaries[language];
