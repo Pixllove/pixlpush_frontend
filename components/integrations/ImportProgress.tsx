@@ -124,31 +124,6 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
         </Stack>
       )}
 
-      {/* Stages: definitions first (no user data), then users, then user-linked history */}
-      <Stack component="ol" sx={{ listStyle: "none", p: 0, m: 0, mt: 1.5 }} gap={0.75}>
-        {STEPS.map((s, i) => {
-          // A stage the feed never reported (e.g. this server has no templates) was skipped, not imported.
-          const skipped = i < step && progress.phasesSeen != null && !s.phases.some((p) => progress.phasesSeen!.includes(p));
-          const state = skipped ? "skipped" : done || i < step ? "done" : i === step ? "current" : "waiting";
-          return (
-            <Stack component="li" key={s.key} direction="row" alignItems="center" gap={1}>
-              <Box sx={{
-                width: 18, height: 18, borderRadius: "50%", flexShrink: 0, display: "grid", placeItems: "center", fontSize: 11, fontWeight: 700,
-                bgcolor: state === "skipped" ? "action.disabledBackground" : state === "done" ? "#059669" : state === "current" ? "#5b21b6" : "transparent",
-                color: state === "waiting" || state === "skipped" ? "text.disabled" : "#fff",
-                border: state === "waiting" ? "1.5px solid" : "none", borderColor: "divider",
-                animation: state === "current" ? `${ring} 1.6s ease-out infinite` : undefined,
-              }}>{state === "done" ? "✓" : state === "skipped" ? "–" : i + 1}</Box>
-              <Typography variant="body2" fontWeight={state === "current" ? 700 : 500} color={state === "waiting" || state === "skipped" ? "text.disabled" : "text.primary"}>
-                {de ? s.de : s.en}
-                {state === "skipped" ? ` · ${de ? "nicht auf deinem Server, übersprungen" : "none on your server, skipped"}` : ""}
-                {s.key === "users" && total != null && state === "current" ? ` · ${n(processed)} / ${n(total)}` : ""}
-              </Typography>
-            </Stack>
-          );
-        })}
-      </Stack>
-
       <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1.25 }}>
         {connectedAt ? `${de ? "Webhook verbunden" : "Webhook connected"}: ${formatUserDateTime(connectedAt)}` : ""}
         {syncStartedAt ? ` · ${de ? "Import gestartet" : "Import started"}: ${formatUserDateTime(syncStartedAt)}` : ""}
