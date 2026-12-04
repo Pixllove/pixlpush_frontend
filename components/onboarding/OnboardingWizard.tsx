@@ -56,6 +56,8 @@ export default function OnboardingWizard() {
   const searchParams = useSearchParams();
   const createdProjectEntry = searchParams.get('source') === 'project-created';
   const resumeRequested = searchParams.get('resume') === '1';
+  const stepParam = searchParams.get('step');
+  const requestedStep = stepParam && /^\d+$/.test(stepParam) ? Number(stepParam) : null;
   const queryClient = useQueryClient();
   const { active: activeProject, projects, isPending: projectsPending, selectProject } = useActiveProject();
   const projectsQuery = useQuery({
@@ -160,18 +162,30 @@ export default function OnboardingWizard() {
     if (progressQuery.data) {
       const persisted = progressQuery.data;
       const persistedSteps = onboardingStepsOf(persisted.platforms, persisted.channels);
+      const requestedStepIsValid = requestedStep !== null && requestedStep >= 1 && requestedStep <= persistedSteps.length;
       setState((previous) => ({
         ...previous,
         ...persisted,
-        currentStep: createdProjectEntry ? Math.min(2, persistedSteps.length) : persisted.currentStep,
+        currentStep: createdProjectEntry
+          ? Math.min(2, persistedSteps.length)
+          : requestedStepIsValid ? requestedStep : persisted.currentStep,
         channels: splitLegacyPush(persisted.channels, persisted.platforms),
         projectName: persisted.projectName || selectedProject?.name || previous.projectName,
       }));
       if (createdProjectEntry) router.replace('/onboarding');
     } else if (selectedProject?.name) {
-      setState((previous) => ({ ...previous, projectName: selectedProject.name }));
+      setState((previous) => {
+        const requestedStepIsValid = requestedStep !== null
+          && requestedStep >= 1
+          && requestedStep <= onboardingStepsOf(previous.platforms, previous.channels).length;
+        return {
+          ...previous,
+          projectName: selectedProject.name,
+          currentStep: requestedStepIsValid ? requestedStep : previous.currentStep,
+        };
+      });
     }
-  }, [createdProjectEntry, projectId, progressQuery.data, progressQuery.isFetching, progressQuery.isSuccess, router, selectedProject?.name]);
+  }, [createdProjectEntry, projectId, progressQuery.data, progressQuery.isFetching, progressQuery.isSuccess, requestedStep, router, selectedProject?.name]);
 
   const progressPayload = (value: OnboardingState): Partial<Omit<OnboardingState, 'projectName'>> => {
     const normalized = normalizeOnboardingUrls(value);

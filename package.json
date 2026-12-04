@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "postinstall": "node -e \"require('fs').copyFileSync(require.resolve('@pixlpush/web/pixlpush-sw.js'), 'public/pixlpush-sw.js')\"",
-    "dev": "next dev --experimental-https",
+    "dev": "next dev --experimental-https --experimental-https-key certificates/localhost-key.pem --experimental-https-cert certificates/localhost.pem",
     "build": "node scripts/sync-sdk-versions.mjs && next build",
     "typecheck": "tsc --noEmit --incremental false",
     "sync:sdk-versions": "node scripts/sync-sdk-versions.mjs",

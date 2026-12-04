@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowForwardRounded, CheckCircleRounded, OpenInNewRounded, ReplayRounded } from '@mui/icons-material';
 import { Button, Chip, LinearProgress, Paper, Stack, Typography } from '@mui/material';
@@ -13,6 +14,7 @@ import { onboardingGuideCopyByKindDe, onboardingTitleByKindDe } from './onboardi
 
 export default function OnboardingGuide() {
   const { language } = useTranslation();
+  const router = useRouter();
   const de = language === 'de';
   const [state, setState] = useState<OnboardingState>(initialOnboardingState);
   const { active } = useActiveProject();
@@ -82,7 +84,21 @@ export default function OnboardingGuide() {
       <div className="guide-timeline">{activeSteps.map(({ step: [title, detail, tag], kind, number }) => {
         const done = completedSteps.has(number);
         const deferred = displayState.deferredSteps.includes(kind);
-        return <article className={`guide-step${done ? ' completed' : ''}${deferred ? ' deferred' : ''}`} key={title}>
+        const openStep = () => router.push(`/onboarding?step=${number}`);
+        return <article
+          className={`guide-step is-clickable${done ? ' completed' : ''}${deferred ? ' deferred' : ''}`}
+          key={title}
+          role="link"
+          tabIndex={0}
+          aria-label={`${de ? 'Schritt öffnen' : 'Open step'} ${number}: ${title}`}
+          onClick={openStep}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              openStep();
+            }
+          }}
+        >
           <div className="guide-step-icon">{done ? <CheckCircleRounded/> : <span>{number}</span>}</div>
           <div className="guide-step-copy"><div><Typography fontWeight={700}>{title}</Typography><Chip size="small" label={tag}/></div><Typography color="text.secondary" variant="body2">{detail}</Typography>{deferred && <small>{de ? 'Du kannst diesen Schritt später fortsetzen.' : 'You can resume this step later.'}</small>}{kind === 'basics' && displayState.projectName && <small>{de ? 'Aktueller Wert' : 'Current value'}: {displayState.projectName}</small>}{kind === 'products' && <small>{[displayState.websiteUrl, displayState.androidAppUrl, displayState.iosAppUrl].filter(Boolean).join(' · ') || (de ? 'Noch keine Links hinzugefügt' : 'No links added yet')}</small>}{kind === 'domain' && (displayState.domain || sendingDomainReady) && <small>{displayState.domain ? `${de ? 'Domain' : 'Domain'}: ${displayState.domain}` : (de ? 'Eine verifizierte Versanddomain ist bereit.' : 'A verified sending domain is ready to send.')}</small>}</div>
           <div className="guide-step-status">{kind === 'mobile-push' && firebaseConnected ? <Chip size="small" color="success" label={de ? 'Bereit' : 'Ready'}/> : done ? <Chip size="small" color="success" label={de ? 'Abgeschlossen' : 'Complete'}/> : deferred ? <Chip size="small" variant="outlined" label={de ? 'Zurückgestellt' : 'Deferred'}/> : <Chip size="small" variant="outlined" label={de ? 'Offen' : 'To do'}/>}</div>

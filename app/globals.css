@@ -19540,6 +19540,9 @@ body {
 .guide-percent { color:#6a2cba; font-size:25px; }
 .guide-timeline { display:grid; }
 .guide-step { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:14px; align-items:center; padding:17px 2px; border-top:1px solid #f0edf2; }
+.guide-step.is-clickable { cursor:pointer; border-radius:10px; padding-inline:10px; transition:background-color .16s ease, box-shadow .16s ease; }
+.guide-step.is-clickable:hover { background:#faf7ff; }
+.guide-step.is-clickable:focus-visible { outline:2px solid #7a3dd0; outline-offset:2px; }
 .guide-step-icon { width:32px; height:32px; display:grid; place-items:center; border:1px solid #e5ddeb; border-radius:50%; color:#83758f; font-size:12px; font-weight:700; background:#faf8fc; }
 .guide-step.completed .guide-step-icon { border:0; color:#2d9c70; background:#e8f6ef; }
 .guide-step.not-needed .guide-step-icon { color:#83758f; background:#f4f1f6; border-color:#e5ddeb; }
