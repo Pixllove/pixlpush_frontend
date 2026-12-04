@@ -49,6 +49,8 @@ export function syncPhase(c: Connected, busy: boolean): Phase {
   return "healthy";
 }
 
+const SHOW_METRICS = false;
+
 function Metric({ label, value, hint, children }: { label: string; value: string; hint?: string; children?: React.ReactNode }) {
   return (
     <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: "background.paper", border: "1px solid", borderColor: "divider", minWidth: 0 }}>
@@ -169,8 +171,8 @@ export default function WebhookSyncStatus({
         <ImportProgress progress={progress} projectUsers={c.users} connectedAt={c.connectedAt} syncStartedAt={c.syncStartedAt} de={de} />
       )}
 
-      {/* Numbers since connecting */}
-      <Box sx={{ mt: 1.5, display: "grid", gap: 1, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 1fr))" } }}>
+      {/* Numbers since connecting: hidden for now, flip SHOW_METRICS to bring them back. */}
+      {SHOW_METRICS && <Box sx={{ mt: 1.5, display: "grid", gap: 1, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 1fr))" } }}>
         <Metric label={de ? "Nutzer" : "Users"} value={(c.users ?? 0).toLocaleString()} hint={de ? "in diesem Projekt" : "in this project"} />
         <Metric label={de ? "Ausstehende Ereignisse" : "Events waiting"} value={applying.toLocaleString()} hint={applying ? (de ? "werden gerade angewendet" : "being applied now") : (de ? "nichts ausstehend" : "nothing waiting")} />
         <Metric label={de ? "Erreichbare Nutzer" : "Reachable users"} value={limit === null ? reachable.toLocaleString() : `${reachable.toLocaleString()} / ${limit.toLocaleString()}`} hint={limit === null ? (de ? "kein Tariflimit" : "no plan limit") : undefined}>
@@ -184,7 +186,7 @@ export default function WebhookSyncStatus({
             />
           )}
         </Metric>
-      </Box>
+      </Box>}
 
       {phase === "error" && c.lastError && (
         <Alert severity="error" sx={{ mt: 1.5, "& .MuiAlert-message": { minWidth: 0, overflowWrap: "anywhere" } }}>
