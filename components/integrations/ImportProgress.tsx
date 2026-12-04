@@ -50,15 +50,19 @@ export function roughDuration(seconds: number, de: boolean) {
  * measured speed, the stage tracker, and when the webhook was connected and the import started.
  * The user total is counted on the customer's server.
  */
-export default function ImportProgress({ progress, connectedAt, syncStartedAt, de }: {
+export default function ImportProgress({ progress, projectUsers, connectedAt, syncStartedAt, de }: {
   progress: Progress;
+  /** Users already in this project: purchases and earlier syncs create users before their profile event arrives. */
+  projectUsers?: number | null;
   connectedAt?: string | null;
   syncStartedAt?: string | null;
   de: boolean;
 }) {
   const done = progress.phase === "complete";
   const total = progress.sourceUserTotal ?? null;
-  const processed = progress.usersProcessed ?? 0;
+  // The feed counts profiles it has sent; users created earlier by purchase events are imported too.
+  const sent = Math.max(progress.usersProcessed ?? 0, projectUsers ?? 0);
+  const processed = total != null ? Math.min(total, sent) : sent;
   const percent = total ? Math.min(100, (processed / total) * 100) : done ? 100 : null;
   const step = stepOf(progress.phase);
   const eta = progress.estimatedSecondsRemaining;

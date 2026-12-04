@@ -166,7 +166,7 @@ export default function WebhookSyncStatus({
       {live && <LinearProgress sx={{ mt: 1.5, height: 4, borderRadius: 2 }} aria-label={de ? "Abgleich läuft" : "Sync in progress"} />}
 
       {progress?.protocolVersion && (
-        <ImportProgress progress={progress} connectedAt={c.connectedAt} syncStartedAt={c.syncStartedAt} de={de} />
+        <ImportProgress progress={progress} projectUsers={c.users} connectedAt={c.connectedAt} syncStartedAt={c.syncStartedAt} de={de} />
       )}
 
       {/* Numbers since connecting */}
