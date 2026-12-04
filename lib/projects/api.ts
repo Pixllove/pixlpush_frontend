@@ -246,7 +246,7 @@ export type SyncEnvironment = "development" | "staging" | "production";
 export type SyncSource = {
   id: string; projectId: string; name: string; environment: SyncEnvironment;
   status: "active" | "paused"; activeMappingVersion?: number | null;
-  records?: Record<string, number>; createdAt: string; updatedAt: string;
+  createdAt: string; updatedAt: string;
 };
 export type SyncMapping = {
   version: number; status: "draft" | "active" | "superseded"; config: unknown;
