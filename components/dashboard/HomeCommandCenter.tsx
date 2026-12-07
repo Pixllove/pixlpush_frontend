@@ -1899,18 +1899,22 @@ export default function HomeCommandCenter() {
     : [];
   // Use the same live push/domain readiness inputs as the sidebar. Passing
   // `false` for push readiness here made completed projects look unfinished.
-  const localOnboardingComplete = Boolean(onboardingQuery.data && !onboardingQuery.data.skipped)
+  // `skipped` records that the user once dismissed onboarding; it can remain
+  // true after the required setup is later completed. Completion must follow
+  // the resolved step state, matching the percentage shown in the sidebar.
+  const localOnboardingComplete = Boolean(onboardingQuery.data)
     && locallyCompletedOnboardingSteps.length >= onboardingSteps.length;
   const contextOnboardingComplete = aiContext?.onboarding?.status === "complete"
     || aiContext?.project?.setup?.onboardingComplete === true;
   const contextHasOnboardingStatus = Boolean(aiContext?.onboarding)
     || typeof aiContext?.project?.setup?.onboardingComplete === "boolean";
   const onboardingStatusKnown = Boolean(onboardingQuery.data) || contextHasOnboardingStatus;
-  const onboardingIncomplete = onboardingQuery.data
-    ? !localOnboardingComplete
-    : contextHasOnboardingStatus
-      ? !contextOnboardingComplete
-      : false;
+  // Either project-scoped source can confirm completion. This also prevents a
+  // stale local progress snapshot from showing Stage 1 after /ai/context has
+  // already resolved every required step as complete.
+  const onboardingIncomplete = onboardingStatusKnown
+    && !localOnboardingComplete
+    && !contextOnboardingComplete;
 
   const projectUserCount = aiContext?.project?.audience.totalUsers;
   const backendStage = aiContext?.stage ?? aiContext?.suggestions?.stage;
