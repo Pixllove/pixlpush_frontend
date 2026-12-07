@@ -60,8 +60,8 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
 }) {
   const done = progress.phase === "complete";
   const total = progress.sourceUserTotal ?? null;
-  // The feed counts profiles it has sent; users created earlier by purchase events are imported too.
-  const sent = Math.max(progress.usersProcessed ?? 0, projectUsers ?? 0);
+  // The feed's own position: after a reconnect it starts again at 0 while earlier users are still in the project.
+  const sent = progress.usersProcessed ?? projectUsers ?? 0;
   const processed = total != null ? Math.min(total, sent) : sent;
   const percent = total ? Math.min(100, (processed / total) * 100) : done ? 100 : null;
   const step = stepOf(progress.phase);
