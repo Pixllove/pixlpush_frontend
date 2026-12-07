@@ -112,7 +112,7 @@ export default function WebhookSyncStatus({
     : phase === "syncing" ? (applying > 0 ? (de ? `${applying.toLocaleString()} Ereignisse werden angewendet` : `Applying ${applying.toLocaleString()} events`) : (de ? "Deinen Server auf Änderungen prüfen" : "Checking your server for changes"))
     : phase === "error" ? (de ? "Der letzte Lauf ist fehlgeschlagen. Er wird automatisch erneut versucht." : "The last run failed. It retries automatically.")
     : phase === "limit" ? (de ? "Bestehende Nutzer bleiben aktuell. Neue Nutzer warten auf dein Tarifupgrade." : "Existing users keep updating. New users wait until you choose a paid plan.")
-    : phase === "off" ? (de ? "Aktiviere den automatischen Abgleich, damit Nutzer aktuell bleiben." : "Turn automatic sync on to keep users up to date.")
+    : phase === "off" ? (de ? "Gestoppt. „Jetzt abgleichen“ setzt dort fort, wo es aufgehört hat." : "Stopped. Sync now continues from where it stopped.")
     : (de ? "Alle Änderungen von deinem Server sind in PixlPush angekommen." : "All changes from your server are in PixlPush.");
 
   return (
@@ -151,15 +151,22 @@ export default function WebhookSyncStatus({
           </Box>
         </Stack>
         <Stack direction="row" gap={1} flexWrap="wrap" sx={{ "& .MuiButton-root": { flex: { xs: "1 1 auto", sm: "0 0 auto" }, minHeight: 36, whiteSpace: "nowrap" } }}>
+          {/* Off: "Sync now" turns sync back on; it continues from the saved position, never from the start. */}
           <Button
             size="small"
             variant="contained"
-            disabled={!canEdit || !c.syncEnabled || live || syncNowPending}
-            onClick={onSyncNow}
-            startIcon={syncNowPending || live ? <CircularProgress size={14} color="inherit" /> : undefined}
+            disabled={!canEdit || (c.syncEnabled && live) || syncNowPending || togglePending}
+            onClick={c.syncEnabled ? onSyncNow : () => onToggle(true)}
+            startIcon={syncNowPending || (c.syncEnabled && live) ? <CircularProgress size={14} color="inherit" /> : undefined}
           >
-            {phase === "error" ? (de ? "Jetzt erneut versuchen" : "Retry now") : live ? (de ? "Abgleich läuft…" : "Syncing…") : (de ? "Jetzt abgleichen" : "Sync now")}
+            {phase === "error" ? (de ? "Jetzt erneut versuchen" : "Retry now") : c.syncEnabled && live ? (de ? "Abgleich läuft…" : "Syncing…") : (de ? "Jetzt abgleichen" : "Sync now")}
           </Button>
+          {/* Stop = the same pause as the switch below: the cursor is kept, Sync now resumes there. */}
+          {c.syncEnabled && live && (
+            <Button size="small" variant="outlined" color="error" disabled={!canEdit || togglePending} onClick={() => onToggle(false)}>
+              {togglePending ? (de ? "Wird gestoppt…" : "Stopping…") : (de ? "Abgleich stoppen" : "Stop sync")}
+            </Button>
+          )}
           {/* Re-import all is turned off for now (the API refuses it too). To restore, add back the
               onReimport / reimportPending props and:
           <Button size="small" variant="outlined" disabled={!canEdit || !c.syncEnabled || live || phase === "limit" || reimportPending} onClick={onReimport}>
@@ -172,7 +179,7 @@ export default function WebhookSyncStatus({
       {SHOW_SYNC_BAR && live && <LinearProgress sx={{ mt: 1.5, height: 4, borderRadius: 2 }} aria-label={de ? "Abgleich läuft" : "Sync in progress"} />}
 
       {progress?.protocolVersion && (
-        <ImportProgress progress={progress} projectUsers={c.users} connectedAt={c.connectedAt} syncStartedAt={c.syncStartedAt} de={de} />
+        <ImportProgress usersOnly={c.hasJourneys === false} progress={progress} projectUsers={c.users} connectedAt={c.connectedAt} syncStartedAt={c.syncStartedAt} de={de} />
       )}
 
       {/* Numbers since connecting: hidden for now, flip SHOW_METRICS to bring them back. */}

@@ -50,13 +50,15 @@ export function roughDuration(seconds: number, de: boolean) {
  * measured speed, the stage tracker, and when the webhook was connected and the import started.
  * The user total is counted on the customer's server.
  */
-export default function ImportProgress({ progress, projectUsers, connectedAt, syncStartedAt, de }: {
+export default function ImportProgress({ progress, projectUsers, connectedAt, syncStartedAt, de, usersOnly = false }: {
   progress: Progress;
   /** Users already in this project: purchases and earlier syncs create users before their profile event arrives. */
   projectUsers?: number | null;
   connectedAt?: string | null;
   syncStartedAt?: string | null;
   de: boolean;
+  /** The old tool has no journeys: only users are synced, so show just the user count. */
+  usersOnly?: boolean;
 }) {
   const done = progress.phase === "complete";
   const total = progress.sourceUserTotal ?? null;
@@ -70,7 +72,7 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
   const usersDone = step > 1 || done;
   const n = (v: number) => v.toLocaleString(de ? "de-DE" : "en-US");
   // A re-import: the users are already here; the feed is reading them again to update them.
-  const rereading = !done && (projectUsers ?? 0) > processed;
+  const rereading = !usersOnly && !done && (projectUsers ?? 0) > processed;
   const missing = total != null ? Math.max(0, total - (projectUsers ?? 0)) : 0;
 
   return (
@@ -78,9 +80,9 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
       <Stack direction="row" alignItems="center" gap={1} sx={{ mb: 1 }}>
         <Box sx={{ width: 9, height: 9, borderRadius: "50%", bgcolor: done ? "#059669" : "#6d28d9", animation: done ? undefined : `${ring} 1.6s ease-out infinite` }} />
         <Typography fontWeight={700} fontSize="var(--fs-15)">
-          {done ? (de ? "Erstimport abgeschlossen" : "First import complete") : rereading ? (de ? "Journey-Daten werden ergänzt" : "Adding journey data") : de ? "Erstimport läuft" : "First import in progress"}
+          {usersOnly ? (done ? (de ? "Nutzer abgeglichen" : "Users synced") : de ? "Nutzer werden abgeglichen" : "Syncing users") : done ? (de ? "Erstimport abgeschlossen" : "First import complete") : rereading ? (de ? "Journey-Daten werden ergänzt" : "Adding journey data") : de ? "Erstimport läuft" : "First import in progress"}
         </Typography>
-        {!done && !rereading && progress.phaseLabel && <Typography variant="body2" color="text.secondary" sx={{ ml: 0.5 }}>· {progress.phaseLabel}</Typography>}
+        {!done && !rereading && !usersOnly && progress.phaseLabel && <Typography variant="body2" color="text.secondary" sx={{ ml: 0.5 }}>· {progress.phaseLabel}</Typography>}
       </Stack>
 
       {/* Re-import: the users are already imported; only their journey and segment data is being added. */}
@@ -128,7 +130,9 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
       {!done && (
         <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap" sx={{ mt: 1.25, p: 1, borderRadius: 1.5, bgcolor: "rgba(91,33,182,0.06)" }}>
           <Typography fontWeight={700} fontSize="var(--fs-15)" sx={{ animation: eta == null ? `${blink} 1.4s ease-in-out infinite` : undefined }}>
-            {usersDone
+            {usersDone && usersOnly
+              ? de ? "Nutzer fertig – letzte Änderungen werden übernommen" : "Users done – applying the last changes"
+              : usersDone
               ? de ? "Nutzer fertig – Verlauf wird importiert" : "Users done – importing history"
               : eta == null
                 ? de ? "Restzeit wird berechnet…" : "Calculating time remaining…"

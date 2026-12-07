@@ -598,7 +598,7 @@ export default function WebhookIntegration() {
                     <Stack direction="row" gap={1} alignItems="flex-start" sx={{ pt: 1.5, borderTop: "1px solid", borderColor: "divider" }}>
                       <InfoOutlined fontSize="small" color="primary" />
                       <Typography variant="caption" color="text.secondary">
-                        {w("historicalStarts")}
+                        {connected?.hasJourneys === false ? (de ? "Nur Nutzer werden abgeglichen (keine Journeys im alten Tool). Stoppen oder Trennen pausiert; danach geht es dort weiter, wo es aufgehört hat." : "Only users are synced (no journeys in your old tool). Stop or Disconnect pauses it; it then continues where it stopped.") : w("historicalStarts")}
                       </Typography>
                     </Stack>
                     {connected && (limitReached || syncPaused) && (
