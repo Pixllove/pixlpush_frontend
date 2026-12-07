@@ -169,7 +169,7 @@ export default function WebhookIntegration() {
       upgrade: "Upgrade plan", planLimit: "Plan limit reached", planLimitText: "Your plan's reachable-user limit is full. New users are imported and wait until you upgrade.",
       permission: "Only owners, admins and developers can change this connection.", intro: "Keeps your users’ subscription and account status up to date in PixlPush, automatically, from your own server.",
       steps: "Connect in 3 steps", step1: "Copy the AI prompt or send the instructions", step1Text: "Give the prompt to your AI coding assistant, or email the setup guide to your developer. Either way you get back a URL and a token.",
-      step2: "Connect purchase events", step2Text: "Two separate parts. The history import runs once and brings in your existing users, segments, journeys and campaigns. The real-time webhook sends new purchases as they happen. New users and app events come from the SDK.",
+      step2: "Connect your data", step2Text: "Two separate parts. 2.1 brings in your old data once. 2.2 sends new purchases the moment they happen. New users and app events come from the SDK.", part1: "2.1 · Old data: history import (runs once)", part2: "2.2 · New purchases: real-time webhook (always on)",
       historical: "History import", everyTwo: "One time", historicalText: "Import existing users with their purchases, segments and journey steps, once.", history: "History", pixlpush: "PixlPush", server: "Your server", realtime: "Real-time webhook", instant: "Instant", realtimeText: "Send each purchase as it happens.",
       serverUrl: "Server URL", token: "Token", webhookToken: "Webhook token", hideWebhookToken: "Hide webhook token", revealWebhookToken: "Reveal webhook token", savedToken: "Saved token is kept — leave empty to reuse it", storedEncryptedReveal: "Stored encrypted. Use the eye to reveal the token.", storedEncrypted: "Stored encrypted after connecting.",
       historicalStarts: "The import starts after connecting and stops when it is complete: PixlPush does not keep calling your server. Use Sync now to pick up anything missed, or reconnect to import again.",
@@ -182,7 +182,7 @@ export default function WebhookIntegration() {
       upgrade: "Tarif upgraden", planLimit: "Tariflimit erreicht", planLimitText: "Das Limit der erreichbaren Nutzer für deinen Tarif ist ausgeschöpft. Neue Nutzer werden importiert und warten, bis du deinen Tarif upgradest.",
       permission: "Nur Eigentümer, Administratoren und Entwickler können diese Verbindung ändern.", intro: "Hält den Abo- und Kontostatus deiner Nutzer automatisch über deinen eigenen Server in PixlPush aktuell.",
       steps: "In 3 Schritten verbinden", step1: "KI-Prompt kopieren oder Anleitung senden", step1Text: "Gib den Prompt deinem KI-Coding-Assistenten oder sende die Einrichtungsanleitung per E-Mail an deinen Entwickler. In beiden Fällen erhältst du eine URL und ein Token.",
-      step2: "Kaufereignisse verbinden", step2Text: "Zwei getrennte Teile. Der Verlaufsimport läuft einmal und übernimmt deine bestehenden Nutzer, Segmente, Journeys und Kampagnen. Der Echtzeit-Webhook sendet neue Käufe sofort. Neue Nutzer und App-Ereignisse kommen über das SDK.",
+      step2: "Kaufereignisse verbinden", step2Text: "Zwei getrennte Teile. 2.1 übernimmt deine alten Daten einmalig. 2.2 sendet neue Käufe sofort. Neue Nutzer und App-Ereignisse kommen über das SDK.", part1: "2.1 · Alte Daten: Verlaufsimport (einmalig)", part2: "2.2 · Neue Käufe: Echtzeit-Webhook (immer aktiv)",
       historical: "Verlaufsimport", everyTwo: "Einmalig", historicalText: "Bestehende Nutzer mit Käufen, Segmenten und Journey-Schritten einmalig importieren.", history: "Verlauf", pixlpush: "PixlPush", server: "Dein Server", realtime: "Echtzeit-Webhook", instant: "Sofort", realtimeText: "Jeden Kauf sofort übermitteln.",
       serverUrl: "Server-URL", token: "Token", webhookToken: "Webhook-Token", hideWebhookToken: "Webhook-Token ausblenden", revealWebhookToken: "Webhook-Token anzeigen", savedToken: "Gespeichertes Token ist vorhanden – leer lassen, um es wiederzuverwenden", storedEncryptedReveal: "Verschlüsselt gespeichert. Über das Auge kannst du das Token anzeigen.", storedEncrypted: "Nach dem Verbinden verschlüsselt gespeichert.",
       historicalStarts: "Der Import startet nach dem Verbinden und endet, wenn er abgeschlossen ist: PixlPush ruft deinen Server danach nicht weiter ab. Mit „Jetzt abgleichen“ holst du Verpasstes nach, durch erneutes Verbinden importierst du neu.",
@@ -415,6 +415,7 @@ export default function WebhookIntegration() {
                 {w("step2Text")}
               </Typography>
               <Stack gap={1.5} sx={{ mt: 1.5 }}>
+                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: -0.5 }}>{w("part1")}</Typography>
                 <Card variant="outlined" sx={purchaseMethodCardSx}>
                   <Stack gap={1.5}>
                     <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" gap={1}>
@@ -647,6 +648,7 @@ export default function WebhookIntegration() {
                   </Stack>
                 </Card>
 
+                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: -0.5 }}>{w("part2")}</Typography>
                 <Card variant="outlined" sx={purchaseMethodCardSx}>
                   <Stack gap={1.5}>
                     <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" gap={1}>

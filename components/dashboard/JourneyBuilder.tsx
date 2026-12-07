@@ -64,7 +64,6 @@ import { formatUserDateTime } from "@/lib/timezone";
 import { analyticsErrorCategory, trackEditorAction } from "@/lib/analytics/events";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
 import { journeyText } from "./journeyI18n";
-import ImportedHistory from "./ImportedHistory";
 import {
   ENTRANCE,
   EXIT,
@@ -645,7 +644,6 @@ export default function JourneyBuilder() {
           {toast}
         </Box>
       )}
-      {journeyId && <ImportedHistory kind="journey" projectId={projectId} journeyId={journeyId} />}
       <Box className="journey-builder-header">
         <Stack
           direction={{ xs: "column", md: "row" }}
@@ -1589,8 +1587,6 @@ function BlockMetrics({
     Deleted: stats.deleted ?? 0,
     "Users entered": stats.entered ?? 0,
     "Unreachable users": stats.unreachable ?? 0,
-    // Reached this step in the customer's previous tool (Webhook history import).
-    "Imported history": stats.imported ?? 0,
   };
   type Metric = [string, "purple" | "green"];
   const messageMetrics: Partial<Record<BlockType, Metric[]>> = {
@@ -1704,7 +1700,7 @@ function BlockMetrics({
     </Stack>
   );
   const messages = messageMetrics[type] || [];
-  const users: Metric[] = [...(userMetrics[type] || []), ...(stats.imported ? [["Imported history", "green"] as Metric] : [])];
+  const users = userMetrics[type] || [];
   if (compact && messages.length) return <Box className="journey-metrics-section">{renderMetrics(messages)}</Box>;
   if (!messages.length)
     return (
