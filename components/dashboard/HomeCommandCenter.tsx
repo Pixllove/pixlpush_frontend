@@ -1935,12 +1935,6 @@ export default function HomeCommandCenter() {
 
   // The AI context's project-scoped flags also cover saved-but-unconfirmed
   // analyses that the public business-context response may intentionally omit.
-  const businessAnalysisDone = Boolean(
-    aiContext?.project?.setup?.businessAnalysisUsed
-    || aiContext?.project?.setup?.businessAnalysisCompleted
-    || savedBusinessContext?.businessAnalysisConfirmedAt
-    || savedBusinessContext?.businessAnalysis,
-  );
   const selectedChannels = onboardingQuery.data?.channels
     ?? aiContext?.project?.setup?.selectedChannels
     ?? aiContext?.onboarding?.channels
@@ -1951,7 +1945,6 @@ export default function HomeCommandCenter() {
     1: [
       { label: t('dashboard.home.nextSteps'), action: "chat" },
       { label: t('dashboard.home.completeOnboarding'), action: "chat" },
-      ...(!businessAnalysisDone ? [{ label: t('dashboard.home.businessAnalysis'), action: "chat" as const, prompt: "Get a business analysis for my product" }] : []),
     ],
     2: [
       {
@@ -1984,7 +1977,8 @@ export default function HomeCommandCenter() {
   const serverPromptsMatchStage = Boolean(homeStage && backendStage === homeStage);
   const filteredServerPrompts = serverPrompts.filter((prompt) => {
     const text = prompt.label.toLowerCase();
-    if (/business analysis/.test(text) && businessAnalysisDone) return false;
+    // Render one localized business-analysis chip below for every Home stage.
+    if (/business analysis/.test(`${text} ${prompt.action === "chat" ? prompt.prompt ?? "" : ""}`)) return false;
     if (homeStage === 1 && /import.*users|import.*customer/.test(text)) return false;
     if (homeStage !== 1 && /complete.*onboarding|next steps/.test(text)) return false;
     if ((projectUserCount ?? 0) > 0 && /import.*users|import.*customer/.test(text)) return false;
@@ -1992,13 +1986,17 @@ export default function HomeCommandCenter() {
     if (selectedChannels.length && /push notification/.test(text) && !hasPushChannel) return false;
     return true;
   });
-  const homePrompts = homeStage === null
+  const stageSpecificPrompts = homeStage === null
     ? []
     : homeStage === 1
       ? stagePrompts[1]
       : serverPromptsMatchStage && filteredServerPrompts.length
         ? filteredServerPrompts
         : stagePrompts[homeStage];
+  const homePrompts: AiSuggestedPrompt[] = [
+    ...stageSpecificPrompts,
+    { label: t('dashboard.home.businessAnalysis'), action: "chat", prompt: "Get a business analysis for my product" },
+  ];
 
   useEffect(() => {
     if (activeFlow?.id !== "journey" || !flowReady || flowConfirming || businessContextLoading) return;
