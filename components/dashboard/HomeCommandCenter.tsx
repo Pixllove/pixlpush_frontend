@@ -1933,8 +1933,13 @@ export default function HomeCommandCenter() {
             ? 3
             : null;
 
+  // The AI context's project-scoped flags also cover saved-but-unconfirmed
+  // analyses that the public business-context response may intentionally omit.
   const businessAnalysisDone = Boolean(
-    savedBusinessContext?.businessAnalysisConfirmedAt || savedBusinessContext?.businessAnalysis,
+    aiContext?.project?.setup?.businessAnalysisUsed
+    || aiContext?.project?.setup?.businessAnalysisCompleted
+    || savedBusinessContext?.businessAnalysisConfirmedAt
+    || savedBusinessContext?.businessAnalysis,
   );
   const selectedChannels = onboardingQuery.data?.channels
     ?? aiContext?.project?.setup?.selectedChannels
