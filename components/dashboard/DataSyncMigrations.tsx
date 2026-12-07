@@ -206,7 +206,11 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
 
               {canControl && staging && (
                 <Stack direction="row" gap={1} flexWrap="wrap">
-                  <Button size="small" onClick={() => setParticipantsRun(participantsRun === item.id ? '' : item.id)}>{tx('Import participants', 'Teilnehmer importieren')}</Button>
+                  <Button size="small" variant="contained" disabled={busy} onClick={() => void run(async () => {
+                    const result = await dataSyncApi.stageFromImport(projectId, item.id);
+                    setNotice(tx(`${result.staged} users continue at their current step · ${result.finished} already finished · ${result.duplicates} already added`, `${result.staged} Nutzer setzen am aktuellen Schritt fort · ${result.finished} bereits fertig · ${result.duplicates} bereits hinzugefügt`));
+                  }, undefined, 'stage_from_import')}>{tx('Add users from the import', 'Nutzer aus dem Import übernehmen')}</Button>
+                  <Button size="small" onClick={() => setParticipantsRun(participantsRun === item.id ? '' : item.id)}>{tx('Import participants (JSON)', 'Teilnehmer importieren (JSON)')}</Button>
                   {canEdit && item.status === 'draft' && <Button size="small" onClick={() => { setEditing(editing === item.id ? '' : item.id); setStagedText(pretty(item.stagedDefinitions)); }}>{tx('Edit definitions', 'Definitionen bearbeiten')}</Button>}
                 </Stack>
               )}
