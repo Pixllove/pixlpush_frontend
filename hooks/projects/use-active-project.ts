@@ -10,6 +10,19 @@ import { authApi } from '@/lib/auth/api';
 import { useCurrentUser } from '@/hooks/auth/use-current-user';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 
+/**
+ * Where to land after switching Project. A page about one record of the old Project (a user, a
+ * segment, a form) does not exist in the new one, so go to its list.
+ * Query strings (selected campaign, journey, tab) belong to the old Project too.
+ * Returns null when the current page works as-is for any Project.
+ */
+export function pathAfterProjectSwitch(pathname: string, search: string): string | null {
+  // /dashboard/users/<id>, /dashboard/users/segments/<id>, /dashboard/forms/<id>/edit …
+  const record = pathname.match(/^\/dashboard\/(users|forms)\/.+$/);
+  if (record) return `/dashboard/${record[1]}`;
+  return search ? pathname : null;
+}
+
 const SELECTED_PROJECT_STORAGE_KEY = 'pixlpush:active-project-id';
 
 function readRememberedProjectId(): string | null {

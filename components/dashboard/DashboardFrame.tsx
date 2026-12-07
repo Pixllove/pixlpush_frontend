@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import {
   AddRounded,
   ArrowForwardRounded,
@@ -19,7 +19,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useActiveProject } from "@/hooks/projects/use-active-project";
+import { useActiveProject, pathAfterProjectSwitch } from "@/hooks/projects/use-active-project";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -124,6 +124,16 @@ export default function DashboardFrame({
   });
 
   const router = useRouter();
+  // Switching Project (from any switcher) leaves pages that only exist in the old one: a user,
+  // segment or form opens its list instead of loading forever. The first selection is not a switch.
+  const shownProjectId = useRef(activeProject?.id);
+  useEffect(() => {
+    const previous = shownProjectId.current;
+    shownProjectId.current = activeProject?.id;
+    if (!previous || !activeProject?.id || previous === activeProject.id) return;
+    const next = pathAfterProjectSwitch(window.location.pathname, window.location.search);
+    if (next) router.replace(next);
+  }, [activeProject?.id, router]);
   const shouldRedirectToOnboarding =
     active === "Home" &&
     requiresProject &&
