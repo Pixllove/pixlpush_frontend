@@ -75,14 +75,6 @@ const journeyChoiceExplanations: Record<string, string> = {
 
 const analysisPeriods = ["Last 7 days", "Last 30 days", "Last 90 days", "All time"];
 
-/** Shown until the backend's progress-aware suggestions load (stage 1 defaults). */
-const fallbackPrompts: AiSuggestedPrompt[] = [
-  { label: "What are my next steps?", action: "chat" },
-  { label: "Help me complete my onboarding", action: "chat" },
-  { label: "How can I import my users?", action: "link", href: "/dashboard/users?import=1" },
-  { label: "Get a business analysis for my product", action: "chat" },
-];
-
 function promptIcon(prompt: AiSuggestedPrompt) {
   if (prompt.action === "link") return ArrowForwardRounded;
   if (prompt.action === "chat") return /churn|at risk/i.test(prompt.label) ? TrendingDownRounded : /perform|analysis/i.test(prompt.label) ? InsightsRounded : AutoAwesomeRounded;
@@ -106,8 +98,9 @@ const shortcuts = [
 
 function homePromptCategory(prompt: AiSuggestedPrompt) {
   if (prompt.action === "flow") return prompt.flow ?? "flow";
-  if (prompt.action === "link") return /import/i.test(prompt.label) ? "import_users" : /onboard/i.test(prompt.label) ? "onboarding" : "link";
-  if (/business analysis/i.test(prompt.label)) return "business_analysis";
+  if (/import (my )?users|existing customers/i.test(`${prompt.label} ${prompt.action === "chat" ? prompt.prompt ?? "" : ""}`)) return "import_users";
+  if (prompt.action === "link") return /onboard/i.test(prompt.label) ? "onboarding" : "link";
+  if (/business analysis/i.test(`${prompt.label} ${prompt.action === "chat" ? prompt.prompt ?? "" : ""}`)) return "business_analysis";
   if (/next steps/i.test(prompt.label)) return "next_steps";
   return "chat";
 }
@@ -1377,6 +1370,12 @@ export default function HomeCommandCenter() {
     enabled: Boolean(projectId),
     staleTime: 30_000,
   });
+  const firebaseSettingsQuery = useQuery({
+    queryKey: ["projects", projectId, "firebase"],
+    queryFn: () => firebaseApi.get(projectId!),
+    enabled: Boolean(projectId),
+    staleTime: 30_000,
+  });
 
   const audienceGroupsQuery = useQuery({
     queryKey: ["projects", projectId, "audience-groups"],
@@ -1888,26 +1887,109 @@ export default function HomeCommandCenter() {
     || savedBusinessContext.businessDescription?.trim()
     || savedBusinessContext.websiteUrl?.trim()
   ));
-  const contextOnboardingIncomplete = aiContext?.onboarding
-    ? aiContext.onboarding.status === "not_started" || aiContext.onboarding.status === "in_progress"
-    : false;
-  const persistedOnboardingIncomplete = onboardingQuery.data
-    ? onboardingCompletedSteps(onboardingQuery.data, false, hasReadySendingDomain(sendingDomainsQuery.data)).length
-      < onboardingStepsOf(onboardingQuery.data.platforms, onboardingQuery.data.channels).length
-    : contextOnboardingIncomplete;
-  const shouldShowStageOnePrompts = persistedOnboardingIncomplete;
-  // The API can return generic growth prompts while onboarding is still in
-  // progress. Keep the stage-one prompts visible until onboarding is complete,
-  // regardless of whether the Conversations side panel is open.
-  const localizedFallbackPrompts: AiSuggestedPrompt[] = [
-    { label: t('dashboard.home.nextSteps'), action: "chat" },
-    { label: t('dashboard.home.completeOnboarding'), action: "chat" },
-    { label: t('dashboard.home.importUsers'), action: "link", href: "/dashboard/users?import=1" },
-    { label: t('dashboard.home.businessAnalysis'), action: "chat" },
-  ];
-  const homePrompts = shouldShowStageOnePrompts
-    ? localizedFallbackPrompts
-    : aiContext?.suggestions?.prompts ?? fallbackPrompts;
+  const onboardingSteps = onboardingQuery.data
+    ? onboardingStepsOf(onboardingQuery.data.platforms, onboardingQuery.data.channels)
+    : [];
+  const locallyCompletedOnboardingSteps = onboardingQuery.data
+    ? onboardingCompletedSteps(
+      onboardingQuery.data,
+      pushReadyOf(firebaseSettingsQuery.data),
+      hasReadySendingDomain(sendingDomainsQuery.data),
+    )
+    : [];
+  // Use the same live push/domain readiness inputs as the sidebar. Passing
+  // `false` for push readiness here made completed projects look unfinished.
+  const localOnboardingComplete = Boolean(onboardingQuery.data && !onboardingQuery.data.skipped)
+    && locallyCompletedOnboardingSteps.length >= onboardingSteps.length;
+  const contextOnboardingComplete = aiContext?.onboarding?.status === "complete"
+    || aiContext?.project?.setup?.onboardingComplete === true;
+  const contextHasOnboardingStatus = Boolean(aiContext?.onboarding)
+    || typeof aiContext?.project?.setup?.onboardingComplete === "boolean";
+  const onboardingStatusKnown = Boolean(onboardingQuery.data) || contextHasOnboardingStatus;
+  const onboardingIncomplete = onboardingQuery.data
+    ? !localOnboardingComplete
+    : contextHasOnboardingStatus
+      ? !contextOnboardingComplete
+      : false;
+
+  const projectUserCount = aiContext?.project?.audience.totalUsers;
+  const backendStage = aiContext?.stage ?? aiContext?.suggestions?.stage;
+  // Stage 1 is determined from this project's actual setup, not the backend's
+  // possibly stale suggestion stage. Once setup is complete, never show its
+  // onboarding prompts again.
+  const homeStage: 1 | 2 | 3 | 4 | null = onboardingIncomplete
+    ? 1
+    : onboardingStatusKnown && projectUserCount === 0
+      ? 2
+      : backendStage === 4
+        ? 4
+        : projectUserCount === undefined && backendStage === 2
+          ? 2
+          : onboardingStatusKnown || backendStage
+            ? 3
+            : null;
+
+  const businessAnalysisDone = Boolean(
+    savedBusinessContext?.businessAnalysisConfirmedAt || savedBusinessContext?.businessAnalysis,
+  );
+  const selectedChannels = onboardingQuery.data?.channels
+    ?? aiContext?.project?.setup?.selectedChannels
+    ?? aiContext?.onboarding?.channels
+    ?? [];
+  const hasEmailChannel = selectedChannels.includes("email");
+  const hasPushChannel = selectedChannels.some((channel) => ["push", "mobile-push", "web-push"].includes(channel));
+  const stagePrompts: Record<1 | 2 | 3 | 4, AiSuggestedPrompt[]> = {
+    1: [
+      { label: t('dashboard.home.nextSteps'), action: "chat" },
+      { label: t('dashboard.home.completeOnboarding'), action: "chat" },
+      ...(!businessAnalysisDone ? [{ label: t('dashboard.home.businessAnalysis'), action: "chat" as const, prompt: "Get a business analysis for my product" }] : []),
+    ],
+    2: [
+      {
+        label: t('dashboard.home.importUsers'),
+        action: "chat",
+        // The backend recognizes this exact command and starts its persisted
+        // four-question discovery sequence. Keep the chip label independently
+        // localized for the user's selected dashboard language.
+        prompt: "How can I import my users?",
+      },
+      { label: "Can I import existing customers from a CSV?", action: "chat" },
+      { label: "How do I connect my app or website to PixlPush?", action: "chat" },
+      { label: "How can I collect new user signups?", action: "chat" },
+    ],
+    3: [
+      ...(hasEmailChannel ? [{ label: "Create an email campaign", action: "flow" as const, flow: "campaigns" as const, prompt: "Help me create my first email campaign." }] : []),
+      ...(hasPushChannel ? [{ label: "Send a push notification", action: "flow" as const, flow: "campaigns" as const, prompt: "Help me create and send a push notification using my selected push channel." }] : []),
+      { label: "Build an automated customer journey", action: "flow", flow: "journey", prompt: "Help me build an automated customer journey." },
+      { label: "Create my first audience segment", action: "flow", flow: "segment", prompt: "Help me create my first audience segment." },
+    ],
+    4: [
+      { label: "Analyze my campaign performance", action: "chat" },
+      { label: "Identify users at risk of churning", action: "chat" },
+      { label: "Find opportunities to increase conversions", action: "chat" },
+      { label: "Optimize my existing journeys", action: "chat" },
+    ],
+  };
+
+  const serverPrompts = aiContext?.suggestions?.prompts ?? [];
+  const serverPromptsMatchStage = Boolean(homeStage && backendStage === homeStage);
+  const filteredServerPrompts = serverPrompts.filter((prompt) => {
+    const text = prompt.label.toLowerCase();
+    if (/business analysis/.test(text) && businessAnalysisDone) return false;
+    if (homeStage === 1 && /import.*users|import.*customer/.test(text)) return false;
+    if (homeStage !== 1 && /complete.*onboarding|next steps/.test(text)) return false;
+    if ((projectUserCount ?? 0) > 0 && /import.*users|import.*customer/.test(text)) return false;
+    if (selectedChannels.length && /email campaign/.test(text) && !hasEmailChannel) return false;
+    if (selectedChannels.length && /push notification/.test(text) && !hasPushChannel) return false;
+    return true;
+  });
+  const homePrompts = homeStage === null
+    ? []
+    : homeStage === 1
+      ? stagePrompts[1]
+      : serverPromptsMatchStage && filteredServerPrompts.length
+        ? filteredServerPrompts
+        : stagePrompts[homeStage];
 
   useEffect(() => {
     if (activeFlow?.id !== "journey" || !flowReady || flowConfirming || businessContextLoading) return;
@@ -1921,12 +2003,6 @@ export default function HomeCommandCenter() {
   const knownEventNames = new Set(aiContext?.project?.activity?.knownEvents?.map((event) => event.name) ?? []);
   const paywallEventsReady = knownEventNames.has("paywall_viewed") && (knownEventNames.has("purchase_completed") || knownEventNames.has("subscription_started"));
   const sdkIntegrated = Boolean(sdkKeysQuery.data?.some((key) => key.status === "active"));
-  const firebaseSettingsQuery = useQuery({
-    queryKey: ["projects", projectId, "firebase"],
-    queryFn: () => firebaseApi.get(projectId!),
-    enabled: Boolean(projectId),
-    staleTime: 30_000,
-  });
   const pushReady = sdkIntegrated && pushReadyOf(firebaseSettingsQuery.data);
   const pushUnavailableReason = !sdkIntegrated
     ? "Push is unavailable until the SDK is integrated."
@@ -2326,8 +2402,8 @@ export default function HomeCommandCenter() {
     if (prompt.action === "link" && /onboard/i.test(prompt.label)) sendMessage(prompt.label);
     else if (prompt.action === "link") router.push(prompt.href);
     else if (prompt.action === "flow") startFlow(prompt.flow, prompt.prompt);
-    else if (/business analysis/i.test(prompt.label)) startBusinessAnalysisFlow(prompt.label);
-    else sendMessage(prompt.label);
+    else if (/business analysis/i.test(`${prompt.label} ${prompt.action === "chat" ? prompt.prompt ?? "" : ""}`)) startBusinessAnalysisFlow(prompt.label);
+    else sendMessage(prompt.prompt ?? prompt.label);
   };
 
   const startFlow = (flowId: string, prompt?: string, approved = false) => {

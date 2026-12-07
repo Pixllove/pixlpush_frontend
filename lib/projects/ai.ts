@@ -297,11 +297,22 @@ export interface AiProjectSnapshot {
   };
   activity: { knownEvents: Array<{ name: string; count: number; lastSeenAt: string }> };
   lifecycle: Array<{ id: string; name: string; users: number }>;
-  campaigns: { email: number; push: number; total: number };
-  journeys: { total: number };
+  campaigns: { email: number; push: number; total: number; launched?: number; active?: number; sent?: number };
+  journeys: { total: number; launched?: number; active?: number };
   activitySummary: { total: number; last30Days: number };
-  /** Setup state the Home prompts and Max use; absent on an older API. */
-  setup?: { onboardingComplete: boolean; platforms: Array<"web" | "mobile">; firebaseConnected: boolean; pushReady: boolean; emailReady: boolean; sdkConnected: boolean };
+  /** Project-scoped setup facts used to derive Home suggestions; absent on older APIs. */
+  setup?: {
+    onboardingComplete: boolean;
+    platforms: Array<"web" | "mobile">;
+    firebaseConnected: boolean;
+    pushReady: boolean;
+    emailReady: boolean;
+    sdkConnected: boolean;
+    selectedChannels?: string[];
+    sdkReady?: { mobile: boolean; web: boolean };
+    businessAnalysisUsed?: boolean;
+    businessAnalysisCompleted?: boolean;
+  };
   generatedAt: string;
 }
 
@@ -339,7 +350,7 @@ export interface AiOnboardingStatus {
 
 /** A Home suggestion: ask Max, start a guided flow, or open the page where the user acts. */
 export type AiSuggestedPrompt =
-  | { label: string; action: "chat" }
+  | { label: string; action: "chat"; prompt?: string }
   | { label: string; action: "flow"; flow: "campaigns" | "journey" | "segment"; prompt: string }
   | { label: string; action: "link"; href: string };
 
@@ -383,6 +394,8 @@ export interface AiProjectContext {
   latestInsight: AiInsight;
   handoffHistory: Array<{ assistant: AiAssistantId; action: string; status: string }>;
   catalog?: AiCatalog;
+  /** Deterministic stage for this Project, returned by the Home context endpoint. */
+  stage?: 1 | 2 | 3 | 4;
   /** Four prompts for the customer's current stage (1 onboarding → 4 improve & grow). */
   suggestions?: { stage: 1 | 2 | 3 | 4; prompts: AiSuggestedPrompt[] };
   onboarding?: AiOnboardingStatus;
