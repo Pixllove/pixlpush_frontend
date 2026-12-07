@@ -645,7 +645,7 @@ export default function WebhookIntegration() {
                         onDisconnect={() => run(() => disconnect.mutateAsync())}
                       />
                     )}
-                    {connected?.historyImported && (
+                    {connected?.historyImported && !connected.applying && (
                       <Alert
                         severity="info"
                         action={<Button size="small" variant="contained" onClick={() => document.getElementById("journey-switch")?.scrollIntoView({ behavior: "smooth" })}>{w("switchButton")}</Button>}
