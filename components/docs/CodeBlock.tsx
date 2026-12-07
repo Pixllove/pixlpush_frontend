@@ -7,6 +7,8 @@ import ContentCopyRounded from "@mui/icons-material/ContentCopyRounded";
 import ErrorOutlineRounded from "@mui/icons-material/ErrorOutlineRounded";
 import InsertDriveFileOutlined from "@mui/icons-material/InsertDriveFileOutlined";
 import TerminalRounded from "@mui/icons-material/TerminalRounded";
+import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
+import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
 import { Box, ButtonBase, Stack, Typography } from "@mui/material";
 import { tokens } from "@/lib/theme";
 import { srOnly } from "./DocsPrimitives";
@@ -82,13 +84,40 @@ function HeaderTabs({ tabs, label }: { tabs: CodeTab[]; label: string }) {
     tabs[target].onSelect();
     refs.current[target]?.focus();
   };
-  return <Stack role="tablist" aria-label={label} direction="row" sx={{ alignSelf: "stretch", minWidth: 0, overflowX: "auto", scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}>
+  // More tabs than fit: arrows with a fade on the side that has more, and the selected tab kept in view.
+  const strip = useRef<HTMLDivElement | null>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+  const measure = () => {
+    const el = strip.current;
+    if (el) setMore({ left: el.scrollLeft > 2, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 });
+  };
+  const selectedIndex = tabs.findIndex((tab) => tab.selected);
+  useEffect(() => {
+    refs.current[selectedIndex]?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    measure();
+    const el = strip.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [selectedIndex]);
+  const page = (direction: 1 | -1) => strip.current?.scrollBy({ left: direction * strip.current.clientWidth * 0.7, behavior: "smooth" });
+  const arrow = (direction: 1 | -1) => <ButtonBase aria-label={direction === 1 ? "More tabs" : "Previous tabs"} tabIndex={-1} onClick={() => page(direction)}
+    sx={{ position: "absolute", top: 0, bottom: 0, [direction === 1 ? "right" : "left"]: 0, width: 36, zIndex: 1, color: syntax.text,
+      background: `linear-gradient(${direction === 1 ? "to left" : "to right"}, ${syntax.header} 55%, transparent)`, "&:hover": { color: syntax.accent } }}>
+    {direction === 1 ? <ChevronRightRounded fontSize="small" /> : <ChevronLeftRounded fontSize="small" />}
+  </ButtonBase>;
+  return <Box sx={{ position: "relative", alignSelf: "stretch", minWidth: 0, flex: 1, display: "flex" }}>
+    {more.left && arrow(-1)}
+    {more.right && arrow(1)}
+  <Stack ref={strip} onScroll={measure} role="tablist" aria-label={label} direction="row" sx={{ alignSelf: "stretch", minWidth: 0, flex: 1, overflowX: "auto", scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}>
     {tabs.map((tab, index) => <ButtonBase key={tab.label} ref={(el) => { refs.current[index] = el; }} role="tab" id={tab.id} aria-selected={tab.selected} aria-controls={tab.panelId} tabIndex={tab.selected ? 0 : -1}
       onClick={() => { trackNamedWebsiteEvent("docs_code_tab_clicked", { tab_name: tab.label.slice(0, 40), tabs_label: label.slice(0, 40) }); tab.onSelect(); }} onKeyDown={(event) => onKey(event, index)}
       sx={{ position: "relative", flexShrink: 0, px: 1.5, minHeight: 44, color: tab.selected ? syntax.text : syntax.muted, fontFamily: "inherit", fontSize: "var(--fs-13)", fontWeight: tab.selected ? 600 : 500, whiteSpace: "nowrap", transition: "color var(--pp-ease)", "&:hover": { color: syntax.text },
         "&::after": { content: '""', position: "absolute", left: 12, right: 12, bottom: 0, height: 2, borderRadius: 2, bgcolor: tab.selected ? syntax.accent : "transparent", transition: "background-color var(--pp-ease)" },
         "&:focus-visible": { outline: `2px solid ${syntax.accent}`, outlineOffset: -4, borderRadius: 1 } }}>{tab.label}</ButtonBase>)}
-  </Stack>;
+  </Stack>
+  </Box>;
 }
 
 export default function CodeBlock({ code, language = "TypeScript", filename, highlight = [], lineNumbers, tabs, tabsLabel = "Variants", maxHeight, wrap = false, download }: {
