@@ -5,6 +5,7 @@ import DashboardFrame from "@/components/dashboard/DashboardFrame";
 import { Body, Callout, DataTable, Section } from "@/components/docs/DocsPrimitives";
 import CodeBlock from "@/components/docs/CodeBlock";
 import { LinkButton } from "@/components/docs/links";
+import WebhookStackGuide from "@/components/integrations/WebhookStackGuide";
 
 export const metadata = { title: "Webhook Integration — Developer Documentation — PixlPush" };
 
@@ -58,38 +59,6 @@ const responseExample = `{
   "next": null
 }`;
 
-const expressExample = `import express from "express";
-import { timingSafeEqual } from "node:crypto";
-
-const app = express();
-const feedToken = process.env.PIXLPUSH_WEBHOOK_TOKEN;
-
-function validBearer(header: string | undefined) {
-  if (!feedToken || !header?.startsWith("Bearer ")) return false;
-  const candidate = Buffer.from(header.slice(7));
-  const expected = Buffer.from(feedToken);
-  return candidate.length === expected.length && timingSafeEqual(candidate, expected);
-}
-
-app.get("/pixlpush/events", async (req, res, next) => {
-  try {
-    if (!validBearer(req.header("authorization"))) {
-      return res.status(401).json({ error: { code: "UNAUTHORIZED", message: "Missing or wrong bearer token" } });
-    }
-
-    // PixlPush decides the page size: use it as your database LIMIT, no cap.
-    const limit = Number(req.query.limit);
-    const since = typeof req.query.since === "string" ? req.query.since : undefined;
-    const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
-
-    // Implement this with your database. Order by (occurredAt, id), apply the
-    // since filter inclusively, and encode the last row as an opaque cursor.
-    const page = await eventRepository.listForPixlPush({ limit, since, cursor });
-    return res.json({ data: page.events, next: page.nextCursor ?? null });
-  } catch (error) {
-    return next(error);
-  }
-});`;
 
 const fields = [
   [<code key="id">id</code>, "Required", "Stable unique event id (8–160 characters). Keep it unchanged on retries."],
@@ -147,22 +116,8 @@ export default function WebhookDeveloperDocsPage() {
         </Stack>
       </CardContent></Card>
 
-      <Section id="manual-setup" title="Set up step by step (without the AI prompt)">
-        <Box component="ol" sx={{ pl: 2.5, m: 0, color: "text.secondary", "& li": { mb: 1.5 } }}>
-          <li><strong>Look at your backend.</strong> Note your framework, router, database and ORM, and open your real schema. Find the tables for users, purchases or subscriptions, and billing history, and write down their exact column names.</li>
-          <li><strong>Generate a token.</strong> Run <code>openssl rand -hex 32</code> and store the result as a server secret, for example <code>PIXLPUSH_FEED_TOKEN</code>. Never commit it or put it in app code.</li>
-          <li><strong>Add the route.</strong> Create a public <code>GET /pixlpush/events</code> route next to your existing routes, following their structure.</li>
-          <li><strong>Check the token.</strong> Read <code>Authorization: Bearer &lt;token&gt;</code>, compare it in constant time, and return <code>401</code> with a JSON error when it is missing or wrong.</li>
-          <li><strong>Read the parameters.</strong> <code>limit</code> is the page size PixlPush asks for: pass it straight to your database <code>LIMIT</code>, with no cap or check of your own. <code>since</code> is an optional ISO timestamp; <code>cursor</code> is the opaque value you returned as <code>next</code>. Return <code>400</code> with a clear JSON message for invalid values.</li>
-          <li><strong>Map your rows to events.</strong> Each source row becomes one event with a stable <code>id</code> of at least 8 characters (e.g. <code>purchase_123</code>), an <code>event_name</code> from the event list below, <code>user_id</code>, and the real <code>time</code> it happened. Subscription events need <code>product_id</code>, <code>billing_period</code> and <code>expires_at</code> when known.</li>
-          <li><strong>Write the query.</strong> Filter <code>time &gt;= since</code>, continue after the cursor with <code>WHERE (time, id) &gt; (:time, :id)</code>, <code>ORDER BY time, id</code>, and fetch <code>limit + 1</code> rows to know if there is a next page. Index <code>(time, id)</code> and never use <code>OFFSET</code>. If you combine tables with <code>UNION</code>, give every part the same column names.</li>
-          <li><strong>Add the user profile.</strong> Load the profiles for the whole page in one query and put them in <code>user</code> on each event: email, name, language, country, timezone, consent and so on. Leave out keys you do not have.</li>
-          <li><strong>Return the page.</strong> Send <code>{'{"data": [...], "next": "cursor"}'}</code>, with <code>next: null</code> on the last page. Encode the last event&apos;s time and id as the cursor, for example base64 JSON.</li>
-          <li><strong>Return clear errors.</strong> Every error is JSON like <code>{'{"error": {"code": "INVALID_CURSOR", "message": "cursor is not valid"}}'}</code>. PixlPush shows this message exactly as sent, so never include stack traces, SQL or tokens.</li>
-          <li><strong>Test it.</strong> Call it with <code>curl -H &quot;Authorization: Bearer $TOKEN&quot; &quot;https://api.example.com/pixlpush/events?limit=1&quot;</code>, then with a wrong token, a <code>since</code> value, and the returned cursor. Check there are no gaps or duplicates between pages.</li>
-          <li><strong>Deploy and connect.</strong> Deploy it on public HTTPS, open Integrations → Webhook, paste the URL and token, and click Connect. If it fails, open Technical details to see your endpoint&apos;s exact response.</li>
-                  <li><strong>After connecting.</strong> PixlPush imports your history on its own and keeps it up to date. Turn on what to sync under Map data (3.1–3.3) on the Webhook page.</li>
-        </Box>
+      <Section id="manual-setup" title="Set up step by step (any backend, any database)">
+        <WebhookStackGuide />
       </Section>
 
       <Section id="sync-flow" title="How the sync works">
@@ -300,10 +255,6 @@ export default function WebhookDeveloperDocsPage() {
         <Callout title="Staging never sends">Imported participants remain staged and imported step outcomes are migration records. Importing users, content references, or history does not activate a journey or send a message. Cutover requires the separate drain, source-hold, comparison, and approval steps; after cutover, a project owner must explicitly resume the journey. Completion, pause, and exit states from the source are not represented by the participant import and must be reconciled manually.</Callout>
       </Section>
 
-      <Section id="implementation" title="Express implementation shape">
-        <Body><p>This example shows the HTTP boundary and auth check. Connect <code>eventRepository.listForPixlPush</code> to your database and implement its cursor using the last event’s timestamp and id. Keep the query bounded by the requested limit.</p></Body>
-        <CodeBlock language="TypeScript" filename="routes/pixlpush-events.ts" code={expressExample} />
-      </Section>
 
       <Section id="verify" title="Test before connecting">
         <Box component="ol" sx={{ pl: 2.5, m: 0, color: "text.secondary", "& li": { mb: 1 } }}>

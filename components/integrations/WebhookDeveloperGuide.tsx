@@ -26,6 +26,7 @@ import Link from "next/link";
 import { onboardingApi } from "@/lib/projects/api";
 import { FEED_FETCH, FEED_FETCH_SIZE, FEED_MAX_MB, FEED_PAGE, FEED_TIMEOUT_SECONDS } from "@/lib/webhook-feed";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
+import WebhookStackGuide, { CodeBlock, referenceSteps } from "./WebhookStackGuide";
 
 const guideText = (isGerman: boolean, key: string) => {
   const en: Record<string, string> = {
@@ -138,174 +139,6 @@ const HISTORY: [string, string][] = [
 const HISTORY_NOTE =
   "Optional. Message events need channel (email or push), message_id and campaign_id (campaign_name helps matching). journey_step_entered needs journey_id and step_id (journey_name and step_name help matching). This history is shown in PixlPush as imported: it is never counted as a PixlPush send and never sends anything. Push has no clicks in PixlPush, so push clicks are not stored.";
 
-/** Step-by-step setup with code. Example stack: Node.js + Express + PostgreSQL; the same shape works in any backend. */
-const GUIDE: { title: string; text: string; code?: string; lang?: string }[] = [
-  {
-    title: "Know your data",
-    text: "Open your real schema and note the tables PixlPush needs. Most apps have something like this; use your own table and column names in every step below.",
-    lang: "sql",
-    code: `-- Example tables (yours will differ)
-users      (id, email, name, language, country, timezone, plan,
-            is_deleted, push_opt_in, created_at, updated_at)
-devices    (id, user_id, fcm_token, platform, app_version, updated_at)
-purchases  (id, user_id, product_id, billing_period, status,
-            created_at, updated_at, expires_at)`,
-  },
-  {
-    title: "Create a secret token",
-    text: "PixlPush sends this token on every request. Keep it in your server's secrets, never in app code or git.",
-    lang: "bash",
-    code: `openssl rand -hex 32
-
-# .env
-PIXLPUSH_FEED_TOKEN=<the value above>`,
-  },
-  {
-    title: "Add the route and check the token",
-    text: "One public GET route next to your other routes. Compare the token in constant time and answer 401 as JSON when it is wrong.",
-    lang: "js",
-    code: `import crypto from "node:crypto";
-
-function pixlpushAuth(req, res, next) {
-  const sent = Buffer.from((req.headers.authorization ?? "").replace(/^Bearer /, ""));
-  const real = Buffer.from(process.env.PIXLPUSH_FEED_TOKEN);
-  if (sent.length !== real.length || !crypto.timingSafeEqual(sent, real)) {
-    return res.status(401).json({ error: { code: "UNAUTHORIZED", message: "token is missing or wrong" } });
-  }
-  next();
-}
-
-app.get("/pixlpush/events", pixlpushAuth, feed);`,
-  },
-  {
-    title: "Read limit, since and cursor",
-    text: "limit is the page size PixlPush asks for: use it as your LIMIT. since (optional) is an ISO time, inclusive. cursor is the value you returned as next. Bad values get a 400 that names the parameter.",
-    lang: "js",
-    code: `async function feed(req, res) {
-  const limit = Number(req.query.limit);
-  if (!Number.isInteger(limit) || limit < 1) {
-    return res.status(400).json({ error: { code: "INVALID_LIMIT", message: "limit must be a positive integer" } });
-  }
-  const since = req.query.since ? new Date(req.query.since) : new Date(0);
-  let after = { time: new Date(0).toISOString(), id: "" };
-  if (req.query.cursor) {
-    try { after = JSON.parse(Buffer.from(req.query.cursor, "base64url").toString()); }
-    catch { return res.status(400).json({ error: { code: "INVALID_CURSOR", message: "cursor is not valid" } }); }
-  }
-  // …steps 5–7
-}`,
-  },
-  {
-    title: "Query one page (keyset, no OFFSET)",
-    text: "Turn every row into an event with a stable id, an event_name, user_id and the real time. One user_updated per user (so users without purchases come too) plus one event per purchase. Every UNION part uses the same column names.",
-    lang: "sql",
-    code: `SELECT * FROM (
-  SELECT 'user_' || u.id || '_' || (extract(epoch from u.updated_at) * 1000)::bigint AS id,
-         CASE WHEN u.is_deleted THEN 'account_deleted' ELSE 'user_updated' END AS event_name,
-         u.id::text AS user_id, u.updated_at AS time,
-         NULL AS product_id, NULL AS billing_period, NULL AS expires_at
-  FROM users u
-  UNION ALL
-  SELECT 'purchase_' || p.id || '_' || p.status,
-         CASE p.status WHEN 'active'   THEN 'subscription_started'
-                       WHEN 'renewed'  THEN 'subscription_renewed'
-                       WHEN 'canceled' THEN 'subscription_canceled'
-                       WHEN 'expired'  THEN 'subscription_expired'
-                       ELSE 'purchase' END,
-         p.user_id::text, p.updated_at,    -- when the status last changed
-         p.product_id, p.billing_period, p.expires_at
-  FROM purchases p
-) e
-WHERE e.time >= $1                       -- since
-  AND (e.time, e.id) > ($2, $3)          -- cursor time, cursor id
-ORDER BY e.time, e.id
-LIMIT $4 + 1;                            -- limit + 1 tells you if there is a next page`,
-  },
-  {
-    title: "Add the profile and devices",
-    text: "Load the profiles and push tokens for the whole page in one query each, never one per event. Leave out what you don't store; send consent only if the user really chose.",
-    lang: "js",
-    code: `const page = rows.slice(0, limit);
-const ids = [...new Set(page.map((e) => e.user_id))];
-const users = await db.query("SELECT * FROM users WHERE id = ANY($1)", [ids]);
-const devices = await db.query(
-  "SELECT * FROM devices WHERE user_id = ANY($1) ORDER BY updated_at DESC", [ids]);
-
-const data = page.map((e) => {
-  const u = users.rows.find((x) => String(x.id) === e.user_id);
-  return {
-    ...e,
-    user: u && {
-      email: u.email, name: u.name, language: u.language, country: u.country,
-      timezone: u.timezone, user_type: u.plan,
-      account_status: u.is_deleted ? "deleted" : "active",
-      ...(u.push_opt_in != null && !u.is_deleted && { push_consent: u.push_opt_in }),
-    },
-    devices: devices.rows.filter((d) => String(d.user_id) === e.user_id).slice(0, 20)
-      .map((d) => ({ push_token: d.fcm_token, push_provider: "fcm", platform: d.platform, app_version: d.app_version })),
-  };
-});`,
-  },
-  {
-    title: "Return the page",
-    text: "next is the last event's time and id, encoded. Return next: null on the last page. Errors are always JSON, never stack traces, SQL or tokens.",
-    lang: "js",
-    code: `const last = data[data.length - 1];
-const next = rows.length > limit
-  ? Buffer.from(JSON.stringify({ time: last.time, id: last.id })).toString("base64url")
-  : null;
-res.json({ data, next });`,
-  },
-  {
-    title: "Add indexes",
-    text: "So each page answers in about a second, even with millions of rows.",
-    lang: "sql",
-    code: `CREATE INDEX ON users (updated_at, id);
-CREATE INDEX ON purchases (updated_at, id);
-CREATE INDEX ON devices (user_id, updated_at DESC);`,
-  },
-  {
-    title: "Test it",
-    text: "Check a page, a wrong token (401), since, and the returned cursor. Pages must have no gaps or repeats, and ids must never change.",
-    lang: "bash",
-    code: `URL=https://api.yourapp.com/pixlpush/events
-curl -H "Authorization: Bearer $PIXLPUSH_FEED_TOKEN" "$URL?limit=1"
-curl -H "Authorization: Bearer wrong" "$URL?limit=1"            # 401
-curl -H "Authorization: Bearer $PIXLPUSH_FEED_TOKEN" "$URL?limit=50&since=2026-01-01T00:00:00Z"
-curl -H "Authorization: Bearer $PIXLPUSH_FEED_TOKEN" "$URL?limit=50&cursor=<next from the last call>"`,
-  },
-  {
-    title: "Connect it in PixlPush (step 3 on this page)",
-    text: `Deploy on public HTTPS, then paste the URL and the token into Connect your data and click Connect. PixlPush imports your history once, ${FEED_FETCH} events per request. Reconnecting continues where it stopped. For the progress bar ("x of N users"), also support protocol=2: see the developer docs or the AI prompt.`,
-  },
-  {
-    title: "Real-time webhook (step 2 on this page)",
-    text: "For everything new: POST each purchase or subscription change from your server to the Push URL, with a Push key created on this page. Same event format and id as the feed; PixlPush ignores repeats. Retry on network errors, 429 and 5xx with the same id.",
-    lang: "js",
-    code: `await fetch(process.env.PIXLPUSH_PUSH_URL, {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-    Authorization: \`Bearer \${process.env.PIXLPUSH_PUSH_KEY}\`,
-  },
-  body: JSON.stringify({
-    id: \`purchase_\${purchase.id}_renewed\`,
-    event_name: "subscription_renewed",
-    user_id: String(purchase.user_id),
-    time: new Date().toISOString(),
-    product_id: purchase.product_id,
-    billing_period: "monthly",
-  }),
-});`,
-  },
-  {
-    title: "Use the same user id in the app (SDK)",
-    text: "The feed's user_id, the real-time webhook's user_id and the id your app passes to the PixlPush SDK must be the same value. Then PixlPush keeps one user, never a duplicate.",
-    lang: "dart",
-    code: `// In the Flutter app, after login
-await PixlPush.instance.identify(EndUserIdentity(externalUserId: user.id.toString()));`,
-  },
-];
 
 const DEVELOPER_DOCS = "/dashboard/developer-docs/webhook";
 
@@ -385,8 +218,8 @@ function aiPrompt() {
     "Example response:",
     EXAMPLE,
     "",
-    "Reference implementation (Node.js + Express + PostgreSQL, the same steps the owner sees on the Webhook page). It shows the shape only: adapt it to this codebase's real framework, tables and columns found in Step 1, and keep every requirement above.",
-    ...GUIDE.flatMap((step, i) => [`${i + 1}. ${step.title}: ${step.text}`, ...(step.code ? ["```" + (step.lang ?? ""), step.code, "```"] : []), ""]),
+    "Reference implementation (Node.js + Express + PostgreSQL; the Webhook page and the developer docs show the same steps for Python, PHP, Ruby, Go, Java, Kotlin, C#, Rust, Elixir and MySQL, SQL Server, SQLite, Oracle, MongoDB, Firestore, DynamoDB). It shows the shape only: adapt it to this codebase's real framework, tables and columns found in Step 1, and keep every requirement above.",
+    ...referenceSteps().flatMap((step, i) => [`${i + 1}. ${step.title}: ${step.text}`, ...(step.code ? ["```" + (step.lang ?? ""), step.code, "```"] : []), ""]),
   ].join("\n");
 }
 
@@ -395,20 +228,6 @@ const code = {
   fontSize: "var(--fs-12)",
 } as const;
 
-function CodeBlock({ code: text, lang }: { code: string; lang?: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Box sx={{ position: "relative", borderRadius: 1.5, bgcolor: "#1e1b2e", color: "#ece8ff", overflow: "hidden" }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ px: 1.5, py: 0.5, bgcolor: "rgba(255,255,255,0.06)" }}>
-        <Typography sx={{ ...code, color: "#a59fc7" }}>{lang ?? ""}</Typography>
-        <Button size="small" sx={{ color: "#d8ccff", minWidth: 0 }} onClick={() => void navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>
-          {copied ? "Copied" : "Copy"}
-        </Button>
-      </Stack>
-      <Box component="pre" sx={{ m: 0, p: 1.5, overflowX: "auto", ...code, lineHeight: 1.6 }}>{text}</Box>
-    </Box>
-  );
-}
 
 export default function WebhookDeveloperGuide({
   projectId,
@@ -589,21 +408,7 @@ export default function WebhookDeveloperGuide({
         >
           <Box>
             <Typography variant="subtitle1">{guideText(de, "setup")}</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Example in Node.js + Express + PostgreSQL. The same steps work in any language or database.
-            </Typography>
-            <Stack gap={2.5}>
-              {GUIDE.map((step, i) => (
-                <Stack key={step.title} direction="row" gap={1.5} sx={{ minWidth: 0 }}>
-                  <Box sx={{ flexShrink: 0, width: 28, height: 28, borderRadius: "50%", bgcolor: "primary.main", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontSize: "var(--fs-13)" }}>{i + 1}</Box>
-                  <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Typography fontWeight={700}>{step.title}</Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: step.code ? 1 : 0 }}>{step.text}</Typography>
-                    {step.code && <CodeBlock code={step.code} lang={step.lang} />}
-                  </Box>
-                </Stack>
-              ))}
-            </Stack>
+            <Box sx={{ mt: 1.5 }}><WebhookStackGuide /></Box>
           </Box>
 
           <Box>
