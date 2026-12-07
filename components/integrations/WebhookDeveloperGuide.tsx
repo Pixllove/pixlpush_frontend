@@ -149,7 +149,7 @@ users      (id, email, name, language, country, timezone, plan,
             is_deleted, push_opt_in, created_at, updated_at)
 devices    (id, user_id, fcm_token, platform, app_version, updated_at)
 purchases  (id, user_id, product_id, billing_period, status,
-            created_at, expires_at)`,
+            created_at, updated_at, expires_at)`,
   },
   {
     title: "Create a secret token",
@@ -212,7 +212,7 @@ app.get("/pixlpush/events", pixlpushAuth, feed);`,
                        WHEN 'canceled' THEN 'subscription_canceled'
                        WHEN 'expired'  THEN 'subscription_expired'
                        ELSE 'purchase' END,
-         p.user_id::text, p.created_at,
+         p.user_id::text, p.updated_at,    -- when the status last changed
          p.product_id, p.billing_period, p.expires_at
   FROM purchases p
 ) e
@@ -261,7 +261,7 @@ res.json({ data, next });`,
     text: "So each page answers in about a second, even with millions of rows.",
     lang: "sql",
     code: `CREATE INDEX ON users (updated_at, id);
-CREATE INDEX ON purchases (created_at, id);
+CREATE INDEX ON purchases (updated_at, id);
 CREATE INDEX ON devices (user_id, updated_at DESC);`,
   },
   {
