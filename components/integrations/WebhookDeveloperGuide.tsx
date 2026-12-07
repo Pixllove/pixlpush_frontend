@@ -384,6 +384,9 @@ function aiPrompt() {
     "",
     "Example response:",
     EXAMPLE,
+    "",
+    "Reference implementation (Node.js + Express + PostgreSQL, the same steps the owner sees on the Webhook page). It shows the shape only: adapt it to this codebase's real framework, tables and columns found in Step 1, and keep every requirement above.",
+    ...GUIDE.flatMap((step, i) => [`${i + 1}. ${step.title}: ${step.text}`, ...(step.code ? ["```" + (step.lang ?? ""), step.code, "```"] : []), ""]),
   ].join("\n");
 }
 
