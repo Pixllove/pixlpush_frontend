@@ -95,6 +95,7 @@ const JOURNEY_GERMAN: Record<string, string> = {
   "Deleted": "Gelöscht",
   "Users entered": "Eingetretene Nutzer",
   "Unreachable users": "Nicht erreichbare Nutzer",
+  "Imported history": "Importierter Verlauf",
   "Split evenly · each user always gets the same variant · click for results": "Gleichmäßig aufgeteilt · jeder Nutzer erhält immer dieselbe Variante · für Ergebnisse klicken",
   "✓ Branching ready": "✓ Verzweigung bereit",
   "Variant": "Variante",

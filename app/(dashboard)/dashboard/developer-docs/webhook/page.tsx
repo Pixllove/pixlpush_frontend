@@ -169,7 +169,9 @@ export default function WebhookDeveloperDocsPage() {
         <Box component="ol" sx={{ pl: 2.5, m: 0, color: "text.secondary", "& li": { mb: 1 } }}>
           <li><strong>Import.</strong> PixlPush calls your endpoint with <code>limit={FEED_FETCH_SIZE}</code>, one request at a time, following <code>next</code>, and stores each page. It stays up to {FEED_PAGE} events ahead of what it has applied.</li>
           <li><strong>Apply.</strong> In parallel, stored events become users, subscriptions, segment changes and events. A record that hits a short conflict is retried after 15 seconds.</li>
-          <li><strong>Keep up to date.</strong> When your endpoint returns <code>next: null</code>, the import is done; PixlPush then checks for new events every 2 minutes (from <code>since</code>). <em>Sync now</em> on the Webhook page runs that check immediately.</li>
+          <li><strong>One time.</strong> When your endpoint returns <code>next: null</code>, the import is done and PixlPush stops calling your feed. <em>Sync now</em> on the Webhook page reads only events newer than the import (from <code>since</code>); disconnecting and connecting again runs the whole import again (event ids prevent duplicates).</li>
+          <li><strong>After the import.</strong> New purchases and subscription changes arrive through the <a href="#push">real-time webhook</a>; new users and app events come from the PixlPush SDK. Use the same user id in all three (feed <code>user_id</code>, webhook <code>user_id</code>, SDK <code>identify(externalUserId)</code>): PixlPush matches by it and keeps one user with every source.</li>
+          <li><strong>Where each user is.</strong> Send <code>segment_entered</code> for each segment, group or tag a user is in and <code>journey_step_entered</code> for the journey step they are on, from whatever stores it (your own tables, OneSignal, MailerLite, Customer.io…). Imported journeys show these counts on each step as “Imported history”; nobody is entered into a PixlPush journey by an import.</li>
           <li><strong>Plan limit.</strong> New reachable users beyond your plan are not added (the Webhook page shows a notice with an upgrade link); users already in PixlPush keep syncing.</li>
         </Box>
         <DataTable headers={["Webhook page shows", "Meaning"]} rows={[
@@ -251,8 +253,8 @@ export default function WebhookDeveloperDocsPage() {
         <Body><p>Custom event names are also accepted and stored as events. Include the same event id and event data if you retry a read or replay an event.</p></Body>
       </Section>
 
-      <Section id="push" title="Real-time push (optional)">
-        <Body><p>The feed above is pulled every 2 minutes. For live events, especially purchases, your server can also <b>push</b> each event to PixlPush the moment it happens. Accepted events are stored and applied immediately; users, plans, segments and journeys can update within seconds. Keep the feed for history and recovery if a push fails.</p></Body>
+      <Section id="push" title="Real-time webhook">
+        <Body><p>The feed above is a one-time history import. Everything that happens after it, especially purchases, your server <b>pushes</b> to PixlPush the moment it happens. The real-time webhook works on its own: you can create a push key without connecting a history feed. Accepted events are stored and applied immediately; users, plans, segments and journeys can update within seconds. Retry failed pushes with the same event id; <em>Sync now</em> on the feed can recover anything missed.</p></Body>
         <DataTable headers={["Item", "Value"]} rows={[
           ["URL", "The push URL shown on Integrations → Webhook (POST)."],
           ["Authentication", "Authorization: Bearer <push key>. Create a named key on the Webhook page; it is scoped to records:write. Reveal or copy it from the active key list (reveals are audited), then store it in server-side secret storage. It is separate from the token PixlPush uses to read your feed. Never put it in a browser or mobile app. Revoke keys that are no longer needed."],
@@ -311,7 +313,7 @@ export default function WebhookDeveloperDocsPage() {
           <li>Replay the same page and confirm every event keeps the same id and occurrence time.</li>
           <li>Open Integrations → Webhook in PixlPush, paste the public URL and token, and connect. The connection check requests one event before it is saved.</li>
         </Box>
-        <Callout tone="success" title="After connecting">While importing, PixlPush reads your feed continuously ({FEED_FETCH} events per request, one at a time) up to {FEED_PAGE} events ahead of what it has applied, and applies them in parallel; once caught up it checks every 2 minutes. Import time depends mostly on applying your data and grows with the number of events; after that each run picks up only new events. The status shows “Importing” until it is up to date. Check profile fields and plans under Map data, and turn on the segments you want.</Callout>
+        <Callout tone="success" title="After connecting">While importing, PixlPush reads your feed continuously ({FEED_FETCH} events per request, one at a time) up to {FEED_PAGE} events ahead of what it has applied, and applies them in parallel. When the import is complete it stops calling your feed. Import time depends mostly on applying your data and grows with the number of events; after that, new data arrives through the real-time webhook and the SDK. The status shows “Importing” until it is up to date. Check profile fields and plans under Map data, and turn on the segments you want.</Callout>
       </Section>
     </Stack>
   </DashboardFrame>;

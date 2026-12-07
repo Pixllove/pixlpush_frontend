@@ -473,7 +473,7 @@ const en = {
         webhook: {
           name: 'Webhook',
           category: 'Server',
-          summary: 'Connect your backend with its URL and token. PixlPush syncs users, subscription statuses, and events every 2 minutes.',
+          summary: 'Connect your backend with its URL and token. PixlPush imports your existing users, subscriptions, segments and journeys once; new purchases arrive through the real-time webhook.',
         },
       },
       dialog: {

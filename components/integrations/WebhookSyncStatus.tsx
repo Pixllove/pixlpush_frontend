@@ -103,6 +103,7 @@ export default function WebhookSyncStatus({
     phase === "off" ? (de ? "Automatischer Abgleich ist deaktiviert" : "Automatic sync is off")
     : phase === "limit" ? (de ? "Wird nach dem Tarifupgrade fortgesetzt" : "New users are added after you upgrade")
     : phase === "importing" ? (de ? "Kontinuierlich, bis der Verlauf importiert ist" : "Continuous until history is imported")
+    : c.historyImported ? (de ? "Import abgeschlossen · kein automatischer Abruf. Neue Daten kommen über Echtzeit-Webhook und SDK." : "Import complete · no automatic polling. New data arrives through the real-time webhook and SDK.")
     : c.nextSyncAt && new Date(c.nextSyncAt).getTime() > now ? `${de ? "Nächster Abgleich" : "Next sync"} ${relativeTime(c.nextSyncAt, now, de ? "de" : "en")}`
     : live ? (de ? "Läuft gerade" : "Running now") : (de ? "Nächster Abgleich innerhalb einer Minute" : "Next sync within a minute");
   const detail =
@@ -200,7 +201,7 @@ export default function WebhookSyncStatus({
       <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} sx={{ mt: 1.5, pt: 1.5, borderTop: "1px solid", borderColor: "divider" }}>
         <FormControlLabel
           sx={{ ml: 0, mr: 0, gap: 1, "& .MuiFormControlLabel-label": { fontSize: "var(--fs-13)" } }}
-          label={de ? "Automatischer Abgleich alle 2 Minuten" : "Automatic sync every 2 minutes"}
+          label={de ? "Import aktiviert" : "Import enabled"}
           control={<Switch size="small" sx={webhookSwitchSx} checked={c.syncEnabled} disabled={!canEdit || togglePending} onChange={(_, on) => onToggle(on)} />}
         />
         <Button size="small" color="error" disabled={!canEdit || disconnectPending} onClick={onDisconnect} sx={{ minHeight: 36 }}>

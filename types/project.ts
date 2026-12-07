@@ -539,6 +539,7 @@ export type IntegrationSettings = {
       reachableLimit?: number | null;
       lastCheckedAt?: string | null;
       nextSyncAt?: string;
+      historyImported?: boolean;
       /** Webhook only: where the customer's server pushes live events. */
       pushUrl?: string;
       /** Webhook only: the configured purchase history endpoint. */
@@ -828,7 +829,7 @@ export interface Journey extends JourneyInput {
   createdAt: string;
   activatedAt: string | null;
   participants?: Record<string, number>;
-  entrance?: { entered: number; unreachable: number };
+  entrance?: { entered: number; unreachable: number; imported?: number };
 }
 
 /** A row of GET /journeys. */

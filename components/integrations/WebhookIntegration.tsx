@@ -169,12 +169,12 @@ export default function WebhookIntegration() {
       upgrade: "Upgrade plan", planLimit: "Plan limit reached", planLimitText: "Your plan's reachable-user limit is full. New users are imported and wait until you upgrade.",
       permission: "Only owners, admins and developers can change this connection.", intro: "Keeps your users’ subscription and account status up to date in PixlPush, automatically, from your own server.",
       steps: "Connect in 3 steps", step1: "Copy the AI prompt or send the instructions", step1Text: "Give the prompt to your AI coding assistant, or email the setup guide to your developer. Either way you get back a URL and a token.",
-      step2: "Connect purchase events", step2Text: "Choose one method or use both. Historical sync imports past purchases and keeps new data up to date; real-time events arrive instantly.",
-      historical: "Historical & ongoing sync", everyTwo: "Every 2 minutes", historicalText: "Import past purchases and keep new data up to date.", history: "History", pixlpush: "PixlPush", server: "Your server", realtime: "Real-time webhook", instant: "Instant", realtimeText: "Send each purchase as it happens.",
+      step2: "Connect purchase events", step2Text: "Two separate parts. The history import runs once and brings in your existing users, segments, journeys and campaigns. The real-time webhook sends new purchases as they happen. New users and app events come from the SDK.",
+      historical: "History import", everyTwo: "One time", historicalText: "Import existing users with their purchases, segments and journey steps, once.", history: "History", pixlpush: "PixlPush", server: "Your server", realtime: "Real-time webhook", instant: "Instant", realtimeText: "Send each purchase as it happens.",
       serverUrl: "Server URL", token: "Token", webhookToken: "Webhook token", hideWebhookToken: "Hide webhook token", revealWebhookToken: "Reveal webhook token", savedToken: "Saved token is kept — leave empty to reuse it", storedEncryptedReveal: "Stored encrypted. Use the eye to reveal the token.", storedEncrypted: "Stored encrypted after connecting.",
-      historicalStarts: "Historical import starts after connecting. Automatic sync repeats every 2 minutes while enabled.",
-      importPaused: "Import paused · last batch", importingLast: "Importing · last batch", lastSynced: "Last synced", waitingFirst: "Waiting for first sync", nextPaused: "Next sync: paused until you upgrade", nextContinues: "Next sync: continues automatically", nextContinuous: "Next sync: runs continuously until your history is imported, then every 2 minutes", paused: "Paused", syncing: "Syncing…", syncNow: "Sync now", importing: "Importing…", applying: "Applying {{count}}…", importApplying: "Importing · {{count}} to apply", automatic: "Automatic sync", disconnecting: "Disconnecting…", disconnect: "Disconnect",
-      loadingRealtime: "Loading your real-time webhook settings…", afterHistory: "Your webhook URL and push keys will be available after the first history sync.", connectHistory: "Connect your history feed below to set up the webhook URL and manage push keys.",
+      historicalStarts: "The import starts after connecting and stops when it is complete: PixlPush does not keep calling your server. Use Sync now to pick up anything missed, or reconnect to import again.",
+      importPaused: "Import paused · last batch", importingLast: "Importing · last batch", lastSynced: "Last synced", waitingFirst: "Waiting for first sync", nextPaused: "Next sync: paused until you upgrade", nextContinues: "Next sync: continues automatically", nextContinuous: "Runs until your history is imported, then stops", paused: "Paused", syncing: "Syncing…", syncNow: "Sync now", importing: "Importing…", applying: "Applying {{count}}…", importApplying: "Importing · {{count}} to apply", automatic: "Automatic sync", disconnecting: "Disconnecting…", disconnect: "Disconnect",
+      loadingRealtime: "Loading your real-time webhook settings…", afterHistory: "Only owners, admins and developers can set up the real-time webhook.", connectHistory: "Setting up your real-time webhook…",
       step3: "Map data", step3Text: "Choose what to sync from your server. Older events in your feed are stored too, so users are placed right away; journey participants stay staged until you switch over.", availableSync: "Available once the first sync finishes.", availableConnect: "Available after you connect your server.",
     };
     const german: Record<string, string> = {
@@ -182,12 +182,12 @@ export default function WebhookIntegration() {
       upgrade: "Tarif upgraden", planLimit: "Tariflimit erreicht", planLimitText: "Das Limit der erreichbaren Nutzer für deinen Tarif ist ausgeschöpft. Neue Nutzer werden importiert und warten, bis du deinen Tarif upgradest.",
       permission: "Nur Eigentümer, Administratoren und Entwickler können diese Verbindung ändern.", intro: "Hält den Abo- und Kontostatus deiner Nutzer automatisch über deinen eigenen Server in PixlPush aktuell.",
       steps: "In 3 Schritten verbinden", step1: "KI-Prompt kopieren oder Anleitung senden", step1Text: "Gib den Prompt deinem KI-Coding-Assistenten oder sende die Einrichtungsanleitung per E-Mail an deinen Entwickler. In beiden Fällen erhältst du eine URL und ein Token.",
-      step2: "Kaufereignisse verbinden", step2Text: "Wähle eine Methode oder nutze beide. Der historische Abgleich importiert vergangene Käufe und hält neue Daten aktuell; Echtzeitereignisse treffen sofort ein.",
-      historical: "Historischer und laufender Abgleich", everyTwo: "Alle 2 Minuten", historicalText: "Vergangene Käufe importieren und neue Daten aktuell halten.", history: "Verlauf", pixlpush: "PixlPush", server: "Dein Server", realtime: "Echtzeit-Webhook", instant: "Sofort", realtimeText: "Jeden Kauf sofort übermitteln.",
+      step2: "Kaufereignisse verbinden", step2Text: "Zwei getrennte Teile. Der Verlaufsimport läuft einmal und übernimmt deine bestehenden Nutzer, Segmente, Journeys und Kampagnen. Der Echtzeit-Webhook sendet neue Käufe sofort. Neue Nutzer und App-Ereignisse kommen über das SDK.",
+      historical: "Verlaufsimport", everyTwo: "Einmalig", historicalText: "Bestehende Nutzer mit Käufen, Segmenten und Journey-Schritten einmalig importieren.", history: "Verlauf", pixlpush: "PixlPush", server: "Dein Server", realtime: "Echtzeit-Webhook", instant: "Sofort", realtimeText: "Jeden Kauf sofort übermitteln.",
       serverUrl: "Server-URL", token: "Token", webhookToken: "Webhook-Token", hideWebhookToken: "Webhook-Token ausblenden", revealWebhookToken: "Webhook-Token anzeigen", savedToken: "Gespeichertes Token ist vorhanden – leer lassen, um es wiederzuverwenden", storedEncryptedReveal: "Verschlüsselt gespeichert. Über das Auge kannst du das Token anzeigen.", storedEncrypted: "Nach dem Verbinden verschlüsselt gespeichert.",
-      historicalStarts: "Der historische Import startet nach dem Verbinden. Der automatische Abgleich läuft bei Aktivierung alle 2 Minuten.",
-      importPaused: "Import pausiert · letzter Stapel", importingLast: "Import läuft · letzter Stapel", lastSynced: "Zuletzt abgeglichen", waitingFirst: "Warten auf den ersten Abgleich", nextPaused: "Nächster Abgleich: pausiert, bis du upgradest", nextContinues: "Nächster Abgleich: wird automatisch fortgesetzt", nextContinuous: "Nächster Abgleich: läuft kontinuierlich, bis der Verlauf importiert ist, danach alle 2 Minuten", paused: "Pausiert", syncing: "Abgleich läuft…", syncNow: "Jetzt abgleichen", importing: "Import läuft…", applying: "{{count}} werden angewendet…", importApplying: "Import läuft · {{count}} werden angewendet", automatic: "Automatischer Abgleich", disconnecting: "Verbindung wird getrennt…", disconnect: "Trennen",
-      loadingRealtime: "Einstellungen für den Echtzeit-Webhook werden geladen…", afterHistory: "Deine Webhook-URL und Push-Schlüssel sind nach dem ersten historischen Abgleich verfügbar.", connectHistory: "Verbinde unten deinen historischen Datenfeed, um die Webhook-URL einzurichten und Push-Schlüssel zu verwalten.",
+      historicalStarts: "Der Import startet nach dem Verbinden und endet, wenn er abgeschlossen ist: PixlPush ruft deinen Server danach nicht weiter ab. Mit „Jetzt abgleichen“ holst du Verpasstes nach, durch erneutes Verbinden importierst du neu.",
+      importPaused: "Import pausiert · letzter Stapel", importingLast: "Import läuft · letzter Stapel", lastSynced: "Zuletzt abgeglichen", waitingFirst: "Warten auf den ersten Abgleich", nextPaused: "Nächster Abgleich: pausiert, bis du upgradest", nextContinues: "Nächster Abgleich: wird automatisch fortgesetzt", nextContinuous: "Läuft, bis der Verlauf importiert ist, und endet dann", paused: "Pausiert", syncing: "Abgleich läuft…", syncNow: "Jetzt abgleichen", importing: "Import läuft…", applying: "{{count}} werden angewendet…", importApplying: "Import läuft · {{count}} werden angewendet", automatic: "Automatischer Abgleich", disconnecting: "Verbindung wird getrennt…", disconnect: "Trennen",
+      loadingRealtime: "Einstellungen für den Echtzeit-Webhook werden geladen…", afterHistory: "Nur Inhaber, Admins und Entwickler können den Echtzeit-Webhook einrichten.", connectHistory: "Dein Echtzeit-Webhook wird eingerichtet…",
       step3: "Daten zuordnen", step3Text: "Wähle aus, was von deinem Server synchronisiert werden soll. Ältere Ereignisse in deinem Feed werden ebenfalls gespeichert, damit Nutzer sofort zugeordnet werden; Journey-Teilnehmer bleiben zurückgestellt, bis du umstellst.", availableSync: "Verfügbar nach Abschluss des ersten Abgleichs.", availableConnect: "Verfügbar, nachdem du deinen Server verbunden hast.",
     };
     return (de ? german : english)[key].replace(/\{\{(\w+)\}\}/g, (_, name) => String(values[name] ?? `{{${name}}}`));
@@ -279,6 +279,13 @@ export default function WebhookIntegration() {
     sources.data?.find(
       (item) => item.name === "Webhook" && item.environment === "production",
     );
+  // The real-time webhook stands on its own: its source is created on demand, no history feed needed.
+  const realtime = useQuery({
+    queryKey: ["projects", projectId, "data-sync", "realtime"],
+    queryFn: () => dataSyncApi.realtime(projectId!),
+    enabled: Boolean(projectId && canControl),
+    staleTime: Infinity,
+  });
 
   const run = async (action: () => Promise<unknown>) => {
     setError("");
@@ -661,16 +668,14 @@ export default function WebhookIntegration() {
                         <Chip size="small" icon={<LayersRounded />} label={w("pixlpush")} sx={purchaseFlowTargetChipSx} />
                       </Stack>
                     </Stack>
-                    {connected?.pushUrl && source && projectId ? (
+                    {realtime.data && projectId ? (
+                      <WebhookPush projectId={projectId} sourceId={realtime.data.sourceId} pushUrl={realtime.data.pushUrl} canEdit={canControl} />
+                    ) : connected?.pushUrl && source && projectId ? (
                       <WebhookPush projectId={projectId} sourceId={source.id} pushUrl={connected.pushUrl} canEdit={canControl} />
-                    ) : connected && sources.isLoading ? (
-                      <Alert severity="info">{w("loadingRealtime")}</Alert>
-                    ) : connected ? (
-                      <Alert severity="info">{w("afterHistory")}</Alert>
+                    ) : realtime.isLoading ? (
+                      <Alert severity="info" icon={<InfoOutlined />}>{w("connectHistory")}</Alert>
                     ) : (
-                      <Alert severity="info" icon={<InfoOutlined />}>
-                        {w("connectHistory")}
-                      </Alert>
+                      <Alert severity="info">{w("afterHistory")}</Alert>
                     )}
                   </Stack>
                 </Card>

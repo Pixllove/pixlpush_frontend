@@ -318,6 +318,7 @@ export const dataSyncApi = {
   deleteKey: (projectId: string, sourceId: string, keyId: string) => authRequest<void>(syncAt(projectId, `/sources/${encodeURIComponent(sourceId)}/credentials/${encodeURIComponent(keyId)}`), {}, BASE, "DELETE"),
   segments: (projectId: string) => authRequest<SyncExternalSegment[]>(syncAt(projectId, "/segments"), undefined, BASE),
   /** Names seen in one page of the connected Webhook feed (no values). */
+  realtime: (projectId: string) => authRequest<{ sourceId: string; status: string; pushUrl: string }>(syncAt(projectId, "/server-sync/realtime"), { method: "POST" }, BASE),
   serverSample: (projectId: string) => authRequest<WebhookSample>(syncAt(projectId, "/server-sync/sample"), undefined, BASE),
   mappings: (projectId: string, sourceId: string) => authRequest<SyncMapping[]>(syncAt(projectId, `/sources/${encodeURIComponent(sourceId)}/mappings`), undefined, BASE),
   createMapping: (projectId: string, sourceId: string, config: unknown) => authRequest<SyncMapping>(syncAt(projectId, `/sources/${encodeURIComponent(sourceId)}/mappings`), { config }, BASE),

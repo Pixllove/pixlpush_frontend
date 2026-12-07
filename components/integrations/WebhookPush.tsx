@@ -170,9 +170,9 @@ function KeyRow({ keyItem, value, revealed, copied, loading, onReveal, onCopy, o
 }
 
 /**
- * Optional real-time delivery: the customer's server pushes live events (purchases, subscription
- * changes) to PixlPush the moment they happen. The 2-minute pull keeps running for history and to
- * catch anything a push missed; an event that arrives both ways is applied once.
+ * Real-time delivery, independent of the history import: the customer's server pushes live events
+ * (purchases, subscription changes) the moment they happen. An event that also arrives through the
+ * feed (Sync now) is applied once.
  */
 export default function WebhookPush({ projectId, sourceId, pushUrl, canEdit }: { projectId: string; sourceId: string; pushUrl: string; canEdit: boolean }) {
   const { language } = useTranslation();

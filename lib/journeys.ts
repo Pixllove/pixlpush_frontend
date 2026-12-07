@@ -8,7 +8,7 @@ import type { Journey, JourneyInput, JourneyStep } from "@/types/project";
  */
 export type BlockType = "entrance" | "email" | "notification" | "web_notification" | "wait" | "condition" | "event" | "specific_time" | "repeat_journey" | "ab_test" | "exit";
 /** The counters a card shows, as GET /journeys/:id reports them (the Entrance card uses `entered` / `unreachable`). */
-export type BlockStats = { waiting?: number; completed?: number; exitedEarly?: number; sent?: number; opened?: number; clicked?: number; paused?: number; deleted?: number; entered?: number; unreachable?: number };
+export type BlockStats = { waiting?: number; completed?: number; exitedEarly?: number; sent?: number; opened?: number; clicked?: number; paused?: number; deleted?: number; entered?: number; unreachable?: number; imported?: number };
 export type Block = { id: string; type: BlockType; title: string; description: string; sourceType?: BlockType; stats?: BlockStats };
 /** `lifecycle` and `audience` hold ids (of a Lifecycle Segment / Audience Group). */
 export type EntranceConfig = { lifecycle: string; audience: string; allUsers: boolean; event?: string };
