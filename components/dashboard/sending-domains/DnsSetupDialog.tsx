@@ -2,7 +2,7 @@
 
 import { formatUserDateTime } from '@/lib/timezone';
 import { useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AccessTimeRounded, CloseRounded } from '@mui/icons-material';
 import {
   Alert,
@@ -53,8 +53,10 @@ interface Props {
 /** Guided manual setup: records come from the backend, checks reload from it. */
 export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged, onRetryAutomatic }: Props) {
   const { language, t } = useTranslation();
+  const queryClient = useQueryClient();
+  const queryKey = ['projects', 'sending-domains', projectId, domainId];
   const query = useQuery({
-    queryKey: ['projects', 'sending-domains', projectId, domainId],
+    queryKey,
     queryFn: () => getSendingDomain(projectId, domainId),
   });
   const [checking, setChecking] = useState(false);
@@ -93,7 +95,8 @@ export default function DnsSetupDialog({ projectId, domainId, onClose, onChanged
     setChecking(true);
     setCheckError(null);
     try {
-      await checkDns(projectId, domainId);
+      const updated = await checkDns(projectId, domainId);
+      queryClient.setQueryData(queryKey, updated);
       if (source === 'manual') trackNamedWebsiteEvent('sending_domain_dns_check_succeeded');
     } catch (e) {
       if (source === 'manual') trackNamedWebsiteEvent('sending_domain_dns_check_failed', { error_category: analyticsErrorCategory(e) });

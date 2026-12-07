@@ -58,13 +58,33 @@ type ToastState = { message: string; severity: 'success' | 'error' | 'info' } | 
 
 /** Sending domains of the active Project (several per Project). */
 export default function SendingDomainsPanel() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { active } = useActiveProject();
   const projectId = active?.id;
   const canManage = Boolean(active && MANAGE_ROLES.includes(active.role));
   const queryClient = useQueryClient();
   const listKey = ['projects', 'sending-domains', projectId];
-  const list = useQuery({ queryKey: listKey, queryFn: () => listSendingDomains(projectId!), enabled: Boolean(projectId) });
+  const [callbackRefreshDomainId, setCallbackRefreshDomainId] = useState<string | null>(null);
+  const list = useQuery({
+    queryKey: listKey,
+    queryFn: () => listSendingDomains(projectId!),
+    enabled: Boolean(projectId),
+    // OAuth providers can finish their DNS write asynchronously. Refresh only
+    // this callback's domain while the backend still reports connection_pending.
+    refetchInterval: callbackRefreshDomainId ? 3_000 : false,
+  });
+
+  useEffect(() => {
+    if (!callbackRefreshDomainId) return;
+    const domain = list.data?.find((item) => item.id === callbackRefreshDomainId);
+    if (domain && domain.providerStatus !== 'connection_pending') setCallbackRefreshDomainId(null);
+  }, [callbackRefreshDomainId, list.data]);
+
+  useEffect(() => {
+    if (!callbackRefreshDomainId) return;
+    const timeout = window.setTimeout(() => setCallbackRefreshDomainId(null), 60_000);
+    return () => window.clearTimeout(timeout);
+  }, [callbackRefreshDomainId]);
 
   const [dialog, setDialog] = useState<DialogState>({ kind: 'none' });
   const [toast, setToast] = useState<ToastState>(null);
@@ -94,6 +114,12 @@ export default function SendingDomainsPanel() {
     }
     completeProviderConnection(projectId, pending.domainId, pending.provider, params)
       .then((domain) => {
+        queryClient.setQueryData<SendingDomain[]>(listKey, (current = []) => {
+          const exists = current.some((item) => item.id === domain.id);
+          return exists ? current.map((item) => item.id === domain.id ? domain : item) : [domain, ...current];
+        });
+        queryClient.setQueryData(['projects', 'sending-domains', projectId, domain.id], domain);
+        setCallbackRefreshDomainId(domain.providerStatus === 'connection_pending' ? domain.id : null);
         setToast({ message: `${domain.domain} is connected. We are checking the DNS records now.`, severity: 'success' });
         setDialog({ kind: 'dns', domainId: domain.id });
       })
@@ -102,7 +128,7 @@ export default function SendingDomainsPanel() {
       )
       .finally(reload);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId]);
+  }, [projectId, queryClient]);
 
   const checkStatus = async (domain: SendingDomain) => {
     trackNamedWebsiteEvent('sending_domain_check_started', { status: domain.status });
@@ -199,7 +225,7 @@ export default function SendingDomainsPanel() {
             <TableBody>
               {list.data.map((domain) => <TableRow key={domain.id} data-testid={`domain-row-${domain.domain}`}>
                 <TableCell sx={{ verticalAlign: 'middle' }}><Typography fontWeight={600} color="text.secondary" noWrap>{domain.domain}</Typography></TableCell>
-                <TableCell sx={{ verticalAlign: 'middle' }}><Stack direction="row" gap={0.5} flexWrap="wrap"><DomainStatusBadge status={domain.status} lastError={domain.lastError} />{domain.status === 'verified' && domain.domain === activeDomain && <Chip size="small" variant="outlined" label={t('dashboard.settings.sendingFromDomain')} />}</Stack></TableCell>
+                <TableCell sx={{ verticalAlign: 'middle' }}><Stack direction="row" gap={0.5} flexWrap="wrap"><DomainStatusBadge status={domain.status} lastError={domain.lastError} />{domain.providerStatus === 'connected' && domain.status !== 'verified' && <Chip size="small" color="success" variant="outlined" label={language === 'de' ? 'Provider verbunden' : 'Provider connected'} />}{domain.status === 'verified' && domain.domain === activeDomain && <Chip size="small" variant="outlined" label={t('dashboard.settings.sendingFromDomain')} />}</Stack></TableCell>
                 <TableCell sx={{ verticalAlign: 'middle' }}><Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center">{rowBusy === domain.id && <CircularProgress size={18} />}{canManage && domain.dnsRecords.length > 0 && <Button variant="contained" disableElevation sx={{ px: 1.2, minWidth: 0, mr: 1, backgroundColor: 'action.hover', color: 'primary.main', '&:hover': { backgroundColor: 'action.selected' } }} size="small" onClick={() => void checkStatus(domain)} disabled={rowBusy !== null}>{t('dashboard.settings.checkStatus')}</Button>}{canManage && domain.status === 'verified' && domain.domain !== activeDomain && <Button variant="contained" disableElevation sx={{ px: 1.2, minWidth: 0, mr: 1, backgroundColor: 'action.hover', color: 'primary.main', '&:hover': { backgroundColor: 'action.selected' } }} size="small" onClick={() => void sendFrom(domain)} disabled={rowBusy !== null}>{t('dashboard.settings.useForSending')}</Button>}{canManage && domain.status !== 'verified' && domain.dnsRecords.length === 0 && <Button variant="contained" disableElevation sx={{ px: 1.2, minWidth: 0, mr: 1, backgroundColor: 'action.hover', color: 'primary.main', '&:hover': { backgroundColor: 'action.selected' } }} size="small" onClick={() => { trackNamedWebsiteEvent('sending_domain_resolution_started', { status: domain.status }); resolve(domain); }} disabled={rowBusy !== null}>{t('dashboard.settings.resolve')}</Button>}{domain.dnsRecords.length > 0 && <Button variant="contained" disableElevation sx={{ px: 1.2, minWidth: 0, mr: 1, backgroundColor: 'action.hover', color: 'primary.main', '&:hover': { backgroundColor: 'action.selected' } }} size="small" onClick={() => { trackNamedWebsiteEvent('sending_domain_dns_opened'); setDialog({ kind: 'dns', domainId: domain.id }); }}>{t('dashboard.settings.viewDnsRecords')}</Button>}</Stack></TableCell>
                 <TableCell sx={{ verticalAlign: 'middle' }}><Button variant="contained" disableElevation size="small" disabled={!canManage} onClick={() => { trackNamedWebsiteEvent('sending_domain_custom_dialog_opened'); setDialog({ kind: 'custom', domain }); }} sx={{ whiteSpace: 'nowrap', px: 1.2, minWidth: 0, backgroundColor: 'action.hover', color: 'text.secondary', '&:hover': { backgroundColor: 'action.selected' } }}>{t('dashboard.settings.addCustomDomain')}</Button></TableCell>
                 <TableCell align="right">{canManage && <IconButton aria-label={t('dashboard.settings.remove')} color="error" onClick={() => { trackNamedWebsiteEvent('sending_domain_remove_dialog_opened'); setDeleteError(null); setDialog({ kind: 'delete', domain }); }} disabled={rowBusy !== null} size="small"><DeleteOutline fontSize="small" /></IconButton>}</TableCell>

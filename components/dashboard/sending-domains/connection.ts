@@ -29,6 +29,20 @@ export function takeConnection(): PendingConnection | null {
   }
 }
 
+/** Reads the callback's project without consuming the one-time connection context. */
+export function peekConnection(): PendingConnection | null {
+  try {
+    const raw = sessionStorage.getItem(KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<PendingConnection>;
+    return typeof value.projectId === 'string' && typeof value.domainId === 'string' && typeof value.provider === 'string'
+      ? { projectId: value.projectId, domainId: value.domainId, provider: value.provider }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Only https provider pages; anything else is refused. */
 export function redirectToProvider(authorizationUrl: string) {
   const url = new URL(authorizationUrl);

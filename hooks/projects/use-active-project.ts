@@ -21,7 +21,7 @@ function readRememberedProjectId(): string | null {
   }
 }
 
-function rememberProjectId(projectId: string): void {
+export function rememberProjectId(projectId: string): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(SELECTED_PROJECT_STORAGE_KEY, projectId);
@@ -60,7 +60,10 @@ export function useActiveProject() {
   useEffect(() => {
     if (!projects?.length) return;
     const rememberedProjectId = readRememberedProjectId();
-    const requestedProject = new URLSearchParams(window.location.search).get('project');
+    // OAuth providers may add arbitrary query parameters to their return URL.
+    // A callback must keep the project captured before leaving PixlPush.
+    const isSendingDomainCallback = window.location.pathname.includes('/sending-domains/callback');
+    const requestedProject = isSendingDomainCallback ? null : new URLSearchParams(window.location.search).get('project');
     if (requestedProject && projects.some((project) => project.id === requestedProject)) {
       if (handledProjectLink.current !== requestedProject) {
         handledProjectLink.current = requestedProject;
