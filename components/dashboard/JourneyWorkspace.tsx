@@ -393,14 +393,15 @@ export default function JourneyWorkspace() {
           >
             <ContentCopyRounded fontSize="small" />
           </IconButton>
-          <IconButton
+          {/* A draft has never run: nothing to stop. */}
+          {row.status !== "Draft" && <IconButton
             size="small"
             aria-label={`${jt("Emergency stop")} ${row.name}`}
             disabled={Boolean(busy) || !canToggle(row)}
             onClick={() => { trackNamedWebsiteEvent("journey_emergency_stop_dialog_opened", { journey_id: row.id }); setToEmergencyStop(row); }}
           >
             <StopCircleRounded fontSize="small" />
-          </IconButton>
+          </IconButton>}
           <IconButton
             size="small"
             className="delete-action"
