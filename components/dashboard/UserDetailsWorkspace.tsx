@@ -47,7 +47,6 @@ import { formatUserDateTime } from "@/lib/timezone";
 import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
 import UserStatusChip from "./UserStatusChip";
-import ImportedHistory from "./ImportedHistory";
 
 const formatDate = (value?: string | null) => formatUserDateTime(value);
 const userText = (german: boolean, english: string, germanText: string) => german ? germanText : english;
@@ -397,7 +396,6 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
               ) : null}
             </UserDetailSection>
           </Card>
-          <ImportedHistory kind="user" projectId={active?.id} userId={userId} />
           <Card className="group-section-card user-engagement-card">
             <Typography variant="h3">{userText(german, "Engagement", "Interaktion")}</Typography>
             <Typography color="text.secondary" fontSize="var(--fs-12)">

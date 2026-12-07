@@ -169,10 +169,10 @@ export default function WebhookIntegration() {
       upgrade: "Upgrade plan", planLimit: "Plan limit reached", planLimitText: "Your plan's reachable-user limit is full. New users are imported and wait until you upgrade.",
       permission: "Only owners, admins and developers can change this connection.", intro: "Keeps your users’ subscription and account status up to date in PixlPush, automatically, from your own server.",
       steps: "Connect in 3 steps", step1: "Copy the AI prompt or send the instructions", step1Text: "Give the prompt to your AI coding assistant, or email the setup guide to your developer. Either way you get back a URL and a token.",
-      step2: "Connect your data", step2Text: "Two separate parts. 2.1 brings in your old data once. 2.2 sends new purchases the moment they happen. New users and app events come from the SDK.", part1: "2.1 · Old data: history import (runs once)", part2: "2.2 · New purchases: real-time webhook (always on)",
+      step2: "Connect your data", step2Text: "Two separate parts. 2.1 brings in your old data once. 2.2 sends new purchases the moment they happen. New users and app events come from the SDK.", part1: "2.1 · Old data: history import (runs once)", part2: "2.2 · New purchases: real-time webhook (always on)", switchTitle: "Import complete. Your old tool\u2019s journeys are still running", switchText: "PixlPush keeps copying their changes (only what changed, every 2 minutes). When you are ready, pause the journeys in your old tool and continue each user at the same step in PixlPush.", switchButton: "Switch journeys to PixlPush",
       historical: "History import", everyTwo: "One time", historicalText: "Import existing users with their purchases, segments and journey steps, once.", history: "History", pixlpush: "PixlPush", server: "Your server", realtime: "Real-time webhook", instant: "Instant", realtimeText: "Send each purchase as it happens.",
       serverUrl: "Server URL", token: "Token", webhookToken: "Webhook token", hideWebhookToken: "Hide webhook token", revealWebhookToken: "Reveal webhook token", savedToken: "Saved token is kept — leave empty to reuse it", storedEncryptedReveal: "Stored encrypted. Use the eye to reveal the token.", storedEncrypted: "Stored encrypted after connecting.",
-      historicalStarts: "The import starts after connecting and stops when it is complete: PixlPush does not keep calling your server. Use Sync now to pick up anything missed, or reconnect to import again.",
+      historicalStarts: "The import starts after connecting. After it, PixlPush only reads changes (every 2 minutes) while your old tool still runs journeys, and stops completely once you switch your journeys to PixlPush. Reconnect to import again.",
       importPaused: "Import paused · last batch", importingLast: "Importing · last batch", lastSynced: "Last synced", waitingFirst: "Waiting for first sync", nextPaused: "Next sync: paused until you upgrade", nextContinues: "Next sync: continues automatically", nextContinuous: "Runs until your history is imported, then stops", paused: "Paused", syncing: "Syncing…", syncNow: "Sync now", importing: "Importing…", applying: "Applying {{count}}…", importApplying: "Importing · {{count}} to apply", automatic: "Automatic sync", disconnecting: "Disconnecting…", disconnect: "Disconnect",
       loadingRealtime: "Loading your real-time webhook settings…", afterHistory: "Only owners, admins and developers can set up the real-time webhook.", connectHistory: "Setting up your real-time webhook…",
       step3: "Map data", step3Text: "Choose what to sync from your server. Older events in your feed are stored too, so users are placed right away; journey participants stay staged until you switch over.", availableSync: "Available once the first sync finishes.", availableConnect: "Available after you connect your server.",
@@ -182,10 +182,10 @@ export default function WebhookIntegration() {
       upgrade: "Tarif upgraden", planLimit: "Tariflimit erreicht", planLimitText: "Das Limit der erreichbaren Nutzer für deinen Tarif ist ausgeschöpft. Neue Nutzer werden importiert und warten, bis du deinen Tarif upgradest.",
       permission: "Nur Eigentümer, Administratoren und Entwickler können diese Verbindung ändern.", intro: "Hält den Abo- und Kontostatus deiner Nutzer automatisch über deinen eigenen Server in PixlPush aktuell.",
       steps: "In 3 Schritten verbinden", step1: "KI-Prompt kopieren oder Anleitung senden", step1Text: "Gib den Prompt deinem KI-Coding-Assistenten oder sende die Einrichtungsanleitung per E-Mail an deinen Entwickler. In beiden Fällen erhältst du eine URL und ein Token.",
-      step2: "Kaufereignisse verbinden", step2Text: "Zwei getrennte Teile. 2.1 übernimmt deine alten Daten einmalig. 2.2 sendet neue Käufe sofort. Neue Nutzer und App-Ereignisse kommen über das SDK.", part1: "2.1 · Alte Daten: Verlaufsimport (einmalig)", part2: "2.2 · Neue Käufe: Echtzeit-Webhook (immer aktiv)",
+      step2: "Kaufereignisse verbinden", step2Text: "Zwei getrennte Teile. 2.1 übernimmt deine alten Daten einmalig. 2.2 sendet neue Käufe sofort. Neue Nutzer und App-Ereignisse kommen über das SDK.", part1: "2.1 · Alte Daten: Verlaufsimport (einmalig)", part2: "2.2 · Neue Käufe: Echtzeit-Webhook (immer aktiv)", switchTitle: "Import abgeschlossen. Die Journeys in deinem alten Tool laufen noch", switchText: "PixlPush übernimmt weiter ihre Änderungen (nur was sich geändert hat, alle 2 Minuten). Wenn du bereit bist, pausiere die Journeys im alten Tool und setze jeden Nutzer im selben Schritt in PixlPush fort.", switchButton: "Journeys zu PixlPush umstellen",
       historical: "Verlaufsimport", everyTwo: "Einmalig", historicalText: "Bestehende Nutzer mit Käufen, Segmenten und Journey-Schritten einmalig importieren.", history: "Verlauf", pixlpush: "PixlPush", server: "Dein Server", realtime: "Echtzeit-Webhook", instant: "Sofort", realtimeText: "Jeden Kauf sofort übermitteln.",
       serverUrl: "Server-URL", token: "Token", webhookToken: "Webhook-Token", hideWebhookToken: "Webhook-Token ausblenden", revealWebhookToken: "Webhook-Token anzeigen", savedToken: "Gespeichertes Token ist vorhanden – leer lassen, um es wiederzuverwenden", storedEncryptedReveal: "Verschlüsselt gespeichert. Über das Auge kannst du das Token anzeigen.", storedEncrypted: "Nach dem Verbinden verschlüsselt gespeichert.",
-      historicalStarts: "Der Import startet nach dem Verbinden und endet, wenn er abgeschlossen ist: PixlPush ruft deinen Server danach nicht weiter ab. Mit „Jetzt abgleichen“ holst du Verpasstes nach, durch erneutes Verbinden importierst du neu.",
+      historicalStarts: "Der Import startet nach dem Verbinden. Danach liest PixlPush nur Änderungen (alle 2 Minuten), solange dein altes Tool noch Journeys ausführt, und hört ganz auf, sobald du die Journeys zu PixlPush umstellst. Durch erneutes Verbinden importierst du neu.",
       importPaused: "Import pausiert · letzter Stapel", importingLast: "Import läuft · letzter Stapel", lastSynced: "Zuletzt abgeglichen", waitingFirst: "Warten auf den ersten Abgleich", nextPaused: "Nächster Abgleich: pausiert, bis du upgradest", nextContinues: "Nächster Abgleich: wird automatisch fortgesetzt", nextContinuous: "Läuft, bis der Verlauf importiert ist, und endet dann", paused: "Pausiert", syncing: "Abgleich läuft…", syncNow: "Jetzt abgleichen", importing: "Import läuft…", applying: "{{count}} werden angewendet…", importApplying: "Import läuft · {{count}} werden angewendet", automatic: "Automatischer Abgleich", disconnecting: "Verbindung wird getrennt…", disconnect: "Trennen",
       loadingRealtime: "Einstellungen für den Echtzeit-Webhook werden geladen…", afterHistory: "Nur Inhaber, Admins und Entwickler können den Echtzeit-Webhook einrichten.", connectHistory: "Dein Echtzeit-Webhook wird eingerichtet…",
       step3: "Daten zuordnen", step3Text: "Wähle aus, was von deinem Server synchronisiert werden soll. Ältere Ereignisse in deinem Feed werden ebenfalls gespeichert, damit Nutzer sofort zugeordnet werden; Journey-Teilnehmer bleiben zurückgestellt, bis du umstellst.", availableSync: "Verfügbar nach Abschluss des ersten Abgleichs.", availableConnect: "Verfügbar, nachdem du deinen Server verbunden hast.",
@@ -645,6 +645,15 @@ export default function WebhookIntegration() {
                         onDisconnect={() => run(() => disconnect.mutateAsync())}
                       />
                     )}
+                    {connected?.historyImported && (
+                      <Alert
+                        severity="info"
+                        action={<Button size="small" variant="contained" onClick={() => document.getElementById("journey-switch")?.scrollIntoView({ behavior: "smooth" })}>{w("switchButton")}</Button>}
+                      >
+                        <AlertTitle sx={{ mb: 0.25 }}>{w("switchTitle")}</AlertTitle>
+                        {w("switchText")}
+                      </Alert>
+                    )}
                   </Stack>
                 </Card>
 
@@ -702,12 +711,12 @@ export default function WebhookIntegration() {
                   sourceId={source.id}
                   canEdit={canControl}
                   journeys={
-                    <DataSyncMigrations
+                    <Box id="journey-switch"><DataSyncMigrations
                       projectId={projectId}
                       accountId={account?.id}
                       canEdit={canEdit}
                       canControl={canControl}
-                    />
+                    /></Box>
                   }
                 />
               ) : (
