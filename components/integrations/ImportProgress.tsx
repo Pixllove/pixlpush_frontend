@@ -71,6 +71,7 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
   const n = (v: number) => v.toLocaleString(de ? "de-DE" : "en-US");
   // A re-import: the users are already here; the feed is reading them again to update them.
   const rereading = !done && (projectUsers ?? 0) > processed;
+  const missing = total != null ? Math.max(0, total - (projectUsers ?? 0)) : 0;
 
   return (
     <Box sx={{ mt: 1.5, p: { xs: 1.5, sm: 2 }, borderRadius: 2, border: "1px solid", borderColor: "rgba(91,33,182,0.18)", background: "linear-gradient(180deg, rgba(91,33,182,0.05), rgba(91,33,182,0.01))" }}>
@@ -86,11 +87,15 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
       {rereading && (
         <Box sx={{ mb: 1.5, p: 1.25, borderRadius: 1.5, bgcolor: "rgba(5,150,105,0.08)", border: "1px solid rgba(5,150,105,0.25)" }}>
           <Stack direction="row" alignItems="baseline" gap={1} flexWrap="wrap">
-            <Typography fontWeight={700} color="#059669">✓ {de ? "Nutzer" : "Users"}</Typography>
+            <Typography fontWeight={700} color={missing > 0 ? "#5b21b6" : "#059669"}>{missing > 0 ? "" : "✓ "}{de ? "Nutzer" : "Users"}</Typography>
             <Typography fontWeight={800} fontSize="var(--fs-20)" sx={{ fontVariantNumeric: "tabular-nums" }}>{n(Math.min(projectUsers ?? 0, total ?? Infinity))}</Typography>
             <Typography fontWeight={600}>{total != null ? `${de ? "von" : "of"} ${n(total)} ` : ""}{de ? "importiert" : "imported"}</Typography>
           </Stack>
-          <Typography variant="body2" color="text.secondary">{de ? "Alle Nutzer sind da. Nichts wird doppelt angelegt." : "All your users are here. Nobody is added twice."}</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {missing > 0
+              ? de ? `${n(missing)} neuere Nutzer fehlen noch: Der Import liest die ältesten zuerst und fügt sie gegen Ende hinzu. Nichts wird doppelt angelegt.` : `${n(missing)} newer users still to come: the import reads the oldest users first and adds them near the end. Nobody is added twice.`
+              : de ? "Alle Nutzer sind da. Nichts wird doppelt angelegt." : "All your users are here. Nobody is added twice."}
+          </Typography>
         </Box>
       )}
       {rereading && (
