@@ -103,6 +103,7 @@ export default function WebhookSyncStatus({
     phase === "off" ? (de ? "Automatischer Abgleich ist deaktiviert" : "Automatic sync is off")
     : phase === "limit" ? (de ? "Wird nach dem Tarifupgrade fortgesetzt" : "New users are added after you upgrade")
     : phase === "importing" ? (de ? "Kontinuierlich, bis der Verlauf importiert ist" : "Continuous until history is imported")
+    : c.historyImported && c.hasJourneys === false ? (de ? "Import abgeschlossen · keine Journeys im alten Tool, daher keine weiteren Abrufe. Neue Daten kommen über den Echtzeit-Webhook und das SDK." : "Import complete · no journeys in your old tool, so PixlPush stops reading your server. New data arrives through the real-time webhook and the SDK.")
     : c.historyImported ? (de ? "Import abgeschlossen · Änderungen aus deinem alten Tool werden weiter übernommen, bis du die Journeys zu PixlPush umstellst (Schritt 3)." : "Import complete · changes from your old tool keep syncing until you switch your journeys to PixlPush (step 3).")
     : c.nextSyncAt && new Date(c.nextSyncAt).getTime() > now ? `${de ? "Nächster Abgleich" : "Next sync"} ${relativeTime(c.nextSyncAt, now, de ? "de" : "en")}`
     : live ? (de ? "Läuft gerade" : "Running now") : (de ? "Nächster Abgleich innerhalb einer Minute" : "Next sync within a minute");

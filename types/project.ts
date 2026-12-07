@@ -540,6 +540,8 @@ export type IntegrationSettings = {
       lastCheckedAt?: string | null;
       nextSyncAt?: string;
       historyImported?: boolean;
+      /** False when no journeys were copied from the old tool: nothing to switch over. */
+      hasJourneys?: boolean;
       /** Webhook only: where the customer's server pushes live events. */
       pushUrl?: string;
       /** Webhook only: the configured purchase history endpoint. */
