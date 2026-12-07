@@ -73,6 +73,9 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
   const n = (v: number) => v.toLocaleString(de ? "de-DE" : "en-US");
   // A re-import: the users are already here; the feed is reading them again to update them.
   const rereading = !usersOnly && !done && (projectUsers ?? 0) > processed;
+  // Done: show the users actually kept. The server's total also counts users it deleted or that were skipped.
+  const kept = done && !rereading && total != null && projectUsers != null ? projectUsers : null;
+  const dropped = kept != null ? Math.max(0, total! - kept) : 0;
   const missing = total != null ? Math.max(0, total - (projectUsers ?? 0)) : 0;
 
   return (
@@ -108,9 +111,9 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
 
       {/* x of N users: N is counted on the customer's server */}
       <Stack direction="row" alignItems="baseline" gap={1} flexWrap="wrap">
-        <Typography fontWeight={800} fontSize="var(--fs-24)" color="#5b21b6" sx={{ fontVariantNumeric: "tabular-nums" }}>{n(processed)}</Typography>
+        <Typography fontWeight={800} fontSize="var(--fs-24)" color="#5b21b6" sx={{ fontVariantNumeric: "tabular-nums" }}>{n(kept ?? processed)}</Typography>
         <Typography fontWeight={600} fontSize="var(--fs-16)">
-          {total != null ? `${de ? "von" : "of"} ${n(total)} ${rereading ? (de ? "Nutzern mit Journey-Daten" : "users have their journey data") : de ? "Nutzern importiert" : "users imported"}` : de ? "Nutzer importiert" : "users imported"}
+          {kept != null ? `${de ? "Nutzer in PixlPush" : "users in PixlPush"} · ${n(total!)} ${de ? "von deinem Server gesendet" : "sent by your server"}` : total != null ? `${de ? "von" : "of"} ${n(total)} ${rereading ? (de ? "Nutzern mit Journey-Daten" : "users have their journey data") : de ? "Nutzern importiert" : "users imported"}` : de ? "Nutzer importiert" : "users imported"}
         </Typography>
         {percent != null && (
           <Box sx={{ ml: "auto", px: 1, py: 0.25, borderRadius: 999, bgcolor: "rgba(91,33,182,0.1)", color: "#5b21b6", fontWeight: 700, fontSize: "var(--fs-13)" }}>
@@ -118,6 +121,11 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
           </Box>
         )}
       </Stack>
+      {dropped > 0 && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          {de ? `${n(dropped)} gelöscht oder übersprungen (z. B. auf deinem Server gelöscht). Nichts fehlt.` : `${n(dropped)} deleted or skipped (for example deleted on your server). Nothing is missing.`}
+        </Typography>
+      )}
       {percent != null && (
         <Box sx={{ position: "relative", mt: 1 }}>
           <LinearProgress variant="determinate" value={percent} aria-label={de ? "Importfortschritt" : "Import progress"}
