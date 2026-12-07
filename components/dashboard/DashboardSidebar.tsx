@@ -178,7 +178,7 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
             <UnfoldMoreRounded className="sidebar-project-chevron" />
           </ButtonBase>
         </Tooltip>
-        <Menu anchorEl={menu} open={Boolean(menu)} onClose={(_event, reason) => { trackNamedWebsiteEvent('project_switcher_closed', { close_reason: reason, source: 'sidebar' }); setMenu(null); }} slotProps={{ paper: { sx: { minWidth: 220 } } }}>
+        <Menu keepMounted anchorEl={menu} open={Boolean(menu)} onClose={(_event, reason) => { trackNamedWebsiteEvent('project_switcher_closed', { close_reason: reason, source: 'sidebar' }); setMenu(null); }} slotProps={{ paper: { sx: { minWidth: 220 } } }}>
           {orderedProjects.map((project) => (
             <MenuItem
               key={project.id}
