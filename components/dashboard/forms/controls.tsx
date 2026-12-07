@@ -169,7 +169,7 @@ export function ImageField({ label, value, onChange, projectId }: { label: strin
           <input
             hidden
             type="file"
-            accept="image/png,image/jpeg,image/gif,image/webp"
+            accept="image/*"
             onChange={async (event) => {
               const file = event.target.files?.[0];
               event.target.value = '';

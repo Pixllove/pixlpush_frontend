@@ -278,7 +278,7 @@ export default function ProjectDetailsPanel({ showHeading = true, showProjectFie
                 {(logoPreviewUrl || project?.logoUrl) && <Box component="img" src={logoPreviewUrl ?? project?.logoUrl ?? undefined} alt={logoPreviewUrl ? t('dashboard.settings.selectedLogoPreview') : t('dashboard.settings.currentProjectLogo')} sx={{ width: 48, height: 48, borderRadius: 2, objectFit: 'cover', border: '1px solid #eeeaf3' }} />}
                 <Button component="label" variant="outlined" disabled={disabled}>
                   {logoFile ? logoFile.name : project?.logoUrl ? t('dashboard.settings.replaceLogo') : t('dashboard.settings.chooseLogo')}
-                  <input hidden type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={(event) => { const selected = event.target.files?.[0] ?? null; setLogoFile(selected); trackNamedWebsiteEvent('project_logo_selected', { file_selected: Boolean(selected), file_type: selected?.type.split('/')[1] ?? 'none' }); }} />
+                  <input hidden type="file" accept="image/*" onChange={(event) => { const selected = event.target.files?.[0] ?? null; setLogoFile(selected); trackNamedWebsiteEvent('project_logo_selected', { file_selected: Boolean(selected), file_type: selected?.type.split('/')[1] ?? 'none' }); }} />
                 </Button>
               </Stack>
             </Stack>

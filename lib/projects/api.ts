@@ -1,3 +1,4 @@
+import { toWebpFile } from "@/lib/images/to-webp";
 import { authRequest } from "@/lib/auth/client";
 import type {
   AudienceGroup,
@@ -93,7 +94,7 @@ export const projectApi = {
 
   uploadLogo: async (projectId: string, file: File) => {
     const form = new FormData();
-    form.append('file', file);
+    form.append('file', await toWebpFile(file));
     return authRequest<{ id: string; logoUrl: string | null; updatedAt: string }>(
       `/${encodeURIComponent(projectId)}/logo`,
       form,
@@ -534,7 +535,7 @@ export const emailApi = {
      */
     uploadAsset: async (projectId: string, file: File, kind: "image" | "logo", key?: string) => {
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", await toWebpFile(file));
       let response: Response;
       try {
         // No Content-Type header: the browser adds the multipart boundary itself.

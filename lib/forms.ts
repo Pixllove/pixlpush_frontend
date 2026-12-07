@@ -1,3 +1,4 @@
+import { toWebpFile } from '@/lib/images/to-webp';
 import { authRequest } from '@/lib/auth/client';
 import { audienceGroupsApi } from '@/lib/projects/api';
 import { defaultDraft, formDraftSchema, localZone, makeId, utcToWall, wallToUtc, withFieldsBlock, type FormDraft, type FormKind, type FormStatus } from '@/components/dashboard/forms/model';
@@ -371,7 +372,7 @@ export async function deleteForm(id: string, projectId: string): Promise<void> {
 /** Uploads a form image into the Project's forms folder; returns its public URL. */
 export async function uploadFormImage(file: File, projectId: string): Promise<{ url: string }> {
   const body = new FormData();
-  body.append('file', file);
+  body.append('file', await toWebpFile(file));
   // No Content-Type header: the browser adds the multipart boundary itself.
   const response = await fetch(`${base}${path(projectId, '/assets')}`, { method: 'POST', body, credentials: 'same-origin' }).catch(() => {
     throw { status: 0, message: 'Cannot reach the server. Check your connection.' };
