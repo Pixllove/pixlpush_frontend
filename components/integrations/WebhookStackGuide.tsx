@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Box, Button, MenuItem, Stack, Tab, Tabs, TextField, Typography } from "@mui/material";
+import { Box, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import CodeBlock from "@/components/docs/CodeBlock";
+import CodeTabs from "@/components/docs/CodeTabs";
 import {
   APP_IDENTIFY,
   BACKEND_REALTIME,
@@ -17,57 +19,18 @@ import {
 type Group = "backend" | "db" | "app";
 type Choice = Record<Group, string>;
 
-const STORAGE_KEY = "pixlpush:webhook-stack";
-const DEFAULT: Choice = { backend: "node", db: "postgres", app: "flutter" };
+/** The docs code card's language badge. */
+const LANGUAGE: Record<string, string> = {
+  js: "JavaScript", ts: "TypeScript", python: "Python", php: "PHP", ruby: "Ruby", go: "Go", java: "Java",
+  kotlin: "Kotlin", csharp: "C#", rust: "Rust", elixir: "Elixir", sql: "SQL", dart: "Dart", bash: "Shell", json: "JSON",
+};
+export const languageLabel = (lang?: string) => LANGUAGE[lang ?? ""] ?? "Text";
 
-const mono = { fontFamily: "var(--pp-mono)", fontSize: "var(--fs-12)" } as const;
-
-/** Dark code card. With several variants it shows a tab per stack; a tab switches every snippet of that kind on the page. */
-export function CodeBlock({ code, lang, variants, group, choice, onChoose }: {
-  code?: string;
-  lang?: string;
-  variants?: Snippet[];
-  group?: Group;
-  choice?: Choice;
-  onChoose?: (group: Group, key: string) => void;
-}) {
-  const [copied, setCopied] = useState(false);
-  const current = variants && group && choice ? variants.find((v) => v.key === choice[group]) ?? variants[0] : undefined;
-  const text = current?.code ?? code ?? "";
-  const copy = () => void navigator.clipboard.writeText(text).then(() => {
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  });
-  return (
-    <Box sx={{ borderRadius: 1.5, bgcolor: "#1e1b2e", color: "#ece8ff", overflow: "hidden", minWidth: 0 }}>
-      <Stack direction="row" alignItems="center" sx={{ bgcolor: "rgba(255,255,255,0.06)", minHeight: 38, pl: variants ? 0 : 1.5 }}>
-        {variants && group && onChoose ? (
-          <Tabs
-            value={current?.key}
-            onChange={(_, key) => onChoose(group, key)}
-            variant="scrollable"
-            scrollButtons="auto"
-            sx={{
-              flex: 1, minWidth: 0, minHeight: 38,
-              "& .MuiTab-root": { minHeight: 38, py: 0, px: 1.5, textTransform: "none", fontSize: "var(--fs-12)", color: "#a59fc7" },
-              "& .MuiTab-root.Mui-selected": { color: "#fff" },
-              "& .MuiTabs-indicator": { bgcolor: "#b794ff" },
-              "& .MuiTabScrollButton-root": { color: "#d8ccff" },
-            }}
-          >
-            {variants.map((v) => <Tab key={v.key} value={v.key} label={v.label} />)}
-          </Tabs>
-        ) : (
-          <Typography sx={{ ...mono, color: "#a59fc7", flex: 1 }}>{lang ?? ""}</Typography>
-        )}
-        <Button size="small" onClick={copy} sx={{ color: "#d8ccff", minWidth: 64, flexShrink: 0 }}>
-          {copied ? "Copied" : "Copy"}
-        </Button>
-      </Stack>
-      <Box component="pre" sx={{ m: 0, p: 1.5, overflowX: "auto", ...mono, lineHeight: 1.6 }}>{text}</Box>
-    </Box>
-  );
-}
+// Same sync as the docs' CodeTabs (event + storage per group), so the pickers and every snippet's tabs move together.
+const TAB_EVENT = "pp-docs-tab";
+const tabGroup = (group: Group) => `webhook-${group}`;
+const LISTS: Record<Group, Snippet[]> = { backend: BACKEND_ROUTE, db: DB_QUERY, app: APP_IDENTIFY };
+const DEFAULT: Choice = { backend: BACKEND_ROUTE[0].label, db: DB_QUERY[0].label, app: APP_IDENTIFY[0].label };
 
 type Step = { title: string; text: string; code?: string; lang?: string; variants?: Snippet[]; group?: Group };
 
@@ -84,7 +47,7 @@ const STEPS: Step[] = [
   { title: "Use the same user id in the app (SDK)", text: "The feed's user_id, the real-time user_id and the id your app passes to the PixlPush SDK must be the same value. Then PixlPush keeps one user, never a duplicate.", variants: APP_IDENTIFY, group: "app" },
 ];
 
-/** The reference shape for the AI prompt and the email: one backend and one database. */
+/** The reference shape for the AI prompt: one backend, one database, one app. */
 export function referenceSteps(backend = "node", db = "postgres", app = "flutter") {
   const pick: Choice = { backend, db, app };
   return STEPS.map((step) => {
@@ -97,44 +60,59 @@ export function referenceSteps(backend = "node", db = "postgres", app = "flutter
 export default function WebhookStackGuide() {
   const [choice, setChoice] = useState<Choice>(DEFAULT);
   useEffect(() => {
-    try {
-      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
-      if (saved) setChoice((c) => ({ ...c, ...saved }));
-    } catch { /* first visit */ }
+    const saved = (group: Group) => {
+      try { return localStorage.getItem(`pp-docs-tab:${tabGroup(group)}`); } catch { return null; }
+    };
+    setChoice((c) => ({ backend: saved("backend") ?? c.backend, db: saved("db") ?? c.db, app: saved("app") ?? c.app }));
+    const sync = (event: Event) => {
+      const { group, value } = (event as CustomEvent<{ group: string; value: string }>).detail;
+      const key = (Object.keys(LISTS) as Group[]).find((g) => tabGroup(g) === group);
+      if (key) setChoice((c) => ({ ...c, [key]: value }));
+    };
+    window.addEventListener(TAB_EVENT, sync);
+    return () => window.removeEventListener(TAB_EVENT, sync);
   }, []);
-  const choose = (group: Group, key: string) => setChoice((c) => {
-    const next = { ...c, [group]: key };
-    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* private mode */ }
-    return next;
-  });
+  const choose = (group: Group, label: string) => {
+    try { localStorage.setItem(`pp-docs-tab:${tabGroup(group)}`, label); } catch { /* storage blocked */ }
+    window.dispatchEvent(new CustomEvent(TAB_EVENT, { detail: { group: tabGroup(group), value: label } }));
+  };
+  const picker = (group: Group, label: string, helper?: string) => (
+    <TextField select size="small" label={label} value={choice[group]} onChange={(e) => choose(group, e.target.value)}
+      helperText={helper} sx={{ minWidth: { sm: 220 }, flex: { xs: 1, sm: "0 0 auto" } }}>
+      {LISTS[group].map((item) => <MenuItem key={item.key} value={item.label}>{item.label}</MenuItem>)}
+    </TextField>
+  );
+  const dbKey = DB_QUERY.find((d) => d.label === choice.db)?.key ?? "";
 
   return (
-    <Stack gap={2.5}>
-      <Stack direction={{ xs: "column", sm: "row" }} gap={1.5} sx={{ p: 1.5, borderRadius: 2, bgcolor: "action.hover" }}>
-        <TextField select size="small" label="Your backend" value={choice.backend} onChange={(e) => choose("backend", e.target.value)} sx={{ minWidth: 220 }}>
-          {BACKEND_ROUTE.map((b) => <MenuItem key={b.key} value={b.key}>{b.label}</MenuItem>)}
-        </TextField>
-        <TextField select size="small" label="Your database" value={choice.db} onChange={(e) => choose("db", e.target.value)} sx={{ minWidth: 220 }}
-          helperText={DB_ALSO[choice.db] ? `Also: ${DB_ALSO[choice.db]}` : undefined}>
-          {DB_QUERY.map((d) => <MenuItem key={d.key} value={d.key}>{d.label}</MenuItem>)}
-        </TextField>
-        <TextField select size="small" label="Your app" value={choice.app} onChange={(e) => choose("app", e.target.value)} sx={{ minWidth: 180 }}>
-          {APP_IDENTIFY.map((a) => <MenuItem key={a.key} value={a.key}>{a.label}</MenuItem>)}
-        </TextField>
-      </Stack>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: -1 }}>
-        Pick your stack once, or use the tabs on any snippet: every snippet of that kind switches with it. Another language or ORM? The shape is the same: copy the closest one.
-      </Typography>
+    <Stack gap={3}>
+      <Box sx={{ p: 2, borderRadius: 2, border: "1px solid", borderColor: "divider", bgcolor: "background.paper" }}>
+        <Typography fontWeight={700} sx={{ mb: 0.5 }}>Your stack</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+          Every snippet below switches to it. The tabs on each snippet do the same. Another language or ORM? The shape is identical: copy the closest one.
+        </Typography>
+        <Stack direction={{ xs: "column", sm: "row" }} gap={1.5}>
+          {picker("backend", "Backend")}
+          {picker("db", "Database", DB_ALSO[dbKey] ? `Also ${DB_ALSO[dbKey]}` : undefined)}
+          {picker("app", "App SDK")}
+        </Stack>
+      </Box>
 
       {STEPS.map((step, i) => (
-        <Stack key={step.title} direction="row" gap={1.5} sx={{ minWidth: 0 }}>
-          <Box sx={{ flexShrink: 0, width: 28, height: 28, borderRadius: "50%", bgcolor: "primary.main", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontSize: "var(--fs-13)" }}>{i + 1}</Box>
+        <Stack key={step.title} direction="row" gap={1.75} sx={{ minWidth: 0 }}>
+          <Box sx={{ flexShrink: 0, width: 30, height: 30, borderRadius: "50%", bgcolor: "primary.main", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontSize: "var(--fs-13)", mt: 0.25 }}>{i + 1}</Box>
           <Box sx={{ minWidth: 0, flex: 1 }}>
-            <Typography fontWeight={700}>{step.title}</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: step.code || step.variants ? 1 : 0 }}>{step.text}</Typography>
-            {(step.code || step.variants) && (
-              <CodeBlock code={step.code} lang={step.lang} variants={step.variants} group={step.group} choice={choice} onChoose={choose} />
-            )}
+            <Typography fontWeight={700} fontSize="var(--fs-16)">{step.title}</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: step.code || step.variants ? 1.5 : 0, maxWidth: "75ch" }}>{step.text}</Typography>
+            {step.variants && step.group ? (
+              <CodeTabs
+                label={step.group === "db" ? "Database" : step.group === "app" ? "App SDK" : "Backend"}
+                group={tabGroup(step.group)}
+                options={Object.fromEntries(step.variants.map((v) => [v.label, { code: v.code, language: languageLabel(v.lang) }]))}
+              />
+            ) : step.code ? (
+              <CodeBlock code={step.code} language={languageLabel(step.lang)} />
+            ) : null}
           </Box>
         </Stack>
       ))}

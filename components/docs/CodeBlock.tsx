@@ -36,7 +36,7 @@ export const codeScrollbar = {
 } as const;
 
 const PROSE = new Set(["Shell", "Environment", "Text"]);
-const HASH_COMMENTS = new Set(["Shell", "Environment", "Ruby", "Text"]);
+const HASH_COMMENTS = new Set(["Shell", "Environment", "Ruby", "Python", "Elixir", "Text"]);
 const KEYWORDS = new Set("import from export default await async const let var function return new type interface if else true false null undefined class func extends implements as of in typeof void def end do target apply plugins dependencies buildscript".split(" "));
 
 type Kind = "comment" | "string" | "number" | "keyword" | "fn" | "type" | "property" | "punctuation";

@@ -26,7 +26,8 @@ import Link from "next/link";
 import { onboardingApi } from "@/lib/projects/api";
 import { FEED_FETCH, FEED_FETCH_SIZE, FEED_MAX_MB, FEED_PAGE, FEED_TIMEOUT_SECONDS } from "@/lib/webhook-feed";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
-import WebhookStackGuide, { CodeBlock, referenceSteps } from "./WebhookStackGuide";
+import WebhookStackGuide, { referenceSteps } from "./WebhookStackGuide";
+import CodeBlock from "@/components/docs/CodeBlock";
 
 const guideText = (isGerman: boolean, key: string) => {
   const en: Record<string, string> = {
@@ -415,7 +416,7 @@ export default function WebhookDeveloperGuide({
             <Typography variant="subtitle1" sx={{ mb: 1 }}>
               {guideText(de, "response")}
             </Typography>
-            <CodeBlock code={EXAMPLE} lang="json" />
+            <CodeBlock code={EXAMPLE} language="JSON" />
           </Box>
 
           <Box sx={{ overflowX: "auto" }}>
