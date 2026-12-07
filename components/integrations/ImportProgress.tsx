@@ -69,6 +69,8 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
   const finishAt = eta != null && eta > 0 ? new Date(Date.now() + eta * 1_000) : null;
   const usersDone = step > 1 || done;
   const n = (v: number) => v.toLocaleString(de ? "de-DE" : "en-US");
+  // A re-import: the users are already here; the feed is reading them again to update them.
+  const rereading = !done && (projectUsers ?? 0) > processed;
 
   return (
     <Box sx={{ mt: 1.5, p: { xs: 1.5, sm: 2 }, borderRadius: 2, border: "1px solid", borderColor: "rgba(91,33,182,0.18)", background: "linear-gradient(180deg, rgba(91,33,182,0.05), rgba(91,33,182,0.01))" }}>
@@ -84,7 +86,7 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
       <Stack direction="row" alignItems="baseline" gap={1} flexWrap="wrap">
         <Typography fontWeight={800} fontSize="var(--fs-24)" color="#5b21b6" sx={{ fontVariantNumeric: "tabular-nums" }}>{n(processed)}</Typography>
         <Typography fontWeight={600} fontSize="var(--fs-16)">
-          {total != null ? `${de ? "von" : "of"} ${n(total)} ${de ? "Nutzern importiert" : "users imported"}` : de ? "Nutzer importiert" : "users imported"}
+          {total != null ? `${de ? "von" : "of"} ${n(total)} ${rereading ? (de ? "Nutzern aktualisiert" : "users updated") : de ? "Nutzern importiert" : "users imported"}` : de ? "Nutzer importiert" : "users imported"}
         </Typography>
         {percent != null && (
           <Box sx={{ ml: "auto", px: 1, py: 0.25, borderRadius: 999, bgcolor: "rgba(91,33,182,0.1)", color: "#5b21b6", fontWeight: 700, fontSize: "var(--fs-13)" }}>
@@ -92,6 +94,7 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
           </Box>
         )}
       </Stack>
+        {rereading && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{de ? `Alle ${n(projectUsers ?? 0)} Nutzer sind bereits in PixlPush. Sie werden erneut gelesen, um Segmente und Journey-Schritte zu ergänzen; nichts wird doppelt angelegt.` : `All ${n(projectUsers ?? 0)} users are already in PixlPush. They are read again to add their segments and journey steps; nothing is created twice.`}</Typography>}
       {percent != null && (
         <Box sx={{ position: "relative", mt: 1 }}>
           <LinearProgress variant="determinate" value={percent} aria-label={de ? "Importfortschritt" : "Import progress"}
