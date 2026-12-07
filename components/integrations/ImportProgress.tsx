@@ -77,16 +77,33 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
       <Stack direction="row" alignItems="center" gap={1} sx={{ mb: 1 }}>
         <Box sx={{ width: 9, height: 9, borderRadius: "50%", bgcolor: done ? "#059669" : "#6d28d9", animation: done ? undefined : `${ring} 1.6s ease-out infinite` }} />
         <Typography fontWeight={700} fontSize="var(--fs-15)">
-          {done ? (de ? "Erstimport abgeschlossen" : "First import complete") : de ? "Erstimport läuft" : "First import in progress"}
+          {done ? (de ? "Erstimport abgeschlossen" : "First import complete") : rereading ? (de ? "Journey-Daten werden ergänzt" : "Adding journey data") : de ? "Erstimport läuft" : "First import in progress"}
         </Typography>
-        {!done && progress.phaseLabel && <Typography variant="body2" color="text.secondary" sx={{ ml: 0.5 }}>· {progress.phaseLabel}</Typography>}
+        {!done && !rereading && progress.phaseLabel && <Typography variant="body2" color="text.secondary" sx={{ ml: 0.5 }}>· {progress.phaseLabel}</Typography>}
       </Stack>
+
+      {/* Re-import: the users are already imported; only their journey and segment data is being added. */}
+      {rereading && (
+        <Box sx={{ mb: 1.5, p: 1.25, borderRadius: 1.5, bgcolor: "rgba(5,150,105,0.08)", border: "1px solid rgba(5,150,105,0.25)" }}>
+          <Stack direction="row" alignItems="baseline" gap={1} flexWrap="wrap">
+            <Typography fontWeight={700} color="#059669">✓ {de ? "Nutzer" : "Users"}</Typography>
+            <Typography fontWeight={800} fontSize="var(--fs-20)" sx={{ fontVariantNumeric: "tabular-nums" }}>{n(Math.min(projectUsers ?? 0, total ?? Infinity))}</Typography>
+            <Typography fontWeight={600}>{total != null ? `${de ? "von" : "of"} ${n(total)} ` : ""}{de ? "importiert" : "imported"}</Typography>
+          </Stack>
+          <Typography variant="body2" color="text.secondary">{de ? "Alle Nutzer sind da. Nichts wird doppelt angelegt." : "All your users are here. Nobody is added twice."}</Typography>
+        </Box>
+      )}
+      {rereading && (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+          {de ? "Jetzt: für jeden Nutzer seinen Journey-Schritt und seine Segmente aus deinem alten Tool übernehmen, damit die Journey-Zahlen stimmen." : "Now: copying each user's journey step and segments from your old tool, so your journey counts are complete."}
+        </Typography>
+      )}
 
       {/* x of N users: N is counted on the customer's server */}
       <Stack direction="row" alignItems="baseline" gap={1} flexWrap="wrap">
         <Typography fontWeight={800} fontSize="var(--fs-24)" color="#5b21b6" sx={{ fontVariantNumeric: "tabular-nums" }}>{n(processed)}</Typography>
         <Typography fontWeight={600} fontSize="var(--fs-16)">
-          {total != null ? `${de ? "von" : "of"} ${n(total)} ${rereading ? (de ? "Nutzern aktualisiert" : "users updated") : de ? "Nutzern importiert" : "users imported"}` : de ? "Nutzer importiert" : "users imported"}
+          {total != null ? `${de ? "von" : "of"} ${n(total)} ${rereading ? (de ? "Nutzern mit Journey-Daten" : "users have their journey data") : de ? "Nutzern importiert" : "users imported"}` : de ? "Nutzer importiert" : "users imported"}
         </Typography>
         {percent != null && (
           <Box sx={{ ml: "auto", px: 1, py: 0.25, borderRadius: 999, bgcolor: "rgba(91,33,182,0.1)", color: "#5b21b6", fontWeight: 700, fontSize: "var(--fs-13)" }}>
@@ -94,7 +111,6 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
           </Box>
         )}
       </Stack>
-        {rereading && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{de ? `Alle ${n(projectUsers ?? 0)} Nutzer sind bereits in PixlPush. Sie werden erneut gelesen, um Segmente und Journey-Schritte zu ergänzen; nichts wird doppelt angelegt.` : `All ${n(projectUsers ?? 0)} users are already in PixlPush. They are read again to add their segments and journey steps; nothing is created twice.`}</Typography>}
       {percent != null && (
         <Box sx={{ position: "relative", mt: 1 }}>
           <LinearProgress variant="determinate" value={percent} aria-label={de ? "Importfortschritt" : "Import progress"}
