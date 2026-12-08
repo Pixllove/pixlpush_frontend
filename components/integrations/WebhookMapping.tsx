@@ -159,7 +159,7 @@ const sourceKey = (value: string) =>
     .slice(0, 80) || "segment";
 /** PixlPush's built-in lifecycle segments a server segment can be associated with. */
 /** External segment · PixlPush segment · Membership rules · switch. */
-const segmentGrid = "minmax(110px, 0.6fr) minmax(280px, 1.3fr) minmax(320px, 1.8fr) 110px";
+const segmentGrid = "minmax(110px, 0.6fr) minmax(340px, 1.5fr) minmax(320px, 1.8fr) 110px";
 const LIFECYCLE_TARGETS = SEGMENT_PURPOSES.filter(
   (item) => item.key !== "other",
 );
