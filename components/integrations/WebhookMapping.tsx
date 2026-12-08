@@ -749,15 +749,23 @@ export default function WebhookMapping({
     segment = { ...segment, lifecycle: lifecycleOf(segment) };
     if (segment.enabled === false) return segment;
     if (segment.membership || !segment.lifecycle) return segment;
+    // A predefined segment brings its own events; product rules are only added by hand.
+    if (mappingType(segment.lifecycle) === "predefined") return segment;
     if (!suggestion?.products.length || !suggestion.signals.length) return segment;
     // A lifecycle segment shared with another row keeps following server events.
     if (allSegments.some((other) => other.sourceName !== segment.sourceName && other.enabled !== false && lifecycleOf(other) === segment.lifecycle)) return segment;
     return { ...segment, membership: { products: suggestion.products, signals: suggestion.signals, userTypes: suggestion.userTypes } };
   };
+  const presetRulesOf = (lifecycle?: string) => sample.data?.presetRules?.find((item) => item.name === lifecycle);
+  /** Why a row can't be on (it is saved off while this is set), or null. */
+  const blockerOf = (segment: SegmentRule) => {
+    const filled = withSuggestion({ ...segment, enabled: true });
+    return enableBlocker(filled.membership, suggestionFor(segment.sourceName), mappingType(filled.lifecycle) === "predefined");
+  };
   // 3.2 membership rules: one rule set per lifecycle segment. Every product is processed automatically.
   const segmentProblems = allSegments
     .map(withSuggestion)
-    .filter((segment) => segment.enabled !== false && segment.membership)
+    .filter((segment) => segment.enabled !== false && segment.membership && !blockerOf(segment))
     .flatMap((segment) => {
       const issues = membershipIssues(segment.membership!);
       if (!segment.lifecycle) issues.unshift("Choose a PixlPush lifecycle segment.");
@@ -836,7 +844,8 @@ export default function WebhookMapping({
                 }
               : {}),
           })),
-        segments: segments.map(withSuggestion),
+        // A row with missing data is saved off, never half-on.
+        segments: segments.map(withSuggestion).map((segment) => (segment.enabled !== false && blockerOf(segment) ? { ...segment, enabled: false } : segment)),
         categories,
         // Only confirmed 3.3 choices are saved; unconfirmed history is still stored, just not linked.
         campaigns: Object.entries(campaignChoices)
@@ -1292,11 +1301,13 @@ export default function WebhookMapping({
           </Box>
         )}
         {allSegments.map((segment) => {
-          const enabled = segment.enabled !== false;
-          const suggested = suggestLifecycle(segment.sourceName, segment.membership?.signals ?? suggestionFor(segment.sourceName)?.signals ?? []);
           const type = mappingType(lifecycleOf(segment));
-          // Rules the row would publish with if turned on, so prefilled suggestions count.
-          const blocker = enableBlocker(withSuggestion({ ...segment, enabled: true }).membership, suggestionFor(segment.sourceName));
+          // Missing data turns the row off (saved off on publish) until the data arrives.
+          const blocker = blockerOf(segment);
+          const enabled = segment.enabled !== false && !blocker;
+          const presetRules = !segment.membership && type === "predefined" ? presetRulesOf(lifecycleOf(segment)) : undefined;
+          const received = new Set([...(sample.data?.billingEvents ?? []), ...(sample.data?.events ?? [])]);
+          const suggested = suggestLifecycle(segment.sourceName, segment.membership?.signals ?? suggestionFor(segment.sourceName)?.signals ?? []);
           return (
             <Box
               key={segment.sourceName}
@@ -1322,7 +1333,7 @@ export default function WebhookMapping({
                 {blocker && (
                   <Typography variant="caption" color="warning.main" sx={{ display: "flex", gap: 0.5, mt: 0.5 }}>
                     <WarningAmberRounded sx={{ fontSize: 14, mt: "2px" }} />
-                    {enabled ? `${tr("Incomplete:", "Unvollständig:")} ${blocker}` : `${tr("Can't enable yet.", "Noch nicht aktivierbar.")} ${blocker}`}
+                    {`${tr("Off until this is fixed:", "Aus, bis das behoben ist:")} ${blocker}`}
                   </Typography>
                 )}
               </Box>
@@ -1345,6 +1356,23 @@ export default function WebhookMapping({
                   color={type === "predefined" ? "success" : type === "custom" ? "secondary" : "default"}
                 />
               </Stack>
+              {presetRules ? (
+                <Stack gap={0.75} sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 1, minWidth: 0 }} aria-label={`${segment.sourceName} predefined events`}>
+                  {[[tr("Joins on", "Eintritt bei"), presetRules.enter], [tr("Leaves on", "Austritt bei"), presetRules.exit]].map(([label, events]) => (
+                    <Stack key={label as string} direction="row" gap={1} alignItems="baseline">
+                      <Typography variant="body2" color="text.secondary" sx={{ minWidth: 80 }}>{label as string}</Typography>
+                      <Stack direction="row" flexWrap="wrap" gap={0.5}>
+                        {(events as string[]).length ? (events as string[]).map((event) => (
+                          <Chip key={event} size="small" label={received.has(event) ? `${event} ✓` : event} color={received.has(event) ? "success" : "default"} variant={received.has(event) ? "filled" : "outlined"} sx={{ fontFamily: "var(--pp-mono)" }} />
+                        )) : <Typography variant="body2">—</Typography>}
+                      </Stack>
+                    </Stack>
+                  ))}
+                  <Typography variant="caption" color="text.secondary">
+                    {tr(`This predefined segment's own events (✓ = received from your webhook). It also follows segment_entered for "${segment.sourceName}". No product needed.`, `Die Ereignisse dieses vordefinierten Segments (✓ = von deinem Webhook empfangen). Es folgt außerdem segment_entered für „${segment.sourceName}“. Kein Produkt nötig.`)}
+                  </Typography>
+                </Stack>
+              ) : (
               <MembershipEditor
                 segmentName={segment.sourceName}
                 membership={segment.membership}
@@ -1356,6 +1384,7 @@ export default function WebhookMapping({
                 disabled={!canEdit || busy}
                 onChange={(membership) => updateSegment(segment.sourceName, { membership })}
               />
+              )}
               <FormControlLabel
                 sx={mappingSwitchLabelSx}
                 control={
@@ -1364,7 +1393,7 @@ export default function WebhookMapping({
                     sx={webhookSwitchSx}
                     checked={enabled}
                     // Turning off always works; turning on needs real webhook data (see enableBlocker).
-                    disabled={!canEdit || busy || (!enabled && !!blocker)}
+                    disabled={!canEdit || busy || !!blocker}
                     onChange={(_, on) =>
                       updateSegment(segment.sourceName, {
                         enabled: on,

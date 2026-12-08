@@ -285,6 +285,8 @@ export type WebhookSample = {
   productPeriods?: Record<string, string | null>;
   /** Rules proposed from the sample; shown as suggestions and saved only once accepted. */
   membershipSuggestions?: MembershipSuggestion[];
+  /** Each predefined lifecycle segment's own events (what puts users in and takes them out). */
+  presetRules?: { name: string; enter: string[]; exit: string[] }[];
   fieldMatches: { source: string; target: string | null; status: MatchStatus; reason: string; samples: string[] }[];
   eventMatches: { source: string; target: string | null; status: MatchStatus; reason: string; candidates: { name: string; score: number; reason: string }[]; sampleProperties: string[] }[];
   knownEvents: { name: string; standard: boolean; description: string | null }[];

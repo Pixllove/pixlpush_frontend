@@ -145,22 +145,24 @@ export function membershipIssues(membership: Membership): string[] {
 }
 
 /**
- * Why this row cannot be turned on yet, or null when it can. A row needs either complete
- * membership rules (a product and an event; user type may stay "Any"), or, with no rules,
- * segment_entered events the webhook sent for it. Nothing here is guessed.
+ * Why this row cannot be turned on yet, or null when it can. What is required comes from the
+ * rules the row would publish, never from a name:
+ * - product rules (any product or billing event set): a product and an event; user type may stay "Any";
+ * - a predefined segment without product rules: nothing, its own events decide;
+ * - otherwise (follows the server's segment): segment_entered received for it.
  */
 export function enableBlocker(
   membership: Membership | undefined,
-  suggestion: { enteredUsers?: number; note?: string } | null | undefined,
+  suggestion: { enteredUsers?: number } | null | undefined,
+  predefined = false,
 ): string | null {
   if (membership && (membership.products.length || membership.signals.length || membership.userTypes.length)) {
     const issues = membershipIssues(membership);
     return issues.length ? issues.join(" ") : null;
   }
+  if (predefined) return null;
   if ((suggestion?.enteredUsers ?? 0) > 0) return null;
-  return suggestion?.note?.startsWith("Not enough")
-    ? suggestion.note
-    : "No webhook data for this segment yet: no segment_entered, and no product_id with a matching event.";
+  return "Your server has not sent segment_entered for this segment yet, and it has no product rules.";
 }
 
 const chipSx = {
@@ -340,7 +342,8 @@ export function MembershipEditor({
       }}
       aria-label={`${segmentName} membership rules`}
     >
-      <ChipField
+      {/* Products only matter for product rules: shown once the rule has a product or a billing event. */}
+      {(rule.products.length > 0 || rule.signals.length > 0) && <ChipField
         label={de ? "Produkt" : "Product"}
         value={rule.products}
         options={products}
@@ -351,7 +354,7 @@ export function MembershipEditor({
         }
         describe={(product) => (de ? PERIOD_LABEL_DE : PERIOD_LABEL)[productPeriods[product] ?? ""] ?? null}
         onChange={(next) => update({ ...rule, products: next })}
-      />
+      />}
       <ChipField
         label={de ? "Ereignis / Daten" : "Event / data"}
         value={rule.signals}
