@@ -562,7 +562,7 @@ export function LifecyclePicker({
                 bgcolor: "var(--pp-primary-soft, rgba(91, 33, 182, 0.08))",
               }}
             >
-              <Typography variant="body2" title={value} sx={{ overflowWrap: "anywhere" }}>
+              <Typography variant="body2" title={value} sx={{ overflowWrap: "break-word" }}>
                 {value}
               </Typography>
             </Box>

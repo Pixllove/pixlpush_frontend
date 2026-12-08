@@ -159,7 +159,7 @@ const sourceKey = (value: string) =>
     .slice(0, 80) || "segment";
 /** PixlPush's built-in lifecycle segments a server segment can be associated with. */
 /** External segment · PixlPush segment · Membership rules · switch. */
-const segmentGrid = "minmax(140px, 0.8fr) minmax(220px, 1fr) minmax(320px, 1.8fr) 120px";
+const segmentGrid = "minmax(110px, 0.6fr) minmax(280px, 1.3fr) minmax(320px, 1.8fr) 110px";
 const LIFECYCLE_TARGETS = SEGMENT_PURPOSES.filter(
   (item) => item.key !== "other",
 );
@@ -1339,9 +1339,8 @@ export default function WebhookMapping({
             >
               <Box sx={{ minWidth: 0 }}>
                 <Typography
-                  variant="body2"
                   fontWeight={600}
-                  sx={{ fontFamily: "var(--pp-mono)", overflowWrap: "anywhere" }}
+                  sx={{ fontFamily: "var(--pp-mono)", fontSize: "var(--fs-12)", overflowWrap: "break-word" }}
                 >
                   {segment.sourceName}
                 </Typography>
@@ -1352,8 +1351,8 @@ export default function WebhookMapping({
                   </Typography>
                 )}
               </Box>
-              <Stack direction="row" gap={1} alignItems="center" sx={{ minWidth: 0 }}>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Stack gap={0.75} alignItems="flex-start" sx={{ minWidth: 0 }}>
+                <Box sx={{ width: "100%", minWidth: 0 }}>
                   <LifecyclePicker
                     value={lifecycleOf(segment)}
                     predefined={LIFECYCLE_TARGETS.map((item) => item.label)}
