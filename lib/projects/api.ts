@@ -948,6 +948,8 @@ export const usersApi = {
 export type SegmentRulesInput =
   | { operator?: "AND" | "OR"; conditions: Array<{ event: string }> }
   | { source: "server"; enter: string[]; exit: string[] }
+  /** Entry and exit events from any source; also your own SDK segments with exit events. */
+  | { source: "preset"; enter: string[]; exit: string[] }
   | { source: "product"; products: string[]; signals: string[]; userTypes: string[]; externalSegment?: string };
 
 export const eventsApi = {

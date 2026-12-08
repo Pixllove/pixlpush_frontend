@@ -51,12 +51,15 @@ import {
   dataSyncApi,
   eventsApi,
   integrationsApi,
+  lifecycleSegmentsApi,
   projectKeys,
   type SegmentRulesInput,
 } from "@/lib/projects/api";
 import {
   SEGMENT_PURPOSES,
   SOURCE_COPY,
+  entryExitChoices,
+  type EventChoice,
   type SegmentSource,
 } from "@/lib/lifecycle-purposes";
 import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
@@ -145,6 +148,8 @@ function EventPicker({
   loading,
   disabled,
   emptyDescription,
+  describe,
+  blocked = [],
 }: {
   options: EventOption[];
   selected: string[];
@@ -152,6 +157,10 @@ function EventPicker({
   loading?: boolean;
   disabled?: boolean;
   emptyDescription: string;
+  /** Line under each event; defaults to its claim or "Tracked events". */
+  describe?: (option: EventOption) => string;
+  /** Events chosen on the other side (entry vs exit): can't be picked here. */
+  blocked?: string[];
 }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -207,7 +216,8 @@ function EventPicker({
           >
             {paged.map((option) => {
               const checked = selected.includes(option.name);
-              const locked = Boolean(option.assignedSegment) || disabled;
+              const isBlocked = blocked.includes(option.name);
+              const locked = Boolean(option.assignedSegment) || disabled || isBlocked;
               return (
                 <ListItemButton
                   key={option.name}
@@ -239,9 +249,13 @@ function EventPicker({
                       fontSize="var(--fs-12)"
                       noWrap
                     >
-                      {option.assignedSegment
-                        ? `Already assigned to ${option.assignedSegment.name}`
-                        : "Tracked events"}
+                      {isBlocked
+                        ? "Chosen on the other list"
+                        : describe
+                          ? describe(option)
+                          : option.assignedSegment
+                            ? `Already assigned to ${option.assignedSegment.name}`
+                            : "Tracked events"}
                     </Typography>
                   </Box>
                   {checked && <CheckRounded color="primary" fontSize="small" />}
@@ -306,6 +320,8 @@ export default function LifecycleSegmentCreateDialog({
     name: string;
     description: string;
     rules: SegmentRulesInput;
+    /** Set for a predefined segment: its entry/exit events are updated instead of creating a segment. */
+    presetId?: string;
   }) => void;
   events?: ProjectEventCatalogEntry[];
   eventsLoading?: boolean;
@@ -319,13 +335,24 @@ export default function LifecycleSegmentCreateDialog({
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
   const [purposeKey, setPurposeKey] = useState("");
+  const [kind, setKind] = useState<"predefined" | "custom">();
   const [chosenSource, setChosenSource] = useState<SegmentSource>();
   const [enter, setEnter] = useState<string[]>([]);
   const [exit, setExit] = useState<string[]>([]);
   const [editExit, setEditExit] = useState(false);
   const purpose = SEGMENT_PURPOSES.find((item) => item.key === purposeKey);
+  const segmentType = purposeKey === "other" ? "custom" : "predefined";
+  // The predefined segment rows, to configure the existing one instead of creating a copy.
+  const segmentRows = useQuery({
+    queryKey: ["projects", "lifecycle-segments", projectId],
+    queryFn: () => lifecycleSegmentsApi.list(projectId!),
+    enabled: Boolean(open && projectId),
+  });
+  const presetRow = purpose && purpose.key !== "other" ? segmentRows.data?.find((row) => row.preset === purpose.key) : undefined;
+  const presetRules = presetRow?.rules as { source?: string; enter?: string[]; exit?: string[] } | undefined;
+  // Linked to a webhook segment in Webhook mapping: configured there, not here.
+  const presetLinked = Boolean(presetRules && presetRules.source !== "preset");
   // Preset purposes use their recommended source; only "Something else" lets the customer choose.
   const source = purpose?.source ?? chosenSource;
   const isWebhook = source === "webhook";
@@ -360,8 +387,8 @@ export default function LifecycleSegmentCreateDialog({
     setStep(0);
     setName("");
     setDescription("");
-    setSelectedEvents([]);
     setPurposeKey("");
+    setKind(undefined);
     setChosenSource(undefined);
     setEnter([]);
     setExit([]);
@@ -374,11 +401,43 @@ export default function LifecycleSegmentCreateDialog({
     setPurposeKey(key);
     setChosenSource(undefined);
     setName(next?.suggestedName ?? "");
-    setEnter(next?.server?.enter ?? []);
-    setExit(next?.server?.exit ?? []);
+    // A predefined segment starts from the events it is configured with now (active), else its defaults.
+    const row = segmentRows.data?.find((item) => item.preset === key)?.rules as { source?: string; enter?: string[]; exit?: string[] } | undefined;
+    const configured = row?.source === "preset" ? row : undefined;
+    setEnter(configured?.enter ?? next?.server?.enter ?? []);
+    setExit(configured?.exit ?? next?.server?.exit ?? []);
   };
 
   const eventOptions = useMemo<EventOption[]>(() => events ?? [], [events]);
+  // Entry and exit lists for the SDK step: active, recommended (off until picked), received.
+  const choices = useMemo(
+    () =>
+      entryExitChoices(
+        segmentType === "predefined" ? purpose?.key : undefined,
+        selectedSdk ?? "mobile",
+        segmentType === "predefined" && presetRules?.source === "preset" ? { enter: presetRules.enter ?? [], exit: presetRules.exit ?? [] } : undefined,
+        eventOptions.map((item) => item.name),
+      ),
+    [segmentType, purpose, selectedSdk, presetRules, eventOptions],
+  );
+  const asOptions = (list: EventChoice[], claims: boolean): EventOption[] =>
+    list.map((choice) => {
+      const known = eventOptions.find((item) => item.name === choice.name);
+      return {
+        name: choice.name,
+        firstSeenAt: known?.firstSeenAt ?? null,
+        lastSeenAt: known?.lastSeenAt ?? null,
+        eventCount: known?.eventCount ?? 0,
+        active: known?.active ?? false,
+        // Claims only matter for a custom segment's entry events without exit events.
+        assignedSegment: claims ? known?.assignedSegment ?? null : null,
+      };
+    });
+  const choiceLabel = (list: EventChoice[]) => (option: EventOption) => {
+    const choice = list.find((item) => item.name === option.name);
+    const received = choice?.received ? "received from this SDK" : "not received yet";
+    return choice?.state === "active" ? `Active · ${received}` : choice?.state === "recommended" ? `Recommended, optional · ${received}` : "Received from this SDK";
+  };
   const eventListLoading = open && eventsLoading && !error;
   const toggleIn =
     (setter: (update: (current: string[]) => string[]) => void) =>
@@ -424,7 +483,7 @@ export default function LifecycleSegmentCreateDialog({
       ? Boolean(purpose && source && (purpose.key !== "other" || name.trim()))
       : isWebhook
         ? serverReady
-        : Boolean(selectedSdk) && selectedEvents.length > 0;
+        : Boolean(selectedSdk) && serverReady && !presetLinked;
   const subtitle = [
     "Choose how users enter this segment.",
     isWebhook
@@ -442,18 +501,23 @@ export default function LifecycleSegmentCreateDialog({
   const canCreate =
     Boolean(name.trim()) &&
     !loading &&
-    (isWebhook ? serverReady : selectedEvents.length > 0);
+    serverReady &&
+    !presetLinked;
   const create = () =>
-    onCreate({
-      name: name.trim(),
-      description: description.trim(),
-      rules: isWebhook
-        ? { source: "server", enter, exit }
+    onCreate(
+      presetRow
+        ? // Predefined: configure the existing segment's entry and exit events (any source).
+          { name: presetRow.name, description: "", presetId: presetRow.id, rules: { source: "preset", enter, exit } }
         : {
-            operator: "OR",
-            conditions: selectedEvents.map((event) => ({ event })),
+            name: name.trim(),
+            description: description.trim(),
+            rules: isWebhook
+              ? { source: "server", enter, exit }
+              : exit.length
+                ? { source: "preset", enter, exit }
+                : { operator: "OR", conditions: enter.map((event) => ({ event })) },
           },
-    });
+    );
 
   const SOURCES: {
     key: SegmentSource;
@@ -506,6 +570,40 @@ export default function LifecycleSegmentCreateDialog({
 
         {step === 0 ? (
           <Stack gap={2}>
+            <Typography variant="h4">Segment type</Typography>
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1.5 }}>
+              {(
+                [
+                  ["predefined", "PixlPush predefined", "Use a ready-made lifecycle segment"],
+                  ["custom", "Custom segment", "Name it and choose its events"],
+                ] as const
+              ).map(([key, title, detail]) => (
+                <ListItemButton
+                  key={key}
+                  selected={kind === key}
+                  disabled={loading}
+                  onClick={() => {
+                    if (kind === key) return;
+                    setKind(key);
+                    if (key === "custom") choosePurpose("other");
+                    else {
+                      setPurposeKey("");
+                      setName("");
+                      setEnter([]);
+                      setExit([]);
+                    }
+                  }}
+                  sx={{ p: 2, border: "1px solid", borderColor: kind === key ? "primary.main" : "divider", borderRadius: 2, "&.Mui-selected": { bgcolor: "#f6f1ff" } }}
+                >
+                  <Box sx={{ flex: 1 }}>
+                    <Typography fontWeight={600}>{title}</Typography>
+                    <Typography variant="body2" color="text.secondary">{detail}</Typography>
+                  </Box>
+                  {kind === key && <CheckCircleRounded color="primary" />}
+                </ListItemButton>
+              ))}
+            </Box>
+            {kind === "predefined" && (
             <Box>
               <Typography
                 variant="h4"
@@ -533,13 +631,14 @@ export default function LifecycleSegmentCreateDialog({
                     ),
                 }}
               >
-                {SEGMENT_PURPOSES.map((item) => (
+                {SEGMENT_PURPOSES.filter((item) => item.key !== "other").map((item) => (
                   <MenuItem key={item.key} value={item.key}>
                     {item.label}
                   </MenuItem>
                 ))}
               </TextField>
             </Box>
+            )}
             {purposeKey === "other" && (
               <Stack gap={1.5}>
                 <TextField
@@ -847,7 +946,11 @@ export default function LifecycleSegmentCreateDialog({
                     onClick={() => {
                       trackNamedWebsiteEvent("lifecycle_segment_sdk_selected", { sdk });
                       onSdkSelect(sdk);
-                      setSelectedEvents([]);
+                      // Switching SDK keeps a predefined segment's configured events, clears custom picks.
+                      if (segmentType === "custom") {
+                        setEnter([]);
+                        setExit([]);
+                      }
                     }}
                     sx={{
                       minHeight: 88,
@@ -883,15 +986,49 @@ export default function LifecycleSegmentCreateDialog({
                     {error}
                   </Typography>
                 )}
-                <EventPicker
-                  key={selectedSdk}
-                  options={eventOptions}
-                  selected={selectedEvents}
-                  onToggle={(name) => toggleIn(setSelectedEvents)(name, "sdk")}
-                  loading={eventListLoading}
-                  disabled={loading}
-                  emptyDescription="Events sent by this SDK will appear here."
-                />
+                {presetLinked && (
+                  <Alert severity="info">
+                    This predefined segment is linked to a webhook segment in Webhook mapping. Change its events there.
+                  </Alert>
+                )}
+                {segmentType === "predefined" && !eventOptions.length && !eventListLoading && (
+                  <Alert severity="info">
+                    This SDK hasn&apos;t sent any events yet. The recommended events below are optional suggestions; they start working once your app sends them.
+                  </Alert>
+                )}
+                {(["entry", "exit"] as const).flatMap((side) => {
+                  const list = choices[side];
+                  const isEntry = side === "entry";
+                  const groups: [string, string, EventChoice[]][] =
+                    segmentType === "predefined"
+                      ? [
+                          [`Active ${side} events`, isEntry ? "Used now to add users." : "Used now to remove users.", list.filter((c) => c.state === "active")],
+                          [`Recommended ${side} events (optional)`, isEntry ? "Could help this segment reach its goal. Off until you select them." : "Could remove users who no longer fit. Off until you select them.", list.filter((c) => c.state === "recommended")],
+                          [`Other ${side} events from this SDK`, "Any event this SDK sent.", list.filter((c) => c.state === "received")],
+                        ]
+                      : [[isEntry ? "Entry events" : "Exit events (optional)", isEntry ? "Any one of these adds a user." : "Any one of these removes a user. The most recent entry or exit event decides.", list]];
+                  return groups
+                    .filter(([, , items], index) => items.length || segmentType === "custom" || index === 0)
+                    .map(([title, hint, items]) => (
+                      <Box key={title}>
+                        <Typography fontWeight={600}>{title}</Typography>
+                        <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mb: 1 }}>
+                          {hint}
+                        </Typography>
+                        <EventPicker
+                          key={`${title}-${selectedSdk}`}
+                          options={asOptions(items, isEntry && segmentType === "custom" && !exit.length)}
+                          selected={isEntry ? enter : exit}
+                          blocked={isEntry ? exit : enter}
+                          describe={choiceLabel(items)}
+                          onToggle={(name) => toggleIn(isEntry ? setEnter : setExit)(name, "sdk")}
+                          loading={eventListLoading}
+                          disabled={loading || presetLinked}
+                          emptyDescription={segmentType === "predefined" ? `None of this segment's ${side} events has arrived from this SDK yet.` : "Events sent by this SDK will appear here."}
+                        />
+                      </Box>
+                    ));
+                })}
               </Stack>
             )}
           </Stack>
@@ -947,11 +1084,11 @@ export default function LifecycleSegmentCreateDialog({
                       : "Users join when they do any of"}
                   </Typography>
                   <EventChips
-                    names={isWebhook ? enter : selectedEvents}
+                    names={enter}
                     empty="—"
                   />
                 </Box>
-                {isWebhook && (
+                {(isWebhook || exit.length > 0) && (
                   <Box>
                     <Typography
                       color="text.secondary"
@@ -1020,7 +1157,7 @@ export default function LifecycleSegmentCreateDialog({
             Continue
           </Button>
         ) : (
-          <Button variant="contained" onClick={() => { trackNamedWebsiteEvent("lifecycle_segment_creation_submitted", { source: isWebhook ? "webhook" : "sdk", event_count: isWebhook ? enter.length : selectedEvents.length }); create(); }} disabled={!canCreate}>
+          <Button variant="contained" onClick={() => { trackNamedWebsiteEvent("lifecycle_segment_creation_submitted", { source: isWebhook ? "webhook" : "sdk", event_count: enter.length }); create(); }} disabled={!canCreate}>
             {loading ? (
               <CircularProgress size={18} color="inherit" />
             ) : (

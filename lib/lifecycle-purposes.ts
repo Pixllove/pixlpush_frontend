@@ -81,3 +81,58 @@ export function matchPredefined(name: string): string | undefined {
       [item.label, ...(PREDEFINED_SYNONYMS[item.key] ?? [])].some((candidate) => normalizeSegmentName(candidate) === target),
   )?.label;
 }
+
+export type SdkSource = "mobile" | "web";
+type EventSet = { enter: string[]; exit: string[] };
+
+/**
+ * SDK events that help each predefined segment reach its goal, per SDK. Only suggestions: they
+ * are shown unticked and added only when the customer selects them.
+ */
+const SDK_RECOMMENDATIONS: Record<string, { both: EventSet; mobile?: Partial<EventSet>; web?: Partial<EventSet> }> = {
+  user_identified: { both: { enter: ["user_identified"], exit: [] } },
+  registration_started: {
+    both: { enter: ["registration_started", "signup_started", "onboarding_started"], exit: ["registration_completed", "signup_completed", "signed_up", "account_created", "onboarding_completed"] },
+  },
+  registration_completed: { both: { enter: ["registration_completed", "signup_completed", "signed_up", "account_created"], exit: [] } },
+  paywall_drop_off: {
+    both: { enter: ["paywall_viewed", "paywall_closed"], exit: ["purchase_completed", "subscription_started", "trial_started"] },
+    web: { enter: ["pricing_page_viewed", "checkout_abandoned"], exit: ["checkout_completed"] },
+    mobile: { enter: ["paywall_dismissed"], exit: ["restore_purchases_completed"] },
+  },
+  subscription_active: { both: { enter: ["subscription_started", "purchase_completed"], exit: ["subscription_canceled", "subscription_expired"] } },
+  subscription_cancelled: { both: { enter: ["subscription_canceled"], exit: ["subscription_expired", "subscription_started"] } },
+  subscription_expired: { both: { enter: ["subscription_expired"], exit: ["subscription_started", "purchase_completed"] } },
+  trial_active: { both: { enter: ["trial_started"], exit: ["trial_canceled", "trial_converted", "trial_expired"] } },
+  trial_cancelled: { both: { enter: ["trial_canceled"], exit: ["trial_converted", "trial_expired", "trial_started"] } },
+  account_paused: { both: { enter: ["account_paused"], exit: ["account_resumed"] } },
+};
+
+export type EventChoice = {
+  name: string;
+  /** active: configured for the segment now · recommended: suggested, off until selected · received: other events this SDK sent. */
+  state: "active" | "recommended" | "received";
+  /** This SDK has sent the event. */
+  received: boolean;
+};
+
+/**
+ * Entry and exit choices for one segment and SDK. For a predefined segment: its configured events
+ * (active), then its recommendations for that SDK (inactive), then any other events the SDK sent.
+ * For a custom segment (no key): only events the SDK sent, none active and none recommended.
+ */
+export function entryExitChoices(presetKey: string | undefined, source: SdkSource, configured: EventSet | undefined, observed: string[]): { entry: EventChoice[]; exit: EventChoice[] } {
+  const rec = presetKey ? SDK_RECOMMENDATIONS[presetKey] : undefined;
+  const seen = new Set(observed);
+  const build = (side: keyof EventSet): EventChoice[] => {
+    const active = configured?.[side] ?? [];
+    const recommended = rec ? [...rec.both[side], ...(rec[source]?.[side] ?? [])] : [];
+    const names = [...new Set([...active, ...recommended, ...observed])];
+    return names.map((name) => ({
+      name,
+      state: active.includes(name) ? "active" : recommended.includes(name) ? "recommended" : "received",
+      received: seen.has(name),
+    }));
+  };
+  return { entry: build("enter"), exit: build("exit") };
+}
