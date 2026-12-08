@@ -1168,6 +1168,13 @@ export function UsersSection() {
               : (german ? "Wartet auf eines von: " : "Waiting for one of: ") + (row.missingEvents ?? []).join(", ") +
                 ` (${(row.sources ?? []).map((s) => (s === "sdk" ? "SDK" : "Webhook")).join(german ? " oder " : " or ")})`}
           </Typography>
+          {row.status === "active" && (row.matchingUsers ?? 0) > (row.userCount ?? 0) ? (
+            <Typography color="text.secondary" fontSize="var(--fs-12)">
+              {german
+                ? `${row.matchingUsers!.toLocaleString()} passen, ${(row.matchingUsers! - (row.userCount ?? 0)).toLocaleString()} davon in Ihren eigenen Segmenten (die haben Vorrang)`
+                : `${row.matchingUsers!.toLocaleString()} match, ${(row.matchingUsers! - (row.userCount ?? 0)).toLocaleString()} of them held by your own segments (those come first)`}
+            </Typography>
+          ) : null}
         </Stack>
       ) : (
         <Typography color="#168c5b" fontSize="var(--fs-12)" fontWeight={500}>

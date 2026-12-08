@@ -363,6 +363,8 @@ export interface LifecycleSegment {
   requiredEvents?: string[];
   exitEvents?: string[];
   missingEvents?: string[];
+  /** Presets: users whose events match, even when one of the project's own segments holds them. */
+  matchingUsers?: number;
   sources?: ("sdk" | "webhook")[];
   createdAt: string;
   updatedAt: string;
