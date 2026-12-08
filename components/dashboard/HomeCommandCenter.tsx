@@ -105,6 +105,13 @@ function homePromptCategory(prompt: AiSuggestedPrompt) {
   return "chat";
 }
 
+/** Natural-language business-analysis requests should open Nova's guided UI. */
+function isBusinessAnalysisRequest(value: string): boolean {
+  return /\b(?:business|product|company)\s+analysis\b/i.test(value)
+    || /\b(?:analy[sz]e|analyse)\s+(?:my\s+)?(?:business|product|company)\b/i.test(value)
+    || /\b(?:understand|review)\s+my\s+(?:business|product|company)\b/i.test(value);
+}
+
 const guidedFlows: GuidedFlow[] = [
   {
     id: "campaigns",
@@ -1504,6 +1511,17 @@ export default function HomeCommandCenter() {
         });
       }
       setRetryingTaskKey(null);
+      const businessAnalysisAction = (response.intent === "business_analysis" && response.action === "open_business_analysis")
+        || response.interaction?.type === "business_analysis"
+        || response.interaction?.data?.action === "open_business_analysis";
+      if (businessAnalysisAction) {
+        // Older clients or another chat entry point may still send this
+        // request to the backend. Treat its intent marker as a request to open
+        // the same Nova business-context card as the Home suggestion; never
+        // render the separate generic interaction form for this action.
+        startBusinessAnalysisFlow(input.prompt, true);
+        return;
+      }
       scheduleThinking("Thinking through your request", MIN_AI_RESPONSE_MS, () => {
         setConversationId(response.conversationId);
         const responseMode = response.mode ?? response.collaboration?.mode;
@@ -2121,6 +2139,12 @@ export default function HomeCommandCenter() {
   const sendMessage = (value = draft) => {
     const text = value.trim();
     if (!text || thinking) return;
+    if (isBusinessAnalysisRequest(text)) {
+      setDraft("");
+      setEditing(null);
+      startBusinessAnalysisFlow(text);
+      return;
+    }
     shouldStickToLatestRef.current = true;
     const selectedAssistant = selectedAgent as AiAgentId;
     const assistant = (isOnboardingPrompt(text) ? "Max" : selectedAgent) as AiAgentId;
@@ -2304,8 +2328,8 @@ export default function HomeCommandCenter() {
   const startAnalysisRequest = (prompt?: string) => beginAnalysisFlow(prompt);
 
   /** Opens the same Nova business-context card used before journey creation. */
-  const startBusinessAnalysisFlow = (prompt = "Get a business analysis for my product") => {
-    if (!projectId || thinking) return;
+  const startBusinessAnalysisFlow = (prompt = "Get a business analysis for my product", fromChatResponse = false) => {
+    if (!projectId || (thinking && !fromChatResponse)) return;
     trackNamedWebsiteEvent("home_business_analysis_started");
     const openingResponse = "Hi, I’m Nova. I’ll review your product and business context, then prepare an analysis for you to review and confirm.";
     selectAgentDirect("Nova");
@@ -2351,12 +2375,22 @@ export default function HomeCommandCenter() {
         if (message.role !== "assistant" || message.interaction || !isNextStepsPrompt(loadedMessages[index - 1]?.text ?? "")) return message;
         return { ...message, continueOnboarding: true };
       });
+      const activeBusinessAnalysisInteraction = [...withOnboardingActions].reverse().find((message) =>
+        message.role === "assistant"
+        && message.interaction?.type === "business_analysis"
+        && !["completed", "cancelled", "expired"].includes(message.interaction.status),
+      );
+      const messagesWithoutBusinessAnalysisForm = withOnboardingActions.map((message) =>
+        message.interaction?.type === "business_analysis"
+          ? { ...message, interaction: undefined, assistant: "Nova" as AiAssistantId, flow: true }
+          : message,
+      );
       // Approval/cancellation changes are persisted on the collaboration, so
       // reload the normalized collaboration DTOs and overlay them on the
       // message timeline instead of trusting stale message metadata.
       const collaborations = await aiApi.collaborations(projectId, id).catch(() => [] as AiCollaborationHistory[]);
       const byId = new Map(collaborations.map((item) => [item.id, item]));
-      setMessages(withOnboardingActions.map((message) => {
+      setMessages(messagesWithoutBusinessAnalysisForm.map((message) => {
         const collaborationId = message.collaboration?.id;
         const normalized = collaborationId ? byId.get(collaborationId) : undefined;
         return normalized ? { ...message, mode: normalized.mode, collaboration: normalized } : message;
@@ -2367,12 +2401,12 @@ export default function HomeCommandCenter() {
       setLastDraft(null);
       setActiveFlow(null);
       setAudienceGroupFlowOpen(conversation.flowId === "audience-group");
-      setBusinessAnalysisFlowOpen(false);
+      setBusinessAnalysisFlowOpen(Boolean(activeBusinessAnalysisInteraction));
       setFlowReady(false);
       setFlowAnswers({});
       setFlowStep(0);
       setFlowConfirming(false);
-      setBusinessContext(emptyBusinessContext);
+      setBusinessContext(activeBusinessAnalysisInteraction ? savedBusinessContext ?? emptyBusinessContext : emptyBusinessContext);
       setBusinessContextComplete(false);
       setInteractionErrors({});
       businessContextHydratedRef.current = false;

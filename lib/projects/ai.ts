@@ -411,6 +411,10 @@ export interface AiChatResponse {
   conversationId: string;
   assistant: AiAssistantId;
   provider: "rules" | "gemini";
+  /** Optional typed intent returned for clients that open guided UIs directly. */
+  intent?: "business_analysis" | (string & {});
+  action?: "open_business_analysis" | (string & {});
+  canonicalPrompt?: string;
   degraded?: boolean;
   cancelled?: boolean;
   message: string;
