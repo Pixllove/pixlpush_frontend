@@ -33,7 +33,6 @@ export const SEGMENT_PURPOSES: SegmentPurpose[] = [
   { key: 'trial_active', label: 'Uncancelled trial user', source: 'webhook', why: TRIAL_WHY, suggestedName: 'Trial, not cancelled', server: { enter: TRIAL_ACTIVE, exit: [...TRIAL_CANCELLED, ...TRIAL_OVER], leaves: 'when they cancel the trial, or the trial ends or turns into a subscription' } },
   { key: 'trial_cancelled', label: 'Cancelled trial user', source: 'webhook', why: TRIAL_WHY, suggestedName: 'Trial cancelled', server: { enter: TRIAL_CANCELLED, exit: [...TRIAL_ACTIVE, ...TRIAL_OVER], leaves: 'when the trial ends, turns into a subscription or starts again' } },
   { key: 'account_paused', label: 'Paused account', source: 'sdk', why: 'The app can track when a user pauses or reactivates their account.', suggestedName: 'Paused account' },
-  { key: 'first_app_open', label: 'First app open', source: 'sdk', why: 'The app can track its first launch for a user.', suggestedName: 'First app open' },
   { key: 'other', label: 'Something else', source: null, why: '', suggestedName: '' },
 ];
 
