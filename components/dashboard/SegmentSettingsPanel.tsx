@@ -1,4 +1,5 @@
-import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from "@mui/material";
+import { Box, Button, Chip, Stack, Typography } from "@mui/material";
+import SidePanel from "./SidePanel";
 import type { LifecycleSegment } from "@/types/project";
 
 type Rules = {
@@ -28,8 +29,8 @@ function Row({ label, items, empty }: { label: string; items?: string[]; empty: 
   );
 }
 
-/** Read-only view of what defines a lifecycle segment. */
-export default function SegmentSettingsDialog({ segment, german, onClose }: { segment: LifecycleSegment | null; german: boolean; onClose: () => void }) {
+/** Read-only right-hand panel of what defines a lifecycle segment. */
+export default function SegmentSettingsPanel({ segment, german, onClose }: { segment: LifecycleSegment | null; german: boolean; onClose: () => void }) {
   const rules = (segment?.rules ?? {}) as Rules;
   const t = (en: string, de: string) => (german ? de : en);
   const none = t("None", "Keine");
@@ -42,9 +43,14 @@ export default function SegmentSettingsDialog({ segment, german, onClose }: { se
         : t("Custom (events)", "Eigene (Ereignisse)");
 
   return (
-    <Dialog open={!!segment} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{segment?.name}</DialogTitle>
-      <DialogContent>
+    <SidePanel
+      open={!!segment}
+      onClose={onClose}
+      eyebrow={t("Segment settings", "Segment-Einstellungen")}
+      title={segment?.name ?? ""}
+      closeLabel={t("Close panel", "Panel schließen")}
+      footer={<Button onClick={onClose}>{t("Close", "Schließen")}</Button>}
+    >
         <Stack gap={2}>
           <Stack direction="row" gap={1} alignItems="center">
             <Chip size="small" label={type} />
@@ -80,10 +86,6 @@ export default function SegmentSettingsDialog({ segment, german, onClose }: { se
             />
           )}
         </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>{t("Close", "Schließen")}</Button>
-      </DialogActions>
-    </Dialog>
+    </SidePanel>
   );
 }

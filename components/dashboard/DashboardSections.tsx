@@ -110,7 +110,7 @@ import AudienceGroupCreateDialog from "./AudienceGroupCreateDialog";
 import LifecycleSegmentCreateDialog from "./LifecycleSegmentCreateDialog";
 import UserImportDialog from "./UserImportDialog";
 import DeleteConfirmDialog from "./DeleteConfirmDialog";
-import SegmentSettingsDialog from "./SegmentSettingsDialog";
+import SegmentSettingsPanel from "./SegmentSettingsPanel";
 import { Toast } from "@/components/auth/AuthFeedback";
 import SearchField from "./SearchField";
 import EmptyState, { listEmpty } from "./EmptyState";
@@ -1806,7 +1806,7 @@ export function UsersSection() {
             : undefined
         }
       />
-      <SegmentSettingsDialog segment={settingsSegment} german={german} onClose={() => setSettingsSegment(null)} />
+      <SegmentSettingsPanel segment={settingsSegment} german={german} onClose={() => setSettingsSegment(null)} />
       <LifecycleSegmentCreateDialog
         open={createSegmentOpen}
         onClose={() => {
