@@ -179,7 +179,7 @@ export default function WebhookSyncStatus({
       {SHOW_SYNC_BAR && live && <LinearProgress sx={{ mt: 1.5, height: 4, borderRadius: 2 }} aria-label={de ? "Abgleich läuft" : "Sync in progress"} />}
 
       {progress?.protocolVersion && (
-        <ImportProgress usersOnly={c.hasJourneys === false} progress={progress} projectUsers={c.users} connectedAt={c.connectedAt} syncStartedAt={c.syncStartedAt} de={de} />
+        <ImportProgress journeys={c.importedJourneys} usersOnly={c.hasJourneys === false} progress={progress} projectUsers={c.users} connectedAt={c.connectedAt} syncStartedAt={c.syncStartedAt} de={de} />
       )}
 
       {/* Numbers since connecting: hidden for now, flip SHOW_METRICS to bring them back. */}

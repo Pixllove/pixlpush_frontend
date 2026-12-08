@@ -50,7 +50,7 @@ export function roughDuration(seconds: number, de: boolean) {
  * measured speed, the stage tracker, and when the webhook was connected and the import started.
  * The user total is counted on the customer's server.
  */
-export default function ImportProgress({ progress, projectUsers, connectedAt, syncStartedAt, de, usersOnly = false }: {
+export default function ImportProgress({ progress, projectUsers, connectedAt, syncStartedAt, de, usersOnly = false, journeys }: {
   progress: Progress;
   /** Users already in this project: purchases and earlier syncs create users before their profile event arrives. */
   projectUsers?: number | null;
@@ -59,6 +59,8 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
   de: boolean;
   /** The old tool has no journeys: only users are synced, so show just the user count. */
   usersOnly?: boolean;
+  /** Imported journeys: whether the old tool's own counts have arrived. */
+  journeys?: Array<{ id: string; name: string; synced: boolean; started: number | null; completed: number | null }>;
 }) {
   const done = progress.phase === "complete";
   const total = progress.sourceUserTotal ?? null;
@@ -77,6 +79,9 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
   const kept = done && !rereading && total != null && projectUsers != null ? projectUsers : null;
   const dropped = kept != null ? Math.max(0, total! - kept) : 0;
   const missing = total != null ? Math.max(0, total - (projectUsers ?? 0)) : 0;
+  // Users that joined through the app (SDK) or the real-time webhook, not from the history import.
+  const extra = kept != null ? Math.max(0, kept - total!) : 0;
+  const pendingJourneys = (journeys ?? []).filter((j) => !j.synced).length;
 
   return (
     <Box sx={{ mt: 1.5, p: { xs: 1.5, sm: 2 }, borderRadius: 2, border: "1px solid", borderColor: "rgba(91,33,182,0.18)", background: "linear-gradient(180deg, rgba(91,33,182,0.05), rgba(91,33,182,0.01))" }}>
@@ -111,9 +116,9 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
 
       {/* x of N users: N is counted on the customer's server */}
       <Stack direction="row" alignItems="baseline" gap={1} flexWrap="wrap">
-        <Typography fontWeight={800} fontSize="var(--fs-24)" color="#5b21b6" sx={{ fontVariantNumeric: "tabular-nums" }}>{n(kept ?? processed)}</Typography>
+        <Typography fontWeight={800} fontSize="var(--fs-24)" color="#5b21b6" sx={{ fontVariantNumeric: "tabular-nums" }}>{n(kept != null ? Math.min(kept, total!) : processed)}</Typography>
         <Typography fontWeight={600} fontSize="var(--fs-16)">
-          {kept != null ? `${de ? "Nutzer in PixlPush" : "users in PixlPush"} · ${n(total!)} ${de ? "von deinem Server gesendet" : "sent by your server"}` : total != null ? `${de ? "von" : "of"} ${n(total)} ${rereading ? (de ? "Nutzern mit Journey-Daten" : "users have their journey data") : de ? "Nutzern importiert" : "users imported"}` : de ? "Nutzer importiert" : "users imported"}
+          {kept != null ? `${de ? "von" : "of"} ${n(total!)} ${de ? "Nutzern deines Servers sind in PixlPush" : "users from your server are in PixlPush"}` : total != null ? `${de ? "von" : "of"} ${n(total)} ${rereading ? (de ? "Nutzern mit Journey-Daten" : "users have their journey data") : de ? "Nutzern importiert" : "users imported"}` : de ? "Nutzer importiert" : "users imported"}
         </Typography>
         {percent != null && (
           <Box sx={{ ml: "auto", px: 1, py: 0.25, borderRadius: 999, bgcolor: "rgba(91,33,182,0.1)", color: "#5b21b6", fontWeight: 700, fontSize: "var(--fs-13)" }}>
@@ -121,6 +126,11 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
           </Box>
         )}
       </Stack>
+      {extra > 0 && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          {de ? `+${n(extra)} weitere kamen über deine App (SDK) oder den Echtzeit-Webhook dazu: ${n(kept!)} insgesamt.` : `+${n(extra)} more joined through your app (SDK) or the real-time webhook: ${n(kept!)} in total.`}
+        </Typography>
+      )}
       {dropped > 0 && (
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
           {de ? `${n(dropped)} gelöscht oder übersprungen (z. B. auf deinem Server gelöscht). Nichts fehlt.` : `${n(dropped)} deleted or skipped (for example deleted on your server). Nothing is missing.`}
@@ -158,6 +168,33 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
             </Typography>
           ) : null}
         </Stack>
+      )}
+
+      {/* Journeys: the old tool's own counts (started, completed, per step sent and clicks), one journey at a time. */}
+      {!usersOnly && journeys && journeys.length > 0 && (
+        <Box sx={{ mt: 1.5, p: 1.25, borderRadius: 1.5, bgcolor: pendingJourneys ? "rgba(91,33,182,0.06)" : "rgba(5,150,105,0.08)" }}>
+          <Stack direction="row" alignItems="baseline" gap={1} flexWrap="wrap">
+            <Typography fontWeight={700}>{pendingJourneys ? "" : "✓ "}{de ? "Journey-Daten" : "Journey data"}: {n(journeys.length - pendingJourneys)} {de ? "von" : "of"} {n(journeys.length)} {de ? "Journeys abgeglichen" : "journeys synced"}</Typography>
+            {pendingJourneys > 0 && (
+              <Typography variant="body2" color="text.secondary">
+                · {de ? `ca. ${pendingJourneys * 2} Min. verbleibend (Schätzung)` : `about ${pendingJourneys * 2} min remaining (approximate)`}
+              </Typography>
+            )}
+          </Stack>
+          {journeys.map((j) => (
+            <Stack key={j.id} direction={{ xs: "column", sm: "row" }} gap={{ xs: 0, sm: 1 }} sx={{ mt: 0.5, minWidth: 0 }}>
+              <Typography variant="body2" fontWeight={600} noWrap sx={{ minWidth: 0, flex: 1 }}>{j.synced ? "✓" : "…"} {j.name}</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+                {j.synced
+                  ? `${n(j.started ?? 0)} ${de ? "gestartet" : "started"} · ${n(j.completed ?? 0)} ${de ? "abgeschlossen" : "completed"}`
+                  : de ? "Wartet auf die Zahlen aus deinem alten Tool" : "Waiting for the counts from your old tool"}
+              </Typography>
+            </Stack>
+          ))}
+          <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
+            {de ? "Teilnehmer je Schritt, Sendungen und Klicks kommen aus deinem alten Tool und werden bis zum Wechsel alle 2 Minuten aktualisiert." : "Participants per step, sends and clicks come from your old tool and refresh every 2 minutes until you switch."}
+          </Typography>
+        </Box>
       )}
 
       <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1.25 }}>
