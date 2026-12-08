@@ -42,3 +42,42 @@ export const SOURCE_COPY: Record<SegmentSource, { title: string; detail: string 
   sdk: { title: 'SDK', detail: 'This is an app action. Track the event in your app so PixlPush can add users to the segment when it happens.' },
   webhook: { title: 'Webhook/API', detail: 'This status is managed by your billing system or backend. Connect that system so PixlPush can receive status changes and keep this segment current.' },
 };
+
+/** Same words, ignoring case, spacing, punctuation, underscores, "cancelled"/"canceled" and plurals. */
+const normalizeSegmentName = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/cancell/g, "cancel")
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((word) => (word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word))
+    .join("");
+
+/** Clear equivalents of each predefined segment's name (whole names only; anything looser is just suggested). */
+const PREDEFINED_SYNONYMS: Record<string, string[]> = {
+  user_identified: ["identified users", "known users", "identified"],
+  registration_started: ["signup started", "sign up started", "onboarding started", "onboarding incomplete", "registration incomplete", "signup incomplete"],
+  registration_completed: ["signed up", "registered users", "signup completed", "sign up completed", "account created", "onboarding completed"],
+  paywall_drop_off: ["paywall dropoff", "paywall abandoned", "paywall abandonment", "paywall bounced"],
+  subscription_active: ["active subscription", "active subscribers", "uncancelled subscription", "uncancelled subscribers"],
+  subscription_cancelled: ["cancelled subscription", "cancelled subscribers"],
+  subscription_expired: ["expired subscribers", "lapsed subscribers", "lapsed subscription"],
+  trial_active: ["active trial", "trial users", "uncancelled trial", "in trial"],
+  trial_cancelled: ["cancelled trial", "trial cancelled"],
+  account_paused: ["paused account", "paused users"],
+};
+
+/**
+ * The predefined segment an external segment name clearly means, or undefined. Exact names
+ * match regardless of formatting ("Paywall Drop Off" → Paywall drop-off), and so do the clear
+ * equivalents above. Names with extra qualifiers ("Premium Cancelled") never match here.
+ */
+export function matchPredefined(name: string): string | undefined {
+  const target = normalizeSegmentName(name);
+  if (!target) return undefined;
+  return SEGMENT_PURPOSES.find(
+    (item) =>
+      item.key !== "other" &&
+      [item.label, ...(PREDEFINED_SYNONYMS[item.key] ?? [])].some((candidate) => normalizeSegmentName(candidate) === target),
+  )?.label;
+}

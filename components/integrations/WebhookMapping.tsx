@@ -48,7 +48,7 @@ import {
   type SyncExternalSegment,
 } from "@/lib/projects/api";
 import { LifecyclePicker, MembershipEditor, SourceEventsEditor, enableBlocker, isEventRule, membershipIssues, type EventSource, type Membership } from "./SegmentMembership";
-import { SEGMENT_PURPOSES } from "@/lib/lifecycle-purposes";
+import { SEGMENT_PURPOSES, matchPredefined } from "@/lib/lifecycle-purposes";
 import EventMappingDialog from "./EventMappingDialog";
 import { analyticsErrorCategory, trackWebsiteEvent } from "@/lib/analytics/events";
 import {
@@ -195,11 +195,6 @@ const suggestLifecycle = (name: string, signals: string[] = []) => {
 /** Whether the selected PixlPush segment is one of the predefined ones (by its own name, never the external one). */
 export const mappingType = (lifecycle?: string): "predefined" | "custom" | null =>
   !lifecycle ? null : LIFECYCLE_TARGETS.some((item) => item.label === lifecycle) ? "predefined" : "custom";
-/** A predefined segment with exactly this name (case and spacing ignored): safe to link without asking. */
-const exactLifecycle = (name: string) => {
-  const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
-  return LIFECYCLE_TARGETS.find((item) => norm(item.label) === norm(name))?.label;
-};
 export const webhookSwitchSx = {
   width: 30,
   height: 18,
@@ -743,18 +738,24 @@ export default function WebhookMapping({
     const suggestion = suggestionFor(name);
     return Boolean(suggestion?.products.length && suggestion.signals.length);
   };
+  // Rows whose segment the customer picked in this session; never re-matched.
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   /**
-   * The segment a row is associated with until the customer changes it: a row with prefilled
-   * rules gets its own custom segment (named like the row); a row named exactly like a predefined
-   * segment ("Paywall Drop Off" → Paywall drop-off) links to it. Anything looser is only suggested.
-   * Saved on publish for enabled rows.
+   * The segment a row is associated with until the customer changes it:
+   * 1. a predefined segment the name clearly means ("Paywall Drop Off" → Paywall drop-off), also
+   *    replacing an automatic custom copy saved under the row's own name;
+   * 2. otherwise, with prefilled rules, its own custom segment named like the row;
+   * 3. otherwise nothing; looser matches are only suggested in the picker.
    */
-  const lifecycleOf = (segment: SegmentRule) =>
-    segment.lifecycle !== undefined
-      ? segment.lifecycle || undefined // "": the customer cleared it, so no automatic choice
-      : hasRuleSuggestion(segment.sourceName)
-        ? segment.sourceName
-        : exactLifecycle(segment.sourceName);
+  const lifecycleOf = (segment: SegmentRule) => {
+    const predefined = matchPredefined(segment.sourceName);
+    if (segment.lifecycle !== undefined) {
+      // "": the customer cleared it, so no automatic choice.
+      if (predefined && segment.lifecycle === segment.sourceName && !picked.has(segment.sourceName)) return predefined;
+      return segment.lifecycle || undefined;
+    }
+    return predefined ?? (hasRuleSuggestion(segment.sourceName) ? segment.sourceName : undefined);
+  };
   const withSuggestion = (segment: SegmentRule): SegmentRule => {
     const suggestion = suggestionFor(segment.sourceName);
     segment = { ...segment, lifecycle: lifecycleOf(segment) };
@@ -1361,7 +1362,10 @@ export default function WebhookMapping({
                     defaultCustomName={segment.sourceName}
                     disabled={!canEdit || busy}
                     // Associating never turns import on; only the switch does.
-                    onChange={(lifecycle) => updateSegment(segment.sourceName, { lifecycle: lifecycle ?? "" })}
+                    onChange={(lifecycle) => {
+                      setPicked((current) => new Set(current).add(segment.sourceName));
+                      updateSegment(segment.sourceName, { lifecycle: lifecycle ?? "" });
+                    }}
                   />
                 </Box>
                 <Chip
