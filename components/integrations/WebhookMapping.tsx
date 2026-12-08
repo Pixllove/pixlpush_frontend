@@ -46,7 +46,7 @@ import {
   type MatchStatus,
   type SyncExternalSegment,
 } from "@/lib/projects/api";
-import { LifecyclePicker, MembershipEditor, membershipIssues, type Membership } from "./SegmentMembership";
+import { LifecyclePicker, MembershipEditor, enableBlocker, membershipIssues, type Membership } from "./SegmentMembership";
 import { SEGMENT_PURPOSES } from "@/lib/lifecycle-purposes";
 import EventMappingDialog from "./EventMappingDialog";
 import { analyticsErrorCategory, trackWebsiteEvent } from "@/lib/analytics/events";
@@ -1295,6 +1295,8 @@ export default function WebhookMapping({
           const enabled = segment.enabled !== false;
           const suggested = suggestLifecycle(segment.sourceName, segment.membership?.signals ?? suggestionFor(segment.sourceName)?.signals ?? []);
           const type = mappingType(lifecycleOf(segment));
+          // Rules the row would publish with if turned on, so prefilled suggestions count.
+          const blocker = enableBlocker(withSuggestion({ ...segment, enabled: true }).membership, suggestionFor(segment.sourceName));
           return (
             <Box
               key={segment.sourceName}
@@ -1309,13 +1311,21 @@ export default function WebhookMapping({
                 borderColor: "divider",
               }}
             >
-              <Typography
-                variant="body2"
-                fontWeight={600}
-                sx={{ fontFamily: "var(--pp-mono)", overflowWrap: "anywhere" }}
-              >
-                {segment.sourceName}
-              </Typography>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography
+                  variant="body2"
+                  fontWeight={600}
+                  sx={{ fontFamily: "var(--pp-mono)", overflowWrap: "anywhere" }}
+                >
+                  {segment.sourceName}
+                </Typography>
+                {blocker && (
+                  <Typography variant="caption" color="warning.main" sx={{ display: "flex", gap: 0.5, mt: 0.5 }}>
+                    <WarningAmberRounded sx={{ fontSize: 14, mt: "2px" }} />
+                    {enabled ? `${tr("Incomplete:", "Unvollständig:")} ${blocker}` : `${tr("Can't enable yet.", "Noch nicht aktivierbar.")} ${blocker}`}
+                  </Typography>
+                )}
+              </Box>
               <Stack direction="row" gap={1} alignItems="center" sx={{ minWidth: 0 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <LifecyclePicker
@@ -1353,7 +1363,8 @@ export default function WebhookMapping({
                     size="small"
                     sx={webhookSwitchSx}
                     checked={enabled}
-                    disabled={!canEdit || busy}
+                    // Turning off always works; turning on needs real webhook data (see enableBlocker).
+                    disabled={!canEdit || busy || (!enabled && !!blocker)}
                     onChange={(_, on) =>
                       updateSegment(segment.sourceName, {
                         enabled: on,

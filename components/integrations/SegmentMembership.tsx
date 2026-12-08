@@ -144,6 +144,25 @@ export function membershipIssues(membership: Membership): string[] {
   return issues;
 }
 
+/**
+ * Why this row cannot be turned on yet, or null when it can. A row needs either complete
+ * membership rules (a product and an event; user type may stay "Any"), or, with no rules,
+ * segment_entered events the webhook sent for it. Nothing here is guessed.
+ */
+export function enableBlocker(
+  membership: Membership | undefined,
+  suggestion: { enteredUsers?: number; note?: string } | null | undefined,
+): string | null {
+  if (membership && (membership.products.length || membership.signals.length || membership.userTypes.length)) {
+    const issues = membershipIssues(membership);
+    return issues.length ? issues.join(" ") : null;
+  }
+  if ((suggestion?.enteredUsers ?? 0) > 0) return null;
+  return suggestion?.note?.startsWith("Not enough")
+    ? suggestion.note
+    : "No webhook data for this segment yet: no segment_entered, and no product_id with a matching event.";
+}
+
 const chipSx = {
   bgcolor: "var(--pp-primary-soft, rgba(91, 33, 182, 0.08))",
   fontFamily: "var(--pp-mono)",
