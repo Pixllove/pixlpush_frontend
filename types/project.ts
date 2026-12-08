@@ -356,6 +356,14 @@ export interface LifecycleSegment {
   rules: Record<string, unknown>;
   userCount?: number;
   usersCount?: number;
+  /** Predefined segment key; null for the project's own segments. */
+  preset?: string | null;
+  /** Presets only: active once PixlPush has received one of requiredEvents. */
+  status?: "active" | "inactive";
+  requiredEvents?: string[];
+  exitEvents?: string[];
+  missingEvents?: string[];
+  sources?: ("sdk" | "webhook")[];
   createdAt: string;
   updatedAt: string;
 }

@@ -1140,7 +1140,7 @@ export function UsersSection() {
                 <Typography fontSize="var(--fs-12)" fontWeight={500}>
                   {row.name}
                 </Typography>
-                <Chip label={row.rules?.source === "server" ? (german ? "VOM SERVER" : "FROM SERVER") : row.rules?.source === "product" ? (german ? "ABO-REGELN" : "SUBSCRIPTION RULES") : (german ? "AUTO-LIFECYCLE" : "AUTO LIFECYCLE")} size="small" />
+                <Chip label={row.preset ? (german ? "VORDEFINIERT" : "PREDEFINED") : row.rules?.source === "server" ? (german ? "VOM SERVER" : "FROM SERVER") : row.rules?.source === "product" ? (german ? "ABO-REGELN" : "SUBSCRIPTION RULES") : (german ? "AUTO-LIFECYCLE" : "AUTO LIFECYCLE")} size="small" />
               </Stack>
               <Typography color="text.secondary" fontSize="var(--fs-12)">
                 {row.description ||
@@ -1154,7 +1154,22 @@ export function UsersSection() {
     {
       key: "updatedAt",
       label: german ? "Status" : "Status",
-      render: (row) => (
+      render: (row) => row.status ? (
+        <Stack gap={0.3}>
+          <Chip
+            size="small"
+            label={row.status === "active" ? (german ? "Aktiv" : "Active") : (german ? "Inaktiv" : "Inactive")}
+            color={row.status === "active" ? "success" : "default"}
+            sx={{ alignSelf: "flex-start" }}
+          />
+          <Typography color="text.secondary" fontSize="var(--fs-12)">
+            {row.status === "active"
+              ? (german ? "Erhält Ereignisse: " : "Receiving: ") + (row.requiredEvents ?? []).join(", ")
+              : (german ? "Wartet auf eines von: " : "Waiting for one of: ") + (row.missingEvents ?? []).join(", ") +
+                ` (${(row.sources ?? []).map((s) => (s === "sdk" ? "SDK" : "Webhook")).join(german ? " oder " : " or ")})`}
+          </Typography>
+        </Stack>
+      ) : (
         <Typography color="#168c5b" fontSize="var(--fs-12)" fontWeight={500}>
           {row.updatedAt
             ? `${german ? "Aktualisiert" : "Updated"} ${formatUserDateTime(row.updatedAt)}`
@@ -1193,7 +1208,7 @@ export function UsersSection() {
       key: "action",
       label: "",
       align: "right",
-      render: (row) => (
+      render: (row) => row.preset ? null : (
         <IconButton
             aria-label={`${german ? "Segment löschen" : "Delete"} ${row.name}`}
             title={german ? "Segment löschen" : "Delete segment"}
