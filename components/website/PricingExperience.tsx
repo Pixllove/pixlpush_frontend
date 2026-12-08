@@ -529,7 +529,7 @@ function PricingCard({ plan, interval, pricing, currency, authenticated, recomme
             </Stack>
           </Box>
           <Button variant={recommended ? 'contained' : 'outlined'} fullWidth href={plan === 'enterprise' ? undefined : href} onClick={() => { selectPlan(); if (plan === 'enterprise') onSales?.(); }} data-firebase-button={`pricing_${plan}`} data-firebase-event={`pricing_${plan}_clicked`} data-firebase-section="pricing_cards" sx={{ mt: 1.7, textTransform: 'none', borderRadius: 1.5, minHeight: 42 }}>{plan === 'enterprise' ? t('site.pricing.talkToSales') : authenticated ? t('site.pricing.choosePlan') : t('site.pricing.startFree')}</Button>
-          {plan !== 'enterprise' && <Typography color="text.secondary" fontSize="var(--fs-12)" textAlign="center" sx={{ mt: .8 }}>{t('site.pricing.noCreditCard')}</Typography>}
+          {plan !== 'enterprise' && <Typography color="text.secondary" fontSize="var(--fs-12)" textAlign="center" sx={{ mt: .8 }}>{plan === 'free' ? t('site.pricing.noCreditCard') : '\u00a0'}</Typography>}
           {plan === 'enterprise' && <Button variant="text" size="small" onClick={onEstimate} data-firebase-button="pricing_estimate_cost" data-firebase-event="pricing_calculator_opened" data-firebase-section="pricing_cards" sx={{ mt: .4, textTransform: 'none', color: '#6422c5', textDecoration: 'underline', '&:hover': { textDecoration: 'underline' } }}>{t('site.pricing.estimateCost')}</Button>}
           <Divider sx={{ my: 1.75 }} />
           <Typography fontSize="var(--fs-12)" fontWeight={500} letterSpacing='.08em' color='#8b719e' sx={{ mb: .9, textTransform: 'uppercase' }}>{t('site.pricing.whatsIncluded')}</Typography>
