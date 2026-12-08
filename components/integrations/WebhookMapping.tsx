@@ -43,10 +43,11 @@ import {
 } from "@mui/material";
 import {
   dataSyncApi,
+  eventsApi,
   type MatchStatus,
   type SyncExternalSegment,
 } from "@/lib/projects/api";
-import { LifecyclePicker, MembershipEditor, enableBlocker, membershipIssues, type Membership } from "./SegmentMembership";
+import { LifecyclePicker, MembershipEditor, SourceEventsEditor, enableBlocker, isEventRule, membershipIssues, type EventSource, type Membership } from "./SegmentMembership";
 import { SEGMENT_PURPOSES } from "@/lib/lifecycle-purposes";
 import EventMappingDialog from "./EventMappingDialog";
 import { analyticsErrorCategory, trackWebsiteEvent } from "@/lib/analytics/events";
@@ -374,6 +375,16 @@ export default function WebhookMapping({
     queryFn: () => dataSyncApi.serverSample(projectId),
     staleTime: 5 * 60_000,
     retry: false,
+  });
+  // Events received per source, for the Web SDK / App SDK / Webhook event fields.
+  const receivedEvents = useQuery({
+    queryKey: ["projects", projectId, "event-catalog", "by-source"],
+    queryFn: async () => {
+      const [web, mobile, server] = await Promise.all((["web", "mobile", "server"] as const).map((platform) => eventsApi.listCatalog(projectId, platform)));
+      const names = (list: { events: { name: string }[] }) => list.events.map((event) => event.name);
+      return { web: names(web!), mobile: names(mobile!), webhook: names(server!) } as Record<EventSource, string[]>;
+    },
+    staleTime: 5 * 60_000,
   });
   const knownSegments = useQuery({
     queryKey: ["projects", projectId, "data-sync", "segments"],
@@ -1305,7 +1316,11 @@ export default function WebhookMapping({
           // Missing data turns the row off (saved off on publish) until the data arrives.
           const blocker = blockerOf(segment);
           const enabled = segment.enabled !== false && !blocker;
-          const presetRules = !segment.membership && type === "predefined" ? presetRulesOf(lifecycleOf(segment)) : undefined;
+          // Purchase/trial segments keep product rules; everything else maps events per source.
+          const billingPreset = type === "predefined" && SEGMENT_PURPOSES.find((item) => item.label === lifecycleOf(segment))?.source === "webhook";
+          const presetRules = !segment.membership && billingPreset ? presetRulesOf(lifecycleOf(segment)) : undefined;
+          const productRow = segment.membership ? !isEventRule(segment.membership) : !presetRules && type !== "predefined" && hasRuleSuggestion(segment.sourceName);
+          const ownEvents = type === "predefined" && !billingPreset ? presetRulesOf(lifecycleOf(segment))?.enter ?? [] : [];
           const received = new Set([...(sample.data?.billingEvents ?? []), ...(sample.data?.events ?? [])]);
           const suggested = suggestLifecycle(segment.sourceName, segment.membership?.signals ?? suggestionFor(segment.sourceName)?.signals ?? []);
           return (
@@ -1371,6 +1386,21 @@ export default function WebhookMapping({
                   <Typography variant="caption" color="text.secondary">
                     {tr(`This predefined segment's own events (✓ = received from your webhook). It also follows segment_entered for "${segment.sourceName}". No product needed.`, `Die Ereignisse dieses vordefinierten Segments (✓ = von deinem Webhook empfangen). Es folgt außerdem segment_entered für „${segment.sourceName}“. Kein Produkt nötig.`)}
                   </Typography>
+                </Stack>
+              ) : !productRow ? (
+                <Stack gap={0.5} sx={{ minWidth: 0 }}>
+                  <SourceEventsEditor
+                    segmentName={segment.sourceName}
+                    membership={segment.membership}
+                    received={receivedEvents.data ?? { web: [], mobile: [], webhook: [] }}
+                    disabled={!canEdit || busy}
+                    onChange={(membership) => updateSegment(segment.sourceName, { membership })}
+                  />
+                  {ownEvents.length > 0 && (
+                    <Typography variant="caption" color="text.secondary">
+                      {tr(`Also keeps its own events: ${ownEvents.join(", ")}.`, `Behält außerdem seine eigenen Ereignisse: ${ownEvents.join(", ")}.`)}
+                    </Typography>
+                  )}
                 </Stack>
               ) : (
               <MembershipEditor

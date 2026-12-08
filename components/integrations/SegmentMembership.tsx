@@ -18,11 +18,18 @@ import {
 } from "@mui/material";
 
 /** Membership rules for one external segment: the exact products and signals that decide who is in. */
+export type EventSource = "web" | "mobile" | "webhook";
+
 export type Membership = {
   products: string[];
   signals: string[];
   userTypes: string[];
+  /** Event rule (no products): the one source its events were picked from. */
+  eventSource?: EventSource;
 };
+
+/** An event rule: events from one source, no product. Anything else with values is a product rule. */
+export const isEventRule = (membership?: Membership) => Boolean(membership?.eventSource);
 
 /**
  * Signals a rule can use, as the webhook sends them, and the subscription state each stands for.
@@ -134,6 +141,7 @@ export function membershipStates(signals: string[]): string[] {
 
 /** Problems that block saving this row. Mirrors the backend's checks. */
 export function membershipIssues(membership: Membership): string[] {
+  if (isEventRule(membership)) return membership.signals.length ? [] : ["Choose at least one event."];
   const issues: string[] = [];
   if (!membership.products.length) issues.push("Choose at least one product.");
   if (!membership.signals.length)
@@ -163,6 +171,59 @@ export function enableBlocker(
   if (predefined) return null;
   if ((suggestion?.enteredUsers ?? 0) > 0) return null;
   return "Your server has not sent segment_entered for this segment yet, and it has no product rules.";
+}
+
+const SOURCE_FIELDS: [EventSource, string, string][] = [
+  ["web", "Web SDK event", "Web-SDK-Ereignis"],
+  ["mobile", "App SDK event", "App-SDK-Ereignis"],
+  ["webhook", "Webhook event", "Webhook-Ereignis"],
+];
+
+/**
+ * Events from one source (Web SDK, App SDK or Webhook) for segments that aren't purchase or
+ * trial based. Events are OR'ed; once one source has a pick, the others are locked until it is cleared.
+ * Options are only events actually received from that source, names exactly as sent.
+ */
+export function SourceEventsEditor({
+  segmentName,
+  membership,
+  received,
+  disabled,
+  onChange,
+}: {
+  segmentName: string;
+  membership: Membership | undefined;
+  received: Record<EventSource, string[]>;
+  disabled?: boolean;
+  onChange: (membership: Membership | undefined) => void;
+}) {
+  const { language } = useTranslation();
+  const de = language === "de";
+  const active = membership?.eventSource;
+  return (
+    <Stack gap={0.75} sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 1, minWidth: 0, bgcolor: "background.paper" }} aria-label={`${segmentName} events`}>
+      {SOURCE_FIELDS.map(([source, en, deLabel]) => (
+        <ChipField
+          key={source}
+          label={de ? deLabel : en}
+          value={active === source ? membership!.signals : []}
+          options={received[source]}
+          disabled={disabled || (Boolean(active) && active !== source)}
+          placeholder={
+            active && active !== source
+              ? de ? "Nur eine Quelle pro Segment" : "One source per segment"
+              : received[source].length
+                ? de ? "Ereignis auswählen" : "Choose an event"
+                : de ? "Erscheint, sobald Ereignisse eingehen" : "Appears once events are received"
+          }
+          onChange={(next) => onChange(next.length ? { products: [], signals: next, userTypes: [], eventSource: source } : undefined)}
+        />
+      ))}
+      <Typography variant="caption" color="text.secondary">
+        {de ? "Eines der gewählten Ereignisse genügt (ODER). Leere die Auswahl, um die Quelle zu wechseln." : "Any one of the chosen events puts users in (OR). Clear the selection to switch source."}
+      </Typography>
+    </Stack>
+  );
 }
 
 const chipSx = {
