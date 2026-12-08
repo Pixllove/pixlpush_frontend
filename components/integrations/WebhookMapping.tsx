@@ -191,6 +191,9 @@ const suggestLifecycle = (name: string, signals: string[] = []) => {
   )?.[1];
   return LIFECYCLE_TARGETS.find((item) => item.key === key)?.label;
 };
+/** Whether the selected PixlPush segment is one of the predefined ones (by its own name, never the external one). */
+export const mappingType = (lifecycle?: string): "predefined" | "custom" | null =>
+  !lifecycle ? null : LIFECYCLE_TARGETS.some((item) => item.label === lifecycle) ? "predefined" : "custom";
 /** A predefined segment with exactly this name (case and spacing ignored): safe to link without asking. */
 const exactLifecycle = (name: string) => {
   const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -1291,12 +1294,7 @@ export default function WebhookMapping({
         {allSegments.map((segment) => {
           const enabled = segment.enabled !== false;
           const suggested = suggestLifecycle(segment.sourceName, segment.membership?.signals ?? suggestionFor(segment.sourceName)?.signals ?? []);
-          const predefined = LIFECYCLE_TARGETS.some((item) => item.label === lifecycleOf(segment));
-          const status = lifecycleOf(segment)
-            ? predefined
-              ? { label: "Associated", color: "success" as const }
-              : { label: "Custom", color: "secondary" as const }
-            : { label: "Not associated", color: "default" as const };
+          const type = mappingType(lifecycleOf(segment));
           return (
             <Box
               key={segment.sourceName}
@@ -1331,9 +1329,11 @@ export default function WebhookMapping({
                     onChange={(lifecycle) => updateSegment(segment.sourceName, { lifecycle: lifecycle ?? "" })}
                   />
                 </Box>
-                {status.label !== "Custom" && (
-                  <Chip size="small" label={status.label === "Associated" ? tr("Associated", "Zugeordnet") : tr("Not associated", "Nicht zugeordnet")} color={status.color} />
-                )}
+                <Chip
+                  size="small"
+                  label={type === "predefined" ? tr("Predefined", "Vordefiniert") : type === "custom" ? tr("Custom", "Eigenes") : tr("Not associated", "Nicht zugeordnet")}
+                  color={type === "predefined" ? "success" : type === "custom" ? "secondary" : "default"}
+                />
               </Stack>
               <MembershipEditor
                 segmentName={segment.sourceName}
