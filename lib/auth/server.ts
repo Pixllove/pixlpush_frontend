@@ -10,6 +10,9 @@ import { SUPPORT_GUEST_COOKIE } from "@/lib/support/cookies";
 // Keep the local frontend (3000) and Fastify API (4000) on separate ports even
 // when a developer has not created a .env.local file yet.
 const API_URL = process.env.BACKEND_API_URL ?? "http://localhost:4000/api/v1";
+/** Supabase runs a function near the caller; the database is in Tokyo, so pin the function there (one long hop instead of one per query). */
+const pinRegion = (url: string) => (url.includes('.supabase.co/functions/') ? `${url}${url.includes('?') ? '&' : '?'}forceFunctionRegion=ap-northeast-1` : url);
+
 /** Runs the Supabase Edge Function next to the database (Tokyo); only sent when the backend is on Supabase. */
 const SUPABASE_REGION: Record<string, string> = {
   ...(API_URL.includes(".supabase.co") ? { "x-region": "ap-northeast-1" } : {}),
@@ -171,7 +174,7 @@ export async function callBackend<T>(
 
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, {
+    response = await fetch(pinRegion(`${API_URL}${path}`), {
       method: init.method ?? "GET",
       headers,
       body:
@@ -391,7 +394,7 @@ async function callBackendStream(
   }
 
   try {
-    const response = await fetch(`${API_URL}${path}`, {
+    const response = await fetch(pinRegion(`${API_URL}${path}`), {
       method: "GET",
       headers,
       cache: "no-store",
