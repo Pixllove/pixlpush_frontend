@@ -23,9 +23,11 @@ const TRIAL_CANCELLED = ['trial_canceled'];
 const TRIAL_OVER = ['trial_converted', 'trial_expired'];
 const TRIAL_WHY = 'Trial status is managed by your billing system, so PixlPush recommends syncing it from your server.';
 
+/** PixlPush's predefined lifecycle segments, in the order they are listed and offered (labels = preset names). */
 export const SEGMENT_PURPOSES: SegmentPurpose[] = [
+  { key: 'user_identified', label: 'User identified', source: 'sdk', why: 'PixlPush records user_identified once per user, when identify() first links your own user id or the webhook creates the user.', suggestedName: 'User identified' },
   { key: 'registration_started', label: 'Registration started', source: 'sdk', why: 'The app or website can track when someone starts registration.', suggestedName: 'Registration started' },
-  { key: 'account_created', label: 'Account created', source: 'sdk', why: 'Track when the account creation flow succeeds in the app or website.', suggestedName: 'Account created' },
+  { key: 'registration_completed', label: 'Registration completed', source: 'sdk', why: 'Track when sign-up finishes (registration_completed, signed_up, signup_completed or account_created) in the app, website or webhook.', suggestedName: 'Registration completed' },
   { key: 'paywall_drop_off', label: 'Paywall drop-off', source: 'sdk', why: 'Track the paywall interaction and the user leaving without purchasing.', suggestedName: 'Paywall drop-off' },
   { key: 'subscription_active', label: 'Uncancelled active subscription', source: 'webhook', why: 'The billing backend can confirm the current subscription status.', suggestedName: 'Active subscription', server: { enter: ACTIVE, exit: [...CANCELLED, ...ENDED], leaves: 'when they cancel, or the subscription ends' } },
   { key: 'subscription_cancelled', label: 'Cancelled active subscription', source: 'webhook', why: 'The billing backend can report cancellation while access remains active.', suggestedName: 'Cancelled, still active', server: { enter: CANCELLED, exit: [...ENDED, ...ACTIVE], leaves: 'when the subscription ends or they renew' } },
@@ -33,7 +35,6 @@ export const SEGMENT_PURPOSES: SegmentPurpose[] = [
   { key: 'trial_active', label: 'Uncancelled trial user', source: 'webhook', why: TRIAL_WHY, suggestedName: 'Trial, not cancelled', server: { enter: TRIAL_ACTIVE, exit: [...TRIAL_CANCELLED, ...TRIAL_OVER], leaves: 'when they cancel the trial, or the trial ends or turns into a subscription' } },
   { key: 'trial_cancelled', label: 'Cancelled trial user', source: 'webhook', why: TRIAL_WHY, suggestedName: 'Trial cancelled', server: { enter: TRIAL_CANCELLED, exit: [...TRIAL_ACTIVE, ...TRIAL_OVER], leaves: 'when the trial ends, turns into a subscription or starts again' } },
   { key: 'account_paused', label: 'Paused account', source: 'sdk', why: 'The app can track when a user pauses or reactivates their account.', suggestedName: 'Paused account' },
-  { key: 'user_identified', label: 'User identified', source: 'sdk', why: 'PixlPush records user_identified once per user, when identify() first links your own user id or the webhook creates the user.', suggestedName: 'User identified' },
   { key: 'other', label: 'Something else', source: null, why: '', suggestedName: '' },
 ];
 

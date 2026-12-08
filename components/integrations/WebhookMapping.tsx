@@ -176,14 +176,25 @@ const LIFECYCLE_HINTS: [RegExp, string][] = [
   [/onboard|registr|sign.?up.?(start|incomplete)/, "registration_started"],
   [/pause/, "account_paused"],
   [/identif|known.?user|logged.?in/, "user_identified"],
-  [/new.*user|account.?created|signed.?up/, "account_created"],
+  [/new.*user|account.?created|signed.?up|registered/, "registration_completed"],
 ];
-/** The built-in lifecycle segment a server segment name most likely means, if any. */
-const suggestLifecycle = (name: string) => {
+/**
+ * The predefined segment a server segment most likely means: first from the subscription or trial
+ * events its users get (the webhook's suggested rules), then from its name. Only a suggestion: the
+ * customer confirms it by choosing it.
+ */
+const suggestLifecycle = (name: string, signals: string[] = []) => {
+  const fromEvents = LIFECYCLE_TARGETS.find((item) => item.server?.enter.some((event) => signals.includes(event)));
+  if (fromEvents) return fromEvents.label;
   const key = LIFECYCLE_HINTS.find(([pattern]) =>
     pattern.test(name.toLowerCase()),
   )?.[1];
   return LIFECYCLE_TARGETS.find((item) => item.key === key)?.label;
+};
+/** A predefined segment with exactly this name (case and spacing ignored): safe to link without asking. */
+const exactLifecycle = (name: string) => {
+  const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return LIFECYCLE_TARGETS.find((item) => norm(item.label) === norm(name))?.label;
 };
 export const webhookSwitchSx = {
   width: 30,
@@ -348,7 +359,7 @@ export default function WebhookMapping({
   const de = useTranslation().language === "de";
   const tr = (en: string, german: string) => (de ? german : en);
   const targetLabel = (label: string) => de ? ({ "Custom property": "Benutzerdefinierte Eigenschaft", Email: "E-Mail", Name: "Name", Language: "Sprache", "Time zone": "Zeitzone", Country: "Land", Region: "Region", "Account status": "Kontostatus", "User type": "Benutzertyp", Platform: "Plattform" } as Record<string, string>)[label] ?? label : label;
-  const lifecycleLabel = (label: string) => de ? ({ "Registration started": "Registrierung gestartet", "Account created": "Konto erstellt", "Paywall drop-off": "Paywall-Abbruch", "Uncancelled active subscription": "Aktives, nicht gekündigtes Abonnement", "Cancelled active subscription": "Gekündigtes, noch aktives Abonnement", "Expired subscription": "Abgelaufenes Abonnement", "Uncancelled trial user": "Nicht gekündigter Testbenutzer", "Cancelled trial user": "Gekündigter Testbenutzer", "Paused account": "Pausiertes Konto", "User identified": "Identifizierter Nutzer", "Something else": "Etwas anderes" } as Record<string, string>)[label] ?? label : label;
+  const lifecycleLabel = (label: string) => de ? ({ "Registration started": "Registrierung gestartet", "Registration completed": "Registrierung abgeschlossen", "Paywall drop-off": "Paywall-Abbruch", "Uncancelled active subscription": "Aktives, nicht gekündigtes Abonnement", "Cancelled active subscription": "Gekündigtes, noch aktives Abonnement", "Expired subscription": "Abgelaufenes Abonnement", "Uncancelled trial user": "Nicht gekündigter Testbenutzer", "Cancelled trial user": "Gekündigter Testbenutzer", "Paused account": "Pausiertes Konto", "User identified": "Identifizierter Nutzer", "Something else": "Etwas anderes" } as Record<string, string>)[label] ?? label : label;
   const client = useQueryClient();
   const mappingKey = ["projects", projectId, "data-sync", sourceId, "mappings"];
   const mappings = useQuery({
@@ -720,15 +731,16 @@ export default function WebhookMapping({
   };
   /**
    * The segment a row is associated with until the customer changes it: a row with prefilled
-   * rules gets its own custom segment (named like the row); otherwise the matching predefined
-   * segment ("Paywall Drop Off" → Paywall drop-off). Saved on publish for enabled rows.
+   * rules gets its own custom segment (named like the row); a row named exactly like a predefined
+   * segment ("Paywall Drop Off" → Paywall drop-off) links to it. Anything looser is only suggested.
+   * Saved on publish for enabled rows.
    */
   const lifecycleOf = (segment: SegmentRule) =>
     segment.lifecycle !== undefined
       ? segment.lifecycle || undefined // "": the customer cleared it, so no automatic choice
       : hasRuleSuggestion(segment.sourceName)
         ? segment.sourceName
-        : suggestLifecycle(segment.sourceName);
+        : exactLifecycle(segment.sourceName);
   const withSuggestion = (segment: SegmentRule): SegmentRule => {
     const suggestion = suggestionFor(segment.sourceName);
     segment = { ...segment, lifecycle: lifecycleOf(segment) };
@@ -1278,7 +1290,7 @@ export default function WebhookMapping({
         )}
         {allSegments.map((segment) => {
           const enabled = segment.enabled !== false;
-          const suggested = suggestLifecycle(segment.sourceName);
+          const suggested = suggestLifecycle(segment.sourceName, segment.membership?.signals ?? suggestionFor(segment.sourceName)?.signals ?? []);
           const predefined = LIFECYCLE_TARGETS.some((item) => item.label === lifecycleOf(segment));
           const status = lifecycleOf(segment)
             ? predefined
