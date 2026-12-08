@@ -479,7 +479,18 @@ export const aiApi = {
   analyzeBusinessContext: (
     projectId: string,
     input: { kind: "website" | "app"; url: string; appStoreUrl?: string | null; googlePlayUrl?: string | null },
-  ) => authRequest<AiBusinessContext>(at(projectId, "/business-context/analyze"), input, BASE, "POST"),
+  ) => {
+    // App Store and Google Play links are enrichment inputs, not prerequisites
+    // for website analysis. Do not send empty optional fields as if they were
+    // supplied; the website URL alone is a valid analysis request.
+    const payload = {
+      kind: input.kind,
+      url: input.url,
+      ...(input.appStoreUrl?.trim() ? { appStoreUrl: input.appStoreUrl.trim() } : {}),
+      ...(input.googlePlayUrl?.trim() ? { googlePlayUrl: input.googlePlayUrl.trim() } : {}),
+    };
+    return authRequest<AiBusinessContext>(at(projectId, "/business-context/analyze"), payload, BASE, "POST");
+  },
   detectBusinessContextLinks: (projectId: string, input: { url: string }) =>
     authRequest<{ websiteUrl: string; appStoreUrl: string | null; googlePlayUrl: string | null }>(at(projectId, "/business-context/detect-links"), input, BASE, "POST"),
   chat: (

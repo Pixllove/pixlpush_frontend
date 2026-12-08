@@ -505,8 +505,14 @@ describe('Home chat', () => {
     expect(await screen.findByRole('heading', { name: 'Tell me about your business' }, { timeout: 6000 })).toBeInTheDocument();
     expect(await screen.findByLabelText('Website URL')).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Message Max' })).not.toBeInTheDocument();
-    await user.type(screen.getByLabelText('Website URL'), 'www.example.com');
+    await user.type(screen.getByLabelText('Website URL'), 'pixl-push.com');
     await user.click(screen.getByRole('button', { name: 'Analyze & continue' }));
+    expect(api.analyzeBusinessContext).toHaveBeenCalledWith('p1', {
+      kind: 'website',
+      url: 'https://pixl-push.com',
+      appStoreUrl: null,
+      googlePlayUrl: null,
+    });
     expect(await screen.findByRole('alert')).toHaveTextContent('The public page could not be reached.');
     await user.click(screen.getByRole('button', { name: 'Skip' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -520,5 +526,36 @@ describe('Home chat', () => {
     expect(await screen.findByText(/Thanks — I now understand your business, product and audience context\./)).toBeInTheDocument();
     expect(await screen.findByText('What is the purpose of this journey?')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Engagement Bring users back/ })).toBeInTheDocument();
+  });
+
+  it('enables app-only business analysis when the website is blank', async () => {
+    const user = userEvent.setup();
+    api.context.mockResolvedValue({
+      project: { id: 'p1', name: 'Acme', description: null, audience: { totalUsers: 0, reachableByEmail: 0, reachableByPush: 0, reachableByBoth: 0, reachableByEither: 0, reachableByNeither: 0, inactive14Days: 0, active30Days: 0 }, activity: { knownEvents: [] }, lifecycle: [], campaigns: { email: 0, push: 0, total: 0 }, journeys: { total: 0 }, activitySummary: { total: 0, last30Days: 0 }, generatedAt: '' },
+      businessContext: { businessDescription: null, websiteUrl: null, websiteTitle: null, websiteSummary: null, websiteAnalyzedAt: null, hasMobileApp: null, appStoreUrl: null, googlePlayUrl: null, appName: null, appSummary: null, appAnalyzedAt: null, updatedAt: null },
+      recentConversations: [],
+      latestInsight: { title: 'Insight', message: 'Message', metric: { key: 'users', value: 0 }, actions: [] },
+      handoffHistory: [],
+    } as never);
+    api.analyzeBusinessContext.mockResolvedValue({
+      websiteUrl: null, websiteTitle: null, websiteSummary: null, websiteAnalyzedAt: null,
+      businessDescription: null, hasMobileApp: true, appStoreUrl: null,
+      googlePlayUrl: 'https://play.google.com/store/apps/details?id=com.pixltrace.app', appName: 'PixlTrace', appSummary: 'A mobile app.', appAnalyzedAt: '2026-12-08T00:00:00.000Z', businessAnalysis: null, updatedAt: null,
+    } as never);
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><HomeCommandCenter /></QueryClientProvider>);
+
+    await user.click(await screen.findByRole('button', { name: /Create journey/ }));
+    expect(await screen.findByRole('heading', { name: 'Tell me about your business' }, { timeout: 6000 })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Google Play link'), 'https://play.google.com/store/apps/details?id=com.pixltrace.app');
+
+    const analyzeButton = screen.getByRole('button', { name: 'Analyze & continue' });
+    expect(analyzeButton).not.toBeDisabled();
+    await user.click(analyzeButton);
+
+    await waitFor(() => expect(api.analyzeBusinessContext).toHaveBeenCalledWith('p1', {
+      kind: 'app',
+      url: 'https://play.google.com/store/apps/details?id=com.pixltrace.app',
+    }));
+    expect(await screen.findByText('Review your business context')).toBeInTheDocument();
   });
 });

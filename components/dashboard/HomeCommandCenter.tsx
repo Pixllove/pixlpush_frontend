@@ -632,14 +632,27 @@ function BusinessContextCard({
   };
 
   const analyzeWebsiteAndContinue = async () => {
-    if (!websiteUrl.trim()) return goToPhase("description");
+    const normalizedWebsiteUrl = normalizeOnboardingUrl(websiteUrl);
+    const normalizedAppUrl = normalizeOnboardingUrl(appStoreUrl.trim() || googlePlayUrl.trim());
+    if (!normalizedWebsiteUrl && !normalizedAppUrl) return goToPhase("description");
     try {
-      const updated = await onAnalyze("website", websiteUrl.trim(), { appStoreUrl: appStoreUrl.trim() || null, googlePlayUrl: googlePlayUrl.trim() || null });
+      if (!normalizedWebsiteUrl) {
+        const updated = await onAnalyze("app", normalizedAppUrl);
+        setDraft(updated);
+        setAppListingUrl(updated.appStoreUrl ?? updated.googlePlayUrl ?? normalizedAppUrl);
+        setPhase("review");
+        return;
+      }
+
+      setWebsiteUrl(normalizedWebsiteUrl);
+      const updated = await onAnalyze("website", normalizedWebsiteUrl, { appStoreUrl: appStoreUrl.trim() || null, googlePlayUrl: googlePlayUrl.trim() || null });
       setDraft(updated);
-      setWebsiteUrl(updated.websiteUrl ?? websiteUrl.trim());
+      setWebsiteUrl(updated.websiteUrl ?? normalizedWebsiteUrl);
       setPhase(updated.businessAnalysis ? "analysis" : firstBusinessContextPhase(updated));
     } catch (cause) {
-      setError(apiMessage(cause, "I couldn’t analyze that website. Check the URL or skip this question."));
+      setError(apiMessage(cause, normalizedWebsiteUrl
+        ? "I couldn’t analyze that website. Check the URL or skip this question."
+        : "I couldn’t analyze that app listing. Check the link or skip this question."));
     }
   };
 
@@ -753,7 +766,7 @@ function BusinessContextCard({
         <TextField fullWidth value={googlePlayUrl} onChange={(event) => setGooglePlayUrl(event.target.value)} placeholder="https://play.google.com/..." label="Google Play link" type="url" />
       </Stack>
       {linkCheckMessage && <Typography className="business-context-link-message">{linkCheckMessage}</Typography>}
-      <Stack direction="row" justifyContent="space-between" gap={.75} sx={{ mt: 1.5 }}><Button className="guided-flow-secondary" onClick={onCancel} disabled={saving}>Back</Button><Stack direction="row" gap={.75}><Button className="guided-flow-secondary" onClick={() => goToPhase("description")} disabled={saving}>Skip</Button><Button className="guided-flow-next" variant="contained" onClick={() => void analyzeWebsiteAndContinue()} disabled={saving || !websiteUrl.trim()}>{saving ? "Analyzing…" : "Analyze & continue"}</Button></Stack></Stack>
+      <Stack direction="row" justifyContent="space-between" gap={.75} sx={{ mt: 1.5 }}><Button className="guided-flow-secondary" onClick={onCancel} disabled={saving}>Back</Button><Stack direction="row" gap={.75}><Button className="guided-flow-secondary" onClick={() => goToPhase("description")} disabled={saving}>Skip</Button><Button className="guided-flow-next" variant="contained" onClick={() => void analyzeWebsiteAndContinue()} disabled={saving || !(websiteUrl.trim() || appStoreUrl.trim() || googlePlayUrl.trim())}>{saving ? "Analyzing…" : "Analyze & continue"}</Button></Stack></Stack>
     </Box>}
 
     {phase === "analysis" && draft.businessAnalysis && <BusinessAnalysisSummary analysis={draft.businessAnalysis} onConfirm={() => void confirmAnalysisAndContinue()} onSave={(analysis) => void saveAnalysis(analysis)} onRevise={saveAnalysisAndAddInformation} onBack={() => goToPhase("website")} saving={saving} />}
