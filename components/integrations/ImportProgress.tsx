@@ -192,7 +192,7 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
             </Stack>
           ))}
           <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
-            {de ? "Teilnehmer je Schritt, Sendungen und Klicks kommen aus deinem alten Tool und werden bis zum Wechsel alle 2 Minuten aktualisiert." : "Participants per step, sends and clicks come from your old tool and refresh every 2 minutes until you switch."}
+            {de ? "Teilnehmer je Schritt, Sendungen und Klicks kommen aus deinem alten Tool und werden mit „Jetzt abgleichen“ aktualisiert." : "Participants per step, sends and clicks come from your old tool and refresh when you press Sync now."}
           </Typography>
         </Box>
       )}
