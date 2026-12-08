@@ -1240,7 +1240,7 @@ function conversationMatches(conversation: AiConversationPreview, search: string
 }
 
 export default function HomeCommandCenter() {
-  const { t } = useTranslation();
+  const { language, t } = useTranslation();
   const { account } = useCurrentUser();
   const { active } = useActiveProject();
   const projectId = active?.id;
@@ -1307,7 +1307,7 @@ export default function HomeCommandCenter() {
   const [chatSdkRequestOpen, setChatSdkRequestOpen] = useState(false);
   const [retryingTaskKey, setRetryingTaskKey] = useState<string | null>(null);
   const [responsePacing, setResponsePacing] = useState(false);
-  const [thinkingLabel, setThinkingLabel] = useState("Thinking");
+  const [thinkingLabel, setThinkingLabel] = useState(() => t('dashboard.home.thinking'));
   const responsePacingRef = useRef<{ timer: number; cancelled: boolean } | null>(null);
   const activeRequestRef = useRef<AbortController | null>(null);
   const requestKeysInFlightRef = useRef(new Set<string>());
@@ -1326,7 +1326,7 @@ export default function HomeCommandCenter() {
       if (pacing.cancelled) return;
       responsePacingRef.current = null;
       setResponsePacing(false);
-      setThinkingLabel("Thinking");
+      setThinkingLabel(t('dashboard.home.thinking'));
       onComplete();
     }, duration);
   };
@@ -1337,7 +1337,7 @@ export default function HomeCommandCenter() {
     window.clearTimeout(responsePacingRef.current.timer);
     responsePacingRef.current = null;
     setResponsePacing(false);
-    setThinkingLabel("Thinking");
+    setThinkingLabel(t('dashboard.home.thinking'));
   };
 
   useEffect(() => () => cancelThinking(), []);
@@ -1354,9 +1354,22 @@ export default function HomeCommandCenter() {
     staleTime: 5_000,
   });
   const catalogAgents = contextQuery.data?.catalog?.assistants;
-  const agents = useMemo(() => catalogAgents?.length
-    ? catalogAgents.map((agent) => [agent.id, agent.role, agent.description, agent.avatar ?? fallbackAgents.find(([name]) => name === agent.id)?.[3] ?? fallbackAgents[0][3]] as const)
-    : fallbackAgents, [catalogAgents]);
+  const agents = useMemo(() => {
+    const source = catalogAgents?.length
+      ? catalogAgents.map((agent) => [agent.id, agent.role, agent.description, agent.avatar ?? fallbackAgents.find(([name]) => name === agent.id)?.[3] ?? fallbackAgents[0][3]] as const)
+      : fallbackAgents;
+    return source.map(([id, role, description, avatar]) => {
+      const agentKey = id.toLowerCase();
+      const localizedRole = language === 'de' ? t(`dashboard.home.agentRoles.${agentKey}`) : role;
+      const localizedDescription = language === 'de' ? t(`dashboard.home.agentDescriptions.${agentKey}`) : description;
+      return [
+        id,
+        localizedRole === `dashboard.home.agentRoles.${agentKey}` ? role : localizedRole,
+        localizedDescription === `dashboard.home.agentDescriptions.${agentKey}` ? description : localizedDescription,
+        avatar,
+      ] as const;
+    });
+  }, [catalogAgents, language, t]);
   const agentProfiles = useMemo<CollaborationAgentProfile[]>(() => agents.map(([id, role, , avatar]) => ({ id: id as AiAgentId, role, avatar })), [agents]);
   const [, agentRole, , agentAvatar] = agents.find(([name]) => name === selectedAgent) ?? agents[0];
   const businessContextQuery = useQuery({
@@ -1522,7 +1535,7 @@ export default function HomeCommandCenter() {
         startBusinessAnalysisFlow(input.prompt, true);
         return;
       }
-      scheduleThinking("Thinking through your request", MIN_AI_RESPONSE_MS, () => {
+      scheduleThinking(t('dashboard.home.thinkingThroughRequest'), MIN_AI_RESPONSE_MS, () => {
         setConversationId(response.conversationId);
         const responseMode = response.mode ?? response.collaboration?.mode;
         const createdResources = response.createdResources ?? [];
@@ -1557,7 +1570,7 @@ export default function HomeCommandCenter() {
         // message first; this prevents duplicate specialist turns.
         if (!response.cancelled && response.handoff && response.handoff.assistant !== response.assistant && !handoffCompleted && !responseMode) {
           selectAgentDirect(response.handoff.assistant);
-          scheduleThinking(`Connecting you to ${response.handoff.name}`, AUTO_HANDOFF_THINKING_MS, () => {
+          scheduleThinking(t('dashboard.home.connectingTo', { name: response.handoff.name }), AUTO_HANDOFF_THINKING_MS, () => {
             chatMutation.mutate({ prompt: input.prompt, conversationId: response.conversationId, replace: true, assistant: response.handoff!.assistant, mode: "handoff", requestedAgent: response.handoff!.assistant, requestKey: input.requestKey, ...(input.resourceType ? { resourceType: input.resourceType } : {}), ...(input.resourceId ? { resourceId: input.resourceId } : {}), ...(input.from ? { from: input.from } : {}), ...(input.to ? { to: input.to } : {}) });
           });
         }
@@ -1881,6 +1894,9 @@ export default function HomeCommandCenter() {
   });
 
   const thinking = openingFlow || chatMutation.isPending || interactionMutation.isPending || responsePacing || recommendationMutation.isPending || draftMutation.isPending;
+  useEffect(() => {
+    if (!thinking) setThinkingLabel(t('dashboard.home.thinking'));
+  }, [language, thinking, t]);
   const journeyBusy = activeFlow?.id === "journey" && (recommendationMutation.isPending || draftMutation.isPending);
   const emailAnalysisItems = (emailCampaignsQuery.data?.items ?? []).map((item) => ({ id: item.id, name: item.name }));
   const pushAnalysisItems = (pushCampaignsQuery.data?.items ?? []).map((item) => ({ id: item.id, name: item.name }));
@@ -1973,21 +1989,21 @@ export default function HomeCommandCenter() {
         // localized for the user's selected dashboard language.
         prompt: "How can I import my users?",
       },
-      { label: "Can I import existing customers from a CSV?", action: "chat" },
-      { label: "How do I connect my app or website to PixlPush?", action: "chat" },
-      { label: "How can I collect new user signups?", action: "chat" },
+      { label: t('dashboard.home.importExistingCustomers'), action: "chat", prompt: "Can I import existing customers from a CSV?" },
+      { label: t('dashboard.home.connectAppOrWebsite'), action: "chat", prompt: "How do I connect my app or website to PixlPush?" },
+      { label: t('dashboard.home.collectNewUserSignups'), action: "chat", prompt: "How can I collect new user signups?" },
     ],
     3: [
-      ...(hasEmailChannel ? [{ label: "Create an email campaign", action: "flow" as const, flow: "campaigns" as const, prompt: "Help me create my first email campaign." }] : []),
-      ...(hasPushChannel ? [{ label: "Send a push notification", action: "flow" as const, flow: "campaigns" as const, prompt: "Help me create and send a push notification using my selected push channel." }] : []),
-      { label: "Build an automated customer journey", action: "flow", flow: "journey", prompt: "Help me build an automated customer journey." },
-      { label: "Create my first audience segment", action: "flow", flow: "segment", prompt: "Help me create my first audience segment." },
+      ...(hasEmailChannel ? [{ label: t('dashboard.home.createEmailCampaignPrompt'), action: "flow" as const, flow: "campaigns" as const, prompt: "Help me create my first email campaign." }] : []),
+      ...(hasPushChannel ? [{ label: t('dashboard.home.sendPushNotificationPrompt'), action: "flow" as const, flow: "campaigns" as const, prompt: "Help me create and send a push notification using my selected push channel." }] : []),
+      { label: t('dashboard.home.buildAutomatedJourneyPrompt'), action: "flow", flow: "journey", prompt: "Help me build an automated customer journey." },
+      { label: t('dashboard.home.createFirstAudienceSegmentPrompt'), action: "flow", flow: "segment", prompt: "Help me create my first audience segment." },
     ],
     4: [
-      { label: "Analyze my campaign performance", action: "chat" },
-      { label: "Identify users at risk of churning", action: "chat" },
-      { label: "Find opportunities to increase conversions", action: "chat" },
-      { label: "Optimize my existing journeys", action: "chat" },
+      { label: t('dashboard.home.analyzeCampaignPerformance'), action: "chat", prompt: "Analyze my campaign performance" },
+      { label: t('dashboard.home.identifyChurnRisk'), action: "chat", prompt: "Identify users at risk of churning" },
+      { label: t('dashboard.home.findConversionOpportunities'), action: "chat", prompt: "Find opportunities to increase conversions" },
+      { label: t('dashboard.home.optimizeExistingJourneys'), action: "chat", prompt: "Optimize my existing journeys" },
     ],
   };
 
@@ -2004,12 +2020,31 @@ export default function HomeCommandCenter() {
     if (selectedChannels.length && /push notification/.test(text) && !hasPushChannel) return false;
     return true;
   });
+  const localizedServerPrompts = filteredServerPrompts.map((prompt) => {
+    if (language !== 'de') return prompt;
+    const promptKeyByLabel: Record<string, string> = {
+      'how can i import my users?': 'importUsers',
+      'can i import existing customers from a csv?': 'importExistingCustomers',
+      'how do i connect my app or website to pixlpush?': 'connectAppOrWebsite',
+      'how can i collect new user signups?': 'collectNewUserSignups',
+      'create an email campaign': 'createEmailCampaignPrompt',
+      'send a push notification': 'sendPushNotificationPrompt',
+      'build an automated customer journey': 'buildAutomatedJourneyPrompt',
+      'create my first audience segment': 'createFirstAudienceSegmentPrompt',
+      'analyze my campaign performance': 'analyzeCampaignPerformance',
+      'identify users at risk of churning': 'identifyChurnRisk',
+      'find opportunities to increase conversions': 'findConversionOpportunities',
+      'optimize my existing journeys': 'optimizeExistingJourneys',
+    };
+    const key = promptKeyByLabel[prompt.label.trim().toLowerCase()];
+    return key ? { ...prompt, label: t(`dashboard.home.${key}`) } : prompt;
+  });
   const stageSpecificPrompts = homeStage === null
     ? []
     : homeStage === 1
       ? stagePrompts[1]
-      : serverPromptsMatchStage && filteredServerPrompts.length
-        ? filteredServerPrompts
+      : serverPromptsMatchStage && localizedServerPrompts.length
+        ? localizedServerPrompts
         : stagePrompts[homeStage];
   const homePrompts: AiSuggestedPrompt[] = [
     ...stageSpecificPrompts,
@@ -2120,7 +2155,7 @@ export default function HomeCommandCenter() {
     const prompt = messages[currentLastUserIndex].text;
     const previous = messages[currentLastUserIndex];
     setMessages((current) => current.slice(0, currentLastUserIndex + 1));
-    scheduleThinking(`Reviewing this conversation for ${name}`, AGENT_SWITCH_THINKING_MS, () => {
+    scheduleThinking(t('dashboard.home.reviewingConversationFor', { name }), AGENT_SWITCH_THINKING_MS, () => {
       selectAgentDirect(name);
       chatMutation.mutate({ prompt, conversationId, replace: true, assistant: name as AiAssistantId, mode: "direct", requestKey: stableRequestKey(), requestedAgent: name as AiAgentId, resourceType: previous.resourceType, resourceId: previous.resourceId, from: previous.from, to: previous.to });
     });
@@ -2310,7 +2345,7 @@ export default function HomeCommandCenter() {
         assistant: selectedAgent,
         text: "This analysis is best handled by Ben, our Lifecycle & Campaign Data Analyst. I’m connecting you to Ben now.",
       }]);
-      scheduleThinking("Connecting you to Ben", FLOW_HANDOFF_THINKING_MS, () => {
+      scheduleThinking(t('dashboard.home.connectingToBen'), FLOW_HANDOFF_THINKING_MS, () => {
         beginAnalysisFlow(prompt, true);
       });
       return;
@@ -2511,7 +2546,7 @@ export default function HomeCommandCenter() {
       setMessages([
         { id: `user-${Date.now()}`, role: "user", flow: true, text: openingPrompt },
       ]);
-      scheduleThinking("Reviewing your request and connecting you to Nova", FLOW_HANDOFF_THINKING_MS, () => {
+      scheduleThinking(t('dashboard.home.reviewingRequestConnectingToNova'), FLOW_HANDOFF_THINKING_MS, () => {
         startFlow(flowId, openingPrompt, true);
       });
       return;
@@ -2833,13 +2868,13 @@ export default function HomeCommandCenter() {
   const historyBusy = Boolean(openingConversationId) || thinking || deleteConversationMutation.isPending;
   const recentHistoryPanel = <>
     <Box className={`home-history-scrim${historyOpen ? " is-open" : ""}`} onClick={toggleRecentHistory} aria-hidden />
-    <Box component="aside" className={`home-history-sidebar${historyOpen ? " is-open" : ""}`} aria-label="Conversations" aria-hidden={!historyOpen} inert={!historyOpen}>
+    <Box component="aside" className={`home-history-sidebar${historyOpen ? " is-open" : ""}`} aria-label={t('dashboard.home.conversations')} aria-hidden={!historyOpen} inert={!historyOpen}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" className="home-history-header">
-        <Typography className="home-history-heading">Conversations</Typography>
+        <Typography className="home-history-heading">{t('dashboard.home.conversations')}</Typography>
         <Tooltip title="Close"><IconButton size="small" className="home-history-close" aria-label="Close conversations" onClick={toggleRecentHistory}><CloseRounded /></IconButton></Tooltip>
       </Stack>
       <ButtonBase className="home-history-new" onClick={() => { startNewChat(); }} disabled={thinking}>
-        <EditOutlined /> New chat
+        <EditOutlined /> {t('dashboard.home.newChat')}
       </ButtonBase>
       <Box className="context-search-box home-history-search">
         <SearchRounded aria-hidden />
@@ -2847,8 +2882,8 @@ export default function HomeCommandCenter() {
           fullWidth
           value={conversationSearch}
           onChange={(event) => setConversationSearch(event.target.value)}
-          placeholder="Search conversations"
-          inputProps={{ "aria-label": "Search conversations" }}
+          placeholder={t('dashboard.home.searchConversations')}
+          inputProps={{ "aria-label": t('dashboard.home.searchConversations') }}
         />
         {conversationSearch && <IconButton size="small" aria-label="Clear conversation search" onClick={() => { trackNamedWebsiteEvent("home_conversation_search_cleared"); setConversationSearch(""); }}><CloseRounded /></IconButton>}
       </Box>
@@ -2938,10 +2973,10 @@ export default function HomeCommandCenter() {
 
     </Box> : <Box className={`chat-experience${!isGuidedFlowStep && !analysisPhase && !journeyBusy ? " is-standard-chat" : ""}`}>
       <Stack direction="row" justifyContent="space-between" className="chat-topbar">
-        <Button className="home-recent-link" startIcon={<AddRounded />} disabled={thinking} onClick={startNewChat}>New chat</Button>
+        <Button className="home-recent-link" startIcon={<AddRounded />} disabled={thinking} onClick={startNewChat}>{t('dashboard.home.newChat')}</Button>
         <Stack direction="row" gap={1}>
-          {!historyOpen && <Button className="home-recent-link" startIcon={<ViewSidebarOutlined />} onClick={toggleRecentHistory}>Conversations</Button>}
-          <Button className="home-recent-link" startIcon={<HistoryRounded />} onClick={(event) => { trackNamedWebsiteEvent("home_context_menu_opened"); setContextAnchor(event.currentTarget); }}>Context</Button>
+          {!historyOpen && <Button className="home-recent-link" startIcon={<ViewSidebarOutlined />} onClick={toggleRecentHistory}>{t('dashboard.home.conversations')}</Button>}
+          <Button className="home-recent-link" startIcon={<HistoryRounded />} onClick={(event) => { trackNamedWebsiteEvent("home_context_menu_opened"); setContextAnchor(event.currentTarget); }}>{t('dashboard.home.context')}</Button>
         </Stack>
       </Stack>
       <Stack
