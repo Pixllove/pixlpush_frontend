@@ -219,9 +219,6 @@ export function SourceEventsEditor({
           onChange={(next) => onChange(next.length ? { products: [], signals: next, userTypes: [], eventSource: source } : undefined)}
         />
       ))}
-      <Typography variant="caption" color="text.secondary">
-        {de ? "Eines der gewählten Ereignisse genügt (ODER). Leere die Auswahl, um die Quelle zu wechseln." : "Any one of the chosen events puts users in (OR). Clear the selection to switch source."}
-      </Typography>
     </Stack>
   );
 }
@@ -565,7 +562,7 @@ export function LifecyclePicker({
                 bgcolor: "var(--pp-primary-soft, rgba(91, 33, 182, 0.08))",
               }}
             >
-              <Typography variant="body2" noWrap title={value}>
+              <Typography variant="body2" title={value} sx={{ overflowWrap: "anywhere" }}>
                 {value}
               </Typography>
             </Box>
