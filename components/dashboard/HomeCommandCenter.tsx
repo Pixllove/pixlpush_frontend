@@ -105,6 +105,12 @@ function homePromptCategory(prompt: AiSuggestedPrompt) {
   return "chat";
 }
 
+/** The data-driven reactivation chip is no longer a Home suggestion. */
+export function isWinBackInactiveSuggestion(prompt: AiSuggestedPrompt): boolean {
+  const text = `${prompt.label} ${"prompt" in prompt ? prompt.prompt : ""}`.toLowerCase();
+  return /win\s*-?\s*back.*inactive|inactive.*win\s*-?\s*back|inaktive.*(?:zurückgewinnen|reaktivieren)|(?:zurückgewinnen|reaktivieren).*inaktive/.test(text);
+}
+
 /** Natural-language business-analysis requests should open Nova's guided UI. */
 function isBusinessAnalysisRequest(value: string): boolean {
   return /\b(?:business|product|company)\s+analysis\b/i.test(value)
@@ -2024,6 +2030,7 @@ export default function HomeCommandCenter() {
   const serverPromptsMatchStage = Boolean(homeStage && backendStage === homeStage);
   const filteredServerPrompts = serverPrompts.filter((prompt) => {
     const text = prompt.label.toLowerCase();
+    if (isWinBackInactiveSuggestion(prompt)) return false;
     // Render one localized business-analysis chip below for every Home stage.
     if (/business analysis/.test(`${text} ${prompt.action === "chat" ? prompt.prompt ?? "" : ""}`)) return false;
     if (homeStage === 1 && /import.*users|import.*customer/.test(text)) return false;
@@ -2061,7 +2068,7 @@ export default function HomeCommandCenter() {
         : stagePrompts[homeStage];
   const homePrompts: AiSuggestedPrompt[] = [
     ...stageSpecificPrompts,
-    { label: t('dashboard.home.businessAnalysis'), action: "chat", prompt: "Get a business analysis for my product" },
+    ...(homeStage === 4 ? [] : [{ label: t('dashboard.home.businessAnalysis'), action: "chat" as const, prompt: "Get a business analysis for my product" }]),
   ];
 
   useEffect(() => {

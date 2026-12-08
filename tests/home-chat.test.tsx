@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import HomeCommandCenter, { detectCreationFlow, persistedMessageToChatMessage } from '@/components/dashboard/HomeCommandCenter';
+import HomeCommandCenter, { detectCreationFlow, isWinBackInactiveSuggestion, persistedMessageToChatMessage } from '@/components/dashboard/HomeCommandCenter';
 import { aiApi } from '@/lib/projects/ai';
 
 vi.mock('next/image', () => ({ default: ({ alt }: { alt: string }) => <img alt={alt} /> }));
@@ -93,6 +93,11 @@ describe('Home chat', () => {
     api.businessContext.mockResolvedValue({} as never);
     api.collaborations.mockResolvedValue([]);
     api.createConversation.mockResolvedValue({ id: 'c1' } as never);
+  });
+
+  it('removes the deprecated win-back inactive-users Home suggestion', () => {
+    expect(isWinBackInactiveSuggestion({ label: 'Win back 91 inactive users', action: 'flow', flow: 'journey', prompt: 'Create a reactivation journey.' })).toBe(true);
+    expect(isWinBackInactiveSuggestion({ label: 'Find opportunities to increase conversions', action: 'chat', prompt: 'Find opportunities to increase conversions' })).toBe(false);
   });
 
   it('retries a failed message as a new turn, then retries and edits a stored one in place', async () => {
