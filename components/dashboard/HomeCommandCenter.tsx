@@ -29,6 +29,7 @@ import AiInteractionRenderer from "@/components/dashboard/AiInteractionRenderer"
 import AudienceGroupAiFlow from "@/components/dashboard/AudienceGroupAiFlow";
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from "@/lib/analytics/events";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
+import type { WebsiteCheckState } from "@/components/onboarding/OnboardingCommonStep";
 
 /** `flow` marks a guided-flow turn (it is re-run, not edited); `error` an answer that never arrived, so nothing was stored for it. */
 type ChatMessage = {
@@ -581,6 +582,9 @@ function BusinessContextCard({
   const [googlePlayUrl, setGooglePlayUrl] = useState(context.googlePlayUrl ?? "");
   const [appListingUrl, setAppListingUrl] = useState(context.appStoreUrl ?? context.googlePlayUrl ?? "");
   const [checkingLinks, setCheckingLinks] = useState(false);
+  const [websiteCheckState, setWebsiteCheckState] = useState<WebsiteCheckState>("idle");
+  const [websiteCheckMessage, setWebsiteCheckMessage] = useState("");
+  const [verifiedWebsiteUrl, setVerifiedWebsiteUrl] = useState("");
   const [linkCheckMessage, setLinkCheckMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const initialized = useRef(false);
@@ -637,6 +641,44 @@ function BusinessContextCard({
     }
   };
 
+  const verifyWebsiteDomain = async (value: string): Promise<WebsiteCheckState> => {
+    const raw = normalizeOnboardingUrl(value);
+    if (!raw) {
+      setWebsiteCheckState("idle");
+      setWebsiteCheckMessage("");
+      setVerifiedWebsiteUrl("");
+      return "unknown";
+    }
+
+    setWebsiteCheckState("checking");
+    setWebsiteCheckMessage("");
+    try {
+      const response = await fetch("/api/onboarding/website-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: raw }),
+      });
+      const result = await response.json() as { status?: WebsiteCheckState; message?: string };
+      const status: WebsiteCheckState = result.status === "valid" || result.status === "not_found" ? result.status : "unknown";
+      setWebsiteCheckState(status);
+      setWebsiteCheckMessage(result.message ?? "We could not verify the domain right now.");
+      setVerifiedWebsiteUrl(status === "valid" ? raw : "");
+      return status;
+    } catch {
+      setWebsiteCheckState("unknown");
+      setWebsiteCheckMessage("We could not verify the domain right now.");
+      setVerifiedWebsiteUrl("");
+      return "unknown";
+    }
+  };
+
+  const updateWebsiteUrl = (value: string) => {
+    setWebsiteUrl(value);
+    setWebsiteCheckState("idle");
+    setWebsiteCheckMessage("");
+    setVerifiedWebsiteUrl("");
+  };
+
   const analyzeWebsiteAndContinue = async () => {
     const normalizedWebsiteUrl = normalizeOnboardingUrl(websiteUrl);
     const normalizedAppUrl = normalizeOnboardingUrl(appStoreUrl.trim() || googlePlayUrl.trim());
@@ -651,6 +693,10 @@ function BusinessContextCard({
       }
 
       setWebsiteUrl(normalizedWebsiteUrl);
+      if (verifiedWebsiteUrl !== normalizedWebsiteUrl) {
+        const check = await verifyWebsiteDomain(normalizedWebsiteUrl);
+        if (check === "not_found") return;
+      }
       const updated = await onAnalyze("website", normalizedWebsiteUrl, { appStoreUrl: appStoreUrl.trim() || null, googlePlayUrl: googlePlayUrl.trim() || null });
       setDraft(updated);
       setWebsiteUrl(updated.websiteUrl ?? normalizedWebsiteUrl);
@@ -765,8 +811,9 @@ function BusinessContextCard({
 
     {phase === "website" && !saving && !checkingLinks && <Box>
       <Typography className="guided-flow-question"><LinkRounded fontSize="small" sx={{ mr: .5, verticalAlign: "middle" }} />What is your website?</Typography>
-      <TextField fullWidth value={websiteUrl} onChange={(event) => setWebsiteUrl(event.target.value)} placeholder="https://example.com" label="Website URL" type="url" helperText="I’ll read the public page and save only the relevant business context." />
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mt: 1.5 }}><Typography className="business-context-optional-label">Optional app links</Typography><Button className="guided-flow-secondary" onClick={() => void checkWebsiteLinks()} disabled={checkingLinks || saving || !websiteUrl.trim()} sx={{ minHeight: 30, px: 1.25, fontSize: "var(--fs-12)" }}>Check website for links</Button></Stack>
+      <TextField fullWidth value={websiteUrl} onChange={(event) => updateWebsiteUrl(event.target.value)} onBlur={() => void verifyWebsiteDomain(websiteUrl)} placeholder="https://example.com" label="Website URL" type="url" error={websiteCheckState === "not_found"} helperText={websiteCheckState === "checking" ? "Checking that this domain exists…" : websiteCheckState === "valid" ? "✓ Domain found." : websiteCheckState === "not_found" ? websiteCheckMessage : websiteCheckState === "unknown" && websiteCheckMessage ? websiteCheckMessage : "I’ll read the public page and save only the relevant business context."} FormHelperTextProps={websiteCheckState === "valid" ? { sx: { color: "#24805d !important", fontWeight: 600 } } : undefined} />
+      <Button className="guided-flow-secondary" onClick={() => void checkWebsiteLinks()} disabled={checkingLinks || saving || !websiteUrl.trim()} sx={{ mt: 1, minHeight: 30, px: 1.25, fontSize: "var(--fs-12)" }}>Check links</Button>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mt: 1.5 }}><Typography className="business-context-optional-label">Optional app links</Typography></Stack>
       <Stack gap={1}>
         <TextField fullWidth value={appStoreUrl} onChange={(event) => setAppStoreUrl(event.target.value)} placeholder="https://apps.apple.com/..." label="App Store link" type="url" />
         <TextField fullWidth value={googlePlayUrl} onChange={(event) => setGooglePlayUrl(event.target.value)} placeholder="https://play.google.com/..." label="Google Play link" type="url" />

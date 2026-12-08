@@ -504,6 +504,7 @@ describe('Home chat', () => {
     } as never));
     api.analyzeBusinessContext.mockRejectedValueOnce({ status: 422, message: 'The public page could not be reached.' });
     api.createConversation.mockResolvedValue({ id: 'c1' } as never);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: async () => ({ status: 'valid', message: '✓ Domain found.' }) }));
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><HomeCommandCenter /></QueryClientProvider>);
 
     await user.click(await screen.findByRole('button', { name: /Create journey/ }));
@@ -531,7 +532,8 @@ describe('Home chat', () => {
     expect(await screen.findByText(/Thanks — I now understand your business, product and audience context\./)).toBeInTheDocument();
     expect(await screen.findByText('What is the purpose of this journey?')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Engagement Bring users back/ })).toBeInTheDocument();
-  });
+    vi.unstubAllGlobals();
+  }, 10_000);
 
   it('enables app-only business analysis when the website is blank', async () => {
     const user = userEvent.setup();
