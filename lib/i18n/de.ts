@@ -425,7 +425,7 @@ const de = {
       email: 'E-Mail',
       pushNotifications: 'Push-Benachrichtigungen',
       journeyAutomations: 'Journey-Automatisierungen',
-      onboardingGuide: 'Einrichtungsleitfaden',
+      onboardingGuide: 'Einrichtung',
       sdkIntegrationGuide: 'SDK-Integrationsleitfaden',
       integrations: 'Integrationen',
       developerDocumentation: 'Entwicklerdokumentation',
