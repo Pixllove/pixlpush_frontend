@@ -21,6 +21,7 @@ import {
   ContentCopyRounded,
   CreditCardRounded,
   DeleteOutlineRounded,
+  SettingsOutlined,
   EditRounded,
   EmailRounded,
   ErrorOutlineRounded,
@@ -109,6 +110,7 @@ import AudienceGroupCreateDialog from "./AudienceGroupCreateDialog";
 import LifecycleSegmentCreateDialog from "./LifecycleSegmentCreateDialog";
 import UserImportDialog from "./UserImportDialog";
 import DeleteConfirmDialog from "./DeleteConfirmDialog";
+import SegmentSettingsDialog from "./SegmentSettingsDialog";
 import { Toast } from "@/components/auth/AuthFeedback";
 import SearchField from "./SearchField";
 import EmptyState, { listEmpty } from "./EmptyState";
@@ -853,6 +855,7 @@ export function UsersSection() {
     enabled: Boolean(active?.id),
   });
   // Deletes the classification only; the users stay (their segment is cleared).
+  const [settingsSegment, setSettingsSegment] = useState<LifecycleSegment | null>(null);
   const deleteSegment = useMutation({
     mutationFn: (segmentId: string) =>
       lifecycleSegmentsApi.delete(active!.id, segmentId),
@@ -1215,7 +1218,16 @@ export function UsersSection() {
       key: "action",
       label: "",
       align: "right",
-      render: (row) => row.preset ? null : (
+      render: (row) => (
+        <Stack direction="row" justifyContent="flex-end">
+        <IconButton
+          aria-label={`${german ? "Einstellungen" : "Settings"} ${row.name}`}
+          title={german ? "Segment-Einstellungen" : "Segment settings"}
+          onClick={() => setSettingsSegment(row)}
+        >
+          <SettingsOutlined fontSize="small" />
+        </IconButton>
+        {row.preset ? null : (
         <IconButton
             aria-label={`${german ? "Segment löschen" : "Delete"} ${row.name}`}
             title={german ? "Segment löschen" : "Delete segment"}
@@ -1233,6 +1245,8 @@ export function UsersSection() {
         >
           <DeleteOutlineRounded fontSize="small" />
         </IconButton>
+        )}
+        </Stack>
       ),
     },
   ];
@@ -1792,6 +1806,7 @@ export function UsersSection() {
             : undefined
         }
       />
+      <SegmentSettingsDialog segment={settingsSegment} german={german} onClose={() => setSettingsSegment(null)} />
       <LifecycleSegmentCreateDialog
         open={createSegmentOpen}
         onClose={() => {
