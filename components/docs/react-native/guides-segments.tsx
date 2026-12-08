@@ -30,6 +30,7 @@ export function EngagementSegment({ base }: GuideProps) {
         ["app_opened", "The app starts, and each time it returns to the foreground", "from_background"],
         ["app_backgrounded", "The user leaves the app (home, app switch, lock)", "session_duration_seconds"],
       ]} />
+      <Callout tone="note" title="Events are not default segments"><code>app_opened</code> is a normal event: the SDK records it and you can map it in the webhook. It no longer drives a predefined segment (“First app open” was removed). The predefined <b>User identified</b> segment follows <code>user_identified</code>, which PixlPush records once per user when <code>identify()</code> first links your own user id or the webhook creates the user.</Callout>
       <Callout tone="warning" title="Don’t track app_closed">Phones don’t tell apps when they’re swiped away or killed, so an <code>app_closed</code> event can’t be sent reliably. <code>app_backgrounded</code> is the last signal you reliably get.</Callout>
       <Body>Want a narrower audience, such as people who actually used a core feature? Track that action yourself and build the segment on it instead:</Body>
       <CodeBlock code={`await PixlPush.track("feature_used", { feature: "playlist_created" });`} />
