@@ -129,7 +129,7 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
 
   const validCounts = Object.values(counts).every((value) => /^\d+$/.test(value.steps) && (!migrated || (/^\d+$/.test(value.active) && /^\d*$/.test(value.sentMessages))));
   const validPolicy = /^\d+$/.test(maxHours) && Number(maxHours) >= 1 && Number(maxHours) <= 720 && /^\d+$/.test(catchUp) && Number(catchUp) >= 1 && Number(catchUp) <= 1440;
-  const canSubmit = !busy && (action?.kind === 'hold' ? Boolean(watermark.trim() && stopped) : action?.kind === 'compare' ? validCounts : action?.kind === 'request' ? validPolicy : true);
+  const canSubmit = !busy && (action?.kind === 'hold' ? (!watermark.trim() || stopped) : action?.kind === 'compare' ? validCounts : action?.kind === 'request' ? validPolicy : true);
   const ownRequest = action?.kind === 'approve' && action.run.cutoverRequestedById === accountId;
   const titles: Record<Action['kind'], string> = {
     drain: tx('Start draining?', 'Entleerung starten?'),
@@ -252,9 +252,9 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
             {dialogError && <Alert severity="error">{dialogError}</Alert>}
             {action?.kind === 'drain' && <Typography variant="body2" color="text.secondary">{tx('These journeys will pause in PixlPush and queued journey messages will be canceled.', 'Diese Journeys werden in PixlPush pausiert und ausstehende Journey-Nachrichten werden abgebrochen.')}</Typography>}
             {action?.kind === 'hold' && <>
-              <Typography variant="body2" color="text.secondary">{tx('PixlPush cannot see inside your source system. Stop new entries and pending sends there first.', 'PixlPush kann nicht in dein Quellsystem sehen. Stoppe dort zuerst neue Einträge und ausstehende Sendungen.')}</Typography>
-              <TextField label={tx('Last processed change', 'Letzte verarbeitete Änderung')} placeholder={tx('e.g. change ID or timestamp', 'z. B. Änderungs-ID oder Zeitstempel')} value={watermark} onChange={(event) => setWatermark(event.target.value)} inputProps={{ maxLength: 200 }} helperText={tx('Recorded so the final data sync can be checked against it.', 'Wird gespeichert, damit die abschließende Datensynchronisierung damit abgeglichen werden kann.')} />
-              <FormControlLabel control={<Checkbox checked={stopped} onChange={(event) => setStopped(event.target.checked)} />} label={tx('The source can no longer send these journeys.', 'Die Quelle kann diese Journeys nicht mehr senden.')} />
+              <Typography variant="body2" color="text.secondary">{tx('PixlPush pauses these journeys on your server now, at the exact moment of the switch. Everyone resumes in PixlPush at the step they stopped on. Already paused them yourself? Enter the last processed change instead.', 'PixlPush pausiert diese Journeys jetzt auf deinem Server, genau im Moment des Wechsels. Alle machen in PixlPush an dem Schritt weiter, an dem sie angehalten wurden. Schon selbst pausiert? Gib stattdessen die letzte verarbeitete Änderung ein.')}</Typography>
+              <TextField label={tx('Last processed change', 'Letzte verarbeitete Änderung')} placeholder={tx('e.g. change ID or timestamp', 'z. B. Änderungs-ID oder Zeitstempel')} value={watermark} onChange={(event) => setWatermark(event.target.value)} inputProps={{ maxLength: 200 }} helperText={tx('Optional. Leave empty to let PixlPush pause them on your server.', 'Optional. Leer lassen, damit PixlPush sie auf deinem Server pausiert.')} />
+              {watermark.trim() && <FormControlLabel control={<Checkbox checked={stopped} onChange={(event) => setStopped(event.target.checked)} />} label={tx('The source can no longer send these journeys.', 'Die Quelle kann diese Journeys nicht mehr senden.')} />}
             </>}
             {action?.kind === 'compare' && <>
               <FormControlLabel control={<Checkbox checked={migrated} onChange={(event) => setMigrated(event.target.checked)} />} label={tx('Current participants are moving to PixlPush', 'Aktuelle Teilnehmer werden zu PixlPush verschoben')} />
