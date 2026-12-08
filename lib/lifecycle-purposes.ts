@@ -33,6 +33,7 @@ export const SEGMENT_PURPOSES: SegmentPurpose[] = [
   { key: 'trial_active', label: 'Uncancelled trial user', source: 'webhook', why: TRIAL_WHY, suggestedName: 'Trial, not cancelled', server: { enter: TRIAL_ACTIVE, exit: [...TRIAL_CANCELLED, ...TRIAL_OVER], leaves: 'when they cancel the trial, or the trial ends or turns into a subscription' } },
   { key: 'trial_cancelled', label: 'Cancelled trial user', source: 'webhook', why: TRIAL_WHY, suggestedName: 'Trial cancelled', server: { enter: TRIAL_CANCELLED, exit: [...TRIAL_ACTIVE, ...TRIAL_OVER], leaves: 'when the trial ends, turns into a subscription or starts again' } },
   { key: 'account_paused', label: 'Paused account', source: 'sdk', why: 'The app can track when a user pauses or reactivates their account.', suggestedName: 'Paused account' },
+  { key: 'user_identified', label: 'User identified', source: 'sdk', why: 'PixlPush records user_identified once per user, when identify() first links your own user id or the webhook creates the user.', suggestedName: 'User identified' },
   { key: 'other', label: 'Something else', source: null, why: '', suggestedName: '' },
 ];
 

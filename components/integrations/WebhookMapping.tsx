@@ -175,7 +175,7 @@ const LIFECYCLE_HINTS: [RegExp, string][] = [
   [/paywall/, "paywall_drop_off"],
   [/onboard|registr|sign.?up.?(start|incomplete)/, "registration_started"],
   [/pause/, "account_paused"],
-  [/first.?(open|launch)/, "first_app_open"],
+  [/identif|known.?user|logged.?in/, "user_identified"],
   [/new.*user|account.?created|signed.?up/, "account_created"],
 ];
 /** The built-in lifecycle segment a server segment name most likely means, if any. */
@@ -348,7 +348,7 @@ export default function WebhookMapping({
   const de = useTranslation().language === "de";
   const tr = (en: string, german: string) => (de ? german : en);
   const targetLabel = (label: string) => de ? ({ "Custom property": "Benutzerdefinierte Eigenschaft", Email: "E-Mail", Name: "Name", Language: "Sprache", "Time zone": "Zeitzone", Country: "Land", Region: "Region", "Account status": "Kontostatus", "User type": "Benutzertyp", Platform: "Plattform" } as Record<string, string>)[label] ?? label : label;
-  const lifecycleLabel = (label: string) => de ? ({ "Registration started": "Registrierung gestartet", "Account created": "Konto erstellt", "Paywall drop-off": "Paywall-Abbruch", "Uncancelled active subscription": "Aktives, nicht gekündigtes Abonnement", "Cancelled active subscription": "Gekündigtes, noch aktives Abonnement", "Expired subscription": "Abgelaufenes Abonnement", "Uncancelled trial user": "Nicht gekündigter Testbenutzer", "Cancelled trial user": "Gekündigter Testbenutzer", "Paused account": "Pausiertes Konto", "Something else": "Etwas anderes" } as Record<string, string>)[label] ?? label : label;
+  const lifecycleLabel = (label: string) => de ? ({ "Registration started": "Registrierung gestartet", "Account created": "Konto erstellt", "Paywall drop-off": "Paywall-Abbruch", "Uncancelled active subscription": "Aktives, nicht gekündigtes Abonnement", "Cancelled active subscription": "Gekündigtes, noch aktives Abonnement", "Expired subscription": "Abgelaufenes Abonnement", "Uncancelled trial user": "Nicht gekündigter Testbenutzer", "Cancelled trial user": "Gekündigter Testbenutzer", "Paused account": "Pausiertes Konto", "User identified": "Identifizierter Nutzer", "Something else": "Etwas anderes" } as Record<string, string>)[label] ?? label : label;
   const client = useQueryClient();
   const mappingKey = ["projects", projectId, "data-sync", sourceId, "mappings"];
   const mappings = useQuery({
