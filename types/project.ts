@@ -109,12 +109,39 @@ export interface PlanLimits {
   eventsPerMonth: number | null;
 }
 
+export type BillingAdditionalUsageMode = "rate" | "upgrade" | "included" | "custom";
+
+/** Additional usage pricing is returned in major currency units for display. */
+export interface BillingAdditionalUsagePrice {
+  mode: BillingAdditionalUsageMode;
+  amount: number | null;
+  unitSize: number | null;
+}
+
+export interface BillingAdditionalUsagePricing {
+  currency: string;
+  users: BillingAdditionalUsagePrice;
+  events: BillingAdditionalUsagePrice;
+  emails: BillingAdditionalUsagePrice;
+}
+
+/** Current usage above each plan allowance, measured in the same units as the pricing cards. */
+export interface BillingAdditionalUsageCounts {
+  users: number;
+  events: number;
+  emails: number;
+}
+
 export interface BillingUsage {
   plan: PlanName;
   periodStart: string;
   usage: { reachable_users: number; email_sends: number; push_sends: number; event_ingestion: number; active_journeys: number; ai_credits: number };
   limits: PlanLimits;
   overLimit: { reachableUsers: boolean; emailSends: boolean; pushSends: boolean; activeJourneys: boolean };
+  /** Optional during the backend rollout; the UI falls back to the public pricing values. */
+  additionalUsagePricing?: BillingAdditionalUsagePricing;
+  /** Optional during the backend rollout; the UI derives these from usage and limits when absent. */
+  additionalUsage?: BillingAdditionalUsageCounts;
 }
 
 export type AiCreditPackageName = "starter" | "growth" | "scale";

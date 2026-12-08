@@ -124,6 +124,44 @@ describe('billing state', () => {
 });
 
 describe('BillingSection', () => {
+  it('hides additional usage pricing for the Free plan', async () => {
+    wrap();
+    expect(await screen.findByText('Usage this billing cycle')).toBeInTheDocument();
+    expect(screen.queryByText('Additional usage pricing')).not.toBeInTheDocument();
+    expect(screen.queryByText('Additional users')).not.toBeInTheDocument();
+  });
+
+  it('shows additional user, Event, and email pricing from the billing response', async () => {
+    api.usage.mockResolvedValueOnce({
+      plan: 'starter', periodStart: '2026-10-01T00:00:00.000Z',
+      usage: { reachable_users: 0, email_sends: 0, push_sends: 0, event_ingestion: 0, active_journeys: 0, ai_credits: 0 },
+      limits: { reachableUsers: 5000, emailSendsPerMonth: 20000, pushSendsPerMonth: null, activeJourneys: 5, aiCreditsPerMonth: 500, eventsPerMonth: 250000 },
+      overLimit: { reachableUsers: false, emailSends: false, pushSends: false, activeJourneys: false },
+      additionalUsagePricing: {
+        currency: 'usd',
+        users: { mode: 'rate', amount: 0.01, unitSize: 1 },
+        events: { mode: 'rate', amount: 5, unitSize: 250000 },
+        emails: { mode: 'rate', amount: 1, unitSize: 1000 },
+      },
+      additionalUsage: { users: 7, events: 250000, emails: 1000 },
+    });
+    wrap();
+    expect(await screen.findByText('Additional usage pricing')).toBeInTheDocument();
+    const users = screen.getByText('Additional users').closest<HTMLElement>('.additional-usage-card');
+    const events = screen.getByText('Additional Events').closest<HTMLElement>('.additional-usage-card');
+    const emails = screen.getByText('Additional emails').closest<HTMLElement>('.additional-usage-card');
+    expect(users).not.toBeNull();
+    expect(events).not.toBeNull();
+    expect(emails).not.toBeNull();
+    expect(within(users!).getByText('$0.01')).toBeInTheDocument();
+    expect(within(events!).getByText('$5')).toBeInTheDocument();
+    expect(within(emails!).getByText('$1')).toBeInTheDocument();
+    expect(within(users!).getByText('7 additional users')).toBeInTheDocument();
+    expect(within(events!).getByText('250,000 additional Events')).toBeInTheDocument();
+    expect(within(emails!).getByText('1,000 additional emails')).toBeInTheDocument();
+    expect(screen.getByText('Events')).toBeInTheDocument();
+  });
+
   it('shows the project AI Credit balance and purchases fixed packages through the backend checkout', async () => {
     api.aiCredits.mockResolvedValueOnce({ balance: 240, packages: [
       { package: 'starter', credits: 500, unitAmount: 1500, currency: 'usd', taxExclusive: true },

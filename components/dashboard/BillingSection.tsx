@@ -67,7 +67,7 @@ import { useActiveProject } from "@/hooks/projects/use-active-project";
 import { stripePromise } from "@/lib/stripe";
 import UpdatePaymentMethodDialog from "./UpdatePaymentMethodDialog";
 import SavedCards from "./SavedCards";
-import type { AiCreditPackageName, BillingContact, BillingCurrency, BillingInterval, PaidPlan, PlanName } from "@/types/project";
+import type { AiCreditPackageName, BillingAdditionalUsagePricing, BillingContact, BillingCurrency, BillingInterval, PaidPlan, PlanName } from "@/types/project";
 import { analyticsErrorCategory, trackWebsiteEvent } from "@/lib/analytics/events";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
 
@@ -85,6 +85,45 @@ const formatAiCreditPackagePrice = (amount: number, packageCurrency: BillingCurr
   displayCurrency !== packageCurrency && packageCurrency === "usd" && usdRate
     ? `≈ ${formatMoney(Math.round(amount * usdRate), displayCurrency)}`
     : formatMoney(amount, packageCurrency);
+
+const additionalUsagePrice = (mode: BillingAdditionalUsagePricing["users"]["mode"], amount: number | null = null, unitSize: number | null = null) => ({ mode, amount, unitSize });
+
+/** Temporary compatibility fallback until the billing usage endpoint returns its canonical prices. */
+const fallbackAdditionalUsagePricing = (plan: PlanName, currency: string, usdRate: number): BillingAdditionalUsagePricing => {
+  const convert = (amount: number) => amount * usdRate;
+  if (plan === "starter") {
+    return {
+      currency,
+      users: additionalUsagePrice("rate", convert(0.01), 1),
+      events: additionalUsagePrice("rate", convert(5), 250_000),
+      emails: additionalUsagePrice("rate", convert(1), 1_000),
+    };
+  }
+  if (plan === "pro") {
+    return {
+      currency,
+      users: additionalUsagePrice("rate", convert(0.008), 1),
+      events: additionalUsagePrice("rate", convert(10), 1_000_000),
+      emails: additionalUsagePrice("included"),
+    };
+  }
+  const mode = plan === "enterprise" ? "custom" : "upgrade";
+  return {
+    currency,
+    users: additionalUsagePrice(mode),
+    events: additionalUsagePrice(mode),
+    emails: additionalUsagePrice(mode),
+  };
+};
+
+const formatAdditionalAmount = (amount: number, currency: string) => new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: currency.toUpperCase(),
+  minimumFractionDigits: amount < 0.01 ? 3 : Number.isInteger(amount) ? 0 : 2,
+  maximumFractionDigits: 3,
+}).format(amount);
+
+const additionalCountFromUsage = (value: number, limit: number | null) => limit === null ? 0 : Math.max(0, value - limit);
 
 export function BillingSection() {
   const { t } = useTranslation();
@@ -341,6 +380,23 @@ export function BillingSection() {
   const creditCurrencies = Array.from(new Set(creditPackages.map((item) => item.currency)));
   const creditCurrenciesKey = creditCurrencies.join(",");
   const localPricing = useLocalPricing().data;
+  const pricingCurrency = localPricing?.currency ?? "usd";
+  const pricingRate = pricingCurrency === "usd" ? 1 : localPricing?.usdRate;
+  const additionalUsagePricing = usage?.additionalUsagePricing ?? fallbackAdditionalUsagePricing(
+    currentPlan,
+    pricingRate ? pricingCurrency : "usd",
+    pricingRate ?? 1,
+  );
+  const additionalUsageCounts = usage?.additionalUsage ?? {
+    users: usage ? additionalCountFromUsage(usage.usage.reachable_users, usage.limits.reachableUsers) : 0,
+    events: usage ? additionalCountFromUsage(usage.usage.event_ingestion, usage.limits.eventsPerMonth) : 0,
+    emails: usage ? additionalCountFromUsage(usage.usage.email_sends, usage.limits.emailSendsPerMonth) : 0,
+  };
+  const additionalUsageRows = [
+    { key: "users" as const, countLabel: "dashboard.billing.additionalUsersCount", label: t("dashboard.billing.additionalUsers"), price: additionalUsagePricing.users, unit: "users", icon: PeopleAltRounded, color: "#f0445d" },
+    { key: "events" as const, countLabel: "dashboard.billing.additionalEventsCount", label: t("dashboard.billing.additionalEvents"), price: additionalUsagePricing.events, unit: "Events", icon: TimelineRounded, color: "#2f7de1" },
+    { key: "emails" as const, countLabel: "dashboard.billing.additionalEmailsCount", label: t("dashboard.billing.additionalEmails"), price: additionalUsagePricing.emails, unit: "emails", icon: EmailRounded, color: "#db3291" },
+  ];
   const detectedCreditCurrency = localPricing && localPricing.currency !== "usd" ? localPricing.currency : null;
   const preferredLocationCurrency = detectedCreditCurrency && creditCurrencies.includes(detectedCreditCurrency as BillingCurrency)
     ? detectedCreditCurrency as BillingCurrency
@@ -684,6 +740,67 @@ export function BillingSection() {
               );
             })}
           </Box>
+
+          {currentPlan !== "free" && (
+            <Box sx={{ mt: 3 }}>
+              <Typography variant="h3">{t("dashboard.billing.additionalUsagePricing")}</Typography>
+              <Typography color="text.secondary" fontSize="var(--fs-12)">{t("dashboard.billing.additionalUsageDescription")}</Typography>
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: { xs: "1fr", sm: "repeat(3, minmax(0, 1fr))" },
+                  gap: 2,
+                  mt: 1.5,
+                }}
+              >
+                {additionalUsageRows.map(({ key, countLabel, label, price, unit, icon: UsageIcon, color }) => {
+                  const rateText = price.mode === "rate" && price.amount !== null
+                    ? formatAdditionalAmount(price.amount, additionalUsagePricing.currency)
+                    : price.mode === "included"
+                      ? t("dashboard.billing.includedNoAdditionalCharge")
+                      : price.mode === "custom"
+                        ? t("dashboard.billing.customPricing")
+                        : t("dashboard.billing.upgradeForOverage");
+                  const detailText = price.mode === "rate" && price.unitSize !== null
+                    ? price.unitSize === 1
+                      ? t("dashboard.billing.perAdditionalUser")
+                      : t("dashboard.billing.perAdditionalUnit", { count: number(price.unitSize), unit })
+                    : "";
+                  return (
+                    <Card
+                      className="additional-usage-card"
+                      key={label}
+                      sx={{
+                        p: 2,
+                        minHeight: 164,
+                        borderRadius: 2,
+                        position: "relative",
+                        overflow: "hidden",
+                        display: "flex",
+                        flexDirection: "column",
+                        justifyContent: "space-between",
+                        "&::before": { content: '""', position: "absolute", left: 0, top: 0, bottom: 0, width: 4, backgroundColor: color },
+                      }}
+                    >
+                      <Stack direction="row" gap={1} alignItems="center">
+                        <Box sx={{ width: 34, height: 34, flexShrink: 0, display: "grid", placeItems: "center", borderRadius: 1.25, color, backgroundColor: color + "18" }}>
+                          <UsageIcon fontSize="small" />
+                        </Box>
+                        <Typography fontWeight={600} fontSize="var(--fs-13)">{label}</Typography>
+                      </Stack>
+                      <Box sx={{ mt: 1.5 }}>
+                        <Typography fontSize="var(--fs-18)" fontWeight={700} sx={{ color: "#261735" }}>
+                          {t(countLabel, { count: number(additionalUsageCounts[key]) })}
+                        </Typography>
+                        <Typography color="text.secondary" fontSize="var(--fs-12)" fontWeight={400} sx={{ mt: 0.5 }}>{rateText}</Typography>
+                        {detailText && <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 0.25 }}>{detailText}</Typography>}
+                      </Box>
+                    </Card>
+                  );
+                })}
+              </Box>
+            </Box>
+          )}
 
           {currentPlan !== "enterprise" && (
             <Card
