@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
 import { CheckRounded, CloseRounded, EditRounded, ExpandMoreRounded, InfoOutlined } from "@mui/icons-material";
 import {
@@ -281,10 +281,7 @@ export function MembershipEventField({
   disabled,
   onSourceChange,
   onValuesChange,
-  onPrefill,
 }: {
-  /** Prefill goes here when given (a pending change, merged into the latest state), else to onValuesChange. */
-  onPrefill?: (events: string[]) => void;
   /** False while received events load: nothing is marked inactive until they arrive. */
   receivedReady?: boolean;
   /** Known events offered in the list without counting as received (e.g. standard billing events). */
@@ -307,15 +304,12 @@ export function MembershipEventField({
   const sources = SOURCE_FIELDS.map(([value]) => value).filter((value) => sourceOptions.includes(value));
   const sourceEvents = source ? received[source] ?? [] : [];
   const sourceSuggestions = [...new Set(sourceSuggestionsFor(source, suggestions, suggestionsBySource))];
-  const options = [...new Set([...sourceSuggestions, ...[...sourceEvents].sort(), ...(source === "webhook" ? extraOptions : []), ...values])];
+  // Webhook lists only events the customer's server really sent (plus what is already selected);
+  // other sources also offer their suggestions.
+  const options = source === "webhook"
+    ? [...new Set([...[...sourceEvents].sort(), ...values])]
+    : [...new Set([...sourceSuggestions, ...[...sourceEvents].sort(), ...values])];
   const caption = (text: string) => <Typography component="div" sx={{ fontSize: 12, fontWeight: 600, mb: 0.5 }}>{text}</Typography>;
-  // Every segment needs entry and exit events: an empty side starts with its suggestions, once, so clearing sticks.
-  const prefilled = useRef(false);
-  useEffect(() => {
-    if (prefilled.current || disabled || !source || values.length || !sourceSuggestions.length) return;
-    prefilled.current = true;
-    (onPrefill ?? onValuesChange)(sourceSuggestions);
-  }, [source, values.length, sourceSuggestions.join(","), disabled]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Box sx={ruleGridSx} data-side={side}>
       <Typography component="div" sx={{ ...ruleLabelSx, [WIDE]: { pt: "26px" } }}>{label}</Typography>
@@ -355,7 +349,8 @@ export function MembershipEventField({
           options={options}
           disabled={disabled || !source}
           placeholder={source ? (de ? "Ereignisse auswählen" : "Choose events") : (de ? "Zuerst eine Quelle auswählen" : "Choose a source first")}
-          inactive={receivedReady ? (event) => !sourceEvents.includes(event) : undefined}
+          // "segment_entered:VIP" is received when the server sends segment_entered (the name is a field).
+          inactive={receivedReady ? (event) => !sourceEvents.includes(event) && !sourceEvents.includes(event.split(":")[0]) : undefined}
           onChange={onValuesChange}
         />
       </Box>
@@ -384,10 +379,7 @@ export function SourceEventsEditor({
   disabled,
   onChange,
   receivedReady,
-  onPrefill,
 }: {
-  /** Merge a prefilled side into the latest membership (see MembershipEventField). */
-  onPrefill?: (patch: Partial<Membership>) => void;
   receivedReady?: boolean;
   segmentName: string;
   membership: Membership | undefined;
@@ -427,7 +419,6 @@ export function SourceEventsEditor({
         disabled={disabled}
         onSourceChange={(entrySource) => update({ entrySource, eventSource: undefined, signals: [] })}
         onValuesChange={(signals) => update({ signals, entrySource, eventSource: undefined })}
-        onPrefill={onPrefill && ((signals) => onPrefill({ signals, entrySource }))}
       />
       <MembershipEventField
         receivedReady={receivedReady}
@@ -443,7 +434,6 @@ export function SourceEventsEditor({
         disabled={disabled}
         onSourceChange={(exitSource) => update({ exitSource, exitSignals: [] })}
         onValuesChange={(exitSignals) => update({ exitSignals, exitSource })}
-        onPrefill={onPrefill && ((exitSignals) => onPrefill({ exitSignals, exitSource }))}
       />
     </Stack>
   );
@@ -594,10 +584,7 @@ export function MembershipEditor({
   disabled,
   onChange,
   receivedReady,
-  onPrefill,
 }: {
-  /** Merge a prefilled side into the latest membership (see MembershipEventField). */
-  onPrefill?: (patch: Partial<Membership>) => void;
   receivedReady?: boolean;
   segmentName: string;
   membership: Membership | undefined;
@@ -720,7 +707,6 @@ export function MembershipEditor({
         disabled={disabled}
         onSourceChange={(entrySource) => update({ ...rule, entrySource, eventSource: undefined, signals: [] })}
         onValuesChange={(signals) => update({ ...rule, signals })}
-        onPrefill={onPrefill && ((signals) => onPrefill({ ...rule, signals }))}
       />
       <MembershipEventField
         receivedReady={receivedReady}
@@ -737,7 +723,6 @@ export function MembershipEditor({
         disabled={disabled}
         onSourceChange={(exitSource) => update({ ...rule, exitSource, exitSignals: [] })}
         onValuesChange={(exitSignals) => update({ ...rule, exitSignals })}
-        onPrefill={onPrefill && ((exitSignals) => onPrefill({ exitSignals, exitSource: rule.exitSource ?? "webhook" }))}
       />
       {segmentType === "purchase" && <ChipField
         label={de ? "Benutzertyp" : "User type"}

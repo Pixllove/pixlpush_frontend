@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { LifecyclePicker, MembershipEditor, membershipIssues, membershipStates, type Membership } from '@/components/integrations/SegmentMembership';
 
-const received = { web: ['page_view'], mobile: ['app_opened'], webhook: ['subscription_canceled', 'subscription_expired', 'purchase'] };
+const received = { web: ['page_view'], mobile: ['app_opened'], webhook: ['subscription_canceled', 'subscription_expired', 'purchase', 'billing_retry'] };
 const sources = ['web', 'mobile', 'webhook'] as const;
 
 describe('webhook membership rules', () => {
