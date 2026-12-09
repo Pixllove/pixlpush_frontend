@@ -74,9 +74,9 @@ function availableFieldsForCategory(schema: AudienceGroupSchema, category: Profi
 
 function ruleFields(schema: AudienceGroupSchema, goal: Goal, branch: string, profileCategory: ProfileCategory | null, sdkIntegrated = true) {
   const fields = audiencePickerFields(schema.fields).filter(field => !field.deprecated && fieldHasData(field) && (sdkIntegrated || !isLifecycleField(field)));
-  if (goal === 'event') return fields.filter(field => ['performedEvent', 'mobileAppUserEvents', 'webUserEvents'].includes(field.key));
+  if (goal === 'event') return fields.filter(field => ['lastMobileEvent', 'lastWebEvent'].includes(field.key));
   if (goal === 'behavior') {
-    const keys = branch === 'events' ? ['performedEvent', 'mobileAppUserEvents', 'webUserEvents'] : branch === 'lifecycle' ? ['currentLifecycleSegment', 'historicalLifecycleSegment'] : ['journeyAutomation', 'historicalJourneyAutomation'];
+    const keys = branch === 'events' ? ['lastMobileEvent', 'lastWebEvent'] : branch === 'lifecycle' ? ['currentLifecycleSegment', 'historicalLifecycleSegment'] : ['journeyAutomation', 'historicalJourneyAutomation'];
     return fields.filter(field => keys.includes(field.key));
   }
   if (goal === 'campaign') {
@@ -86,7 +86,7 @@ function ruleFields(schema: AudienceGroupSchema, goal: Goal, branch: string, pro
   }
   if (goal === 'profile' && profileCategory && profileCategory !== 'other') return fieldsForCategory(schema, profileCategory, sdkIntegrated).filter(fieldHasData);
   if (goal === 'reactivation') {
-    const keys = ['email', 'emailAvailable', 'emailAction', 'mobilePushAction', 'webPushAction', 'lastEmailNotification', 'lastMobilePushNotification', 'lastWebPushNotification', appNotificationTokenFieldKey, 'fcmToken', 'apnsToken', 'webPush', 'pushNotification', 'pushNotificationAction', 'performedEvent', 'mobileAppUserEvents', 'webUserEvents', 'accountStatus'];
+    const keys = ['email', 'emailAvailable', 'emailAction', 'mobilePushAction', 'webPushAction', 'lastEmailNotification', 'lastMobilePushNotification', 'lastWebPushNotification', appNotificationTokenFieldKey, 'fcmToken', 'apnsToken', 'webPush', 'pushNotification', 'pushNotificationAction', 'lastMobileEvent', 'lastWebEvent', 'accountStatus'];
     const consent = fields.filter(field => /consent|opt.?in/i.test(`${field.key} ${field.label}`));
     return fields.filter(field => keys.includes(field.key) || ['email', 'push'].includes(field.category ?? '') || /(?:email|web.?push|mobile.?push|last.?email|last.?notified)/i.test(`${field.key} ${field.label}`) || consent.includes(field));
   }
@@ -100,7 +100,7 @@ function campaignSpecificField(schema: AudienceGroupSchema) {
 function fieldsForOther(schema: AudienceGroupSchema, description: string, sdkIntegrated = true) {
   const text = description.toLowerCase();
   const hints = [
-    { words: ['event', 'action', 'purchase', 'checkout'], keys: ['performedEvent', 'mobileAppUserEvents', 'webUserEvents'] },
+    { words: ['event', 'action', 'purchase', 'checkout'], keys: ['lastMobileEvent', 'lastWebEvent'] },
     { words: ['email', 'opened', 'clicked', 'campaign'], keys: ['email', 'emailAction', 'lastEmailNotification'] },
     { words: ['push', 'notification'], keys: [appNotificationTokenFieldKey, 'webPush', 'mobilePushAction', 'webPushAction', 'pushNotification', 'pushNotificationAction', 'lastMobilePushNotification', 'lastWebPushNotification'] },
     { words: ['country', 'location', 'language', 'platform'], keys: ['country', 'region', 'language', 'platform'] },
@@ -243,17 +243,22 @@ export default function AudienceGroupAiFlow({ projectId, sdkIntegrated, trackedE
   const reactivationSeededRef = useRef(false);
   const reviewSuggestionsAppliedRef = useRef(false);
   const schema = schemaQuery.data ? withAppNotificationTokenField(schemaQuery.data) : undefined;
-  const eventField = schema?.fields.find(field => field.key === 'performedEvent');
-  const trackedSchemaEvents = trackedEvents.filter(event => eventField?.conditions.some(condition => condition.value.options?.some(option => option.key === event)));
+  const eventFields = schema?.fields.filter(field =>
+    ['performedEvent', 'mobileAppUserEvents', 'webUserEvents', 'lastMobileEvent', 'lastWebEvent'].includes(field.key),
+  ) ?? [];
+  const trackedSchemaEvents = trackedEvents.filter(event =>
+    eventFields.some(field => field.conditions.some(condition => condition.value.options?.some(option => option.key === event))),
+  );
+  const hasEventRecencyFields = eventFields.some(field => ['lastMobileEvent', 'lastWebEvent'].includes(field.key));
   const goalOptions = useMemo(() => goals.map(item => {
     if (item.id !== 'event') return { ...item, available: true, unavailableReason: '' };
-    const available = sdkIntegrated && trackedSchemaEvents.length > 0;
+    const available = sdkIntegrated && (trackedSchemaEvents.length > 0 || (hasEventRecencyFields && trackedEvents.length > 0));
     return {
       ...item,
       available,
       unavailableReason: sdkIntegrated ? 'No tracked product events yet.' : 'Requires SDK integration and tracked product events.',
     };
-  }), [sdkIntegrated, trackedSchemaEvents.length]);
+  }), [hasEventRecencyFields, sdkIntegrated, trackedEvents.length, trackedSchemaEvents.length]);
   useEffect(() => {
     if (goal !== 'reactivation' || reactivationSeededRef.current || !schema || onboardingQuery.isPending || !onboardingQuery.data) return;
     const progress = onboardingQuery.data;

@@ -53,12 +53,14 @@ const schema: AudienceGroupSchema = {
     { key: 'lastEmailNotification', label: 'Last Email Sent', category: 'email', operators: ['exclude_in_last_days'], conditions: [{ key: 'exclude_in_last_days', label: 'Exclude users sent an email in the last X days', value: { type: 'integer', required: true, min: 1, unit: 'days' } }] },
     { key: 'lastMobilePushNotification', label: 'Last Mobile Push Sent', category: 'push', operators: ['exclude_in_last_days'], conditions: [{ key: 'exclude_in_last_days', label: 'Exclude users sent a mobile push in the last X days', value: { type: 'integer', required: true, min: 1, unit: 'days' } }] },
     { key: 'lastWebPushNotification', label: 'Last Web Push Sent', category: 'push', operators: ['exclude_in_last_days'], conditions: [{ key: 'exclude_in_last_days', label: 'Exclude users sent a web push in the last X days', value: { type: 'integer', required: true, min: 1, unit: 'days' } }] },
+    { key: 'lastMobileEvent', label: 'Mobile event', category: 'event', topic: 'engagement', operators: ['exclude_in_last_days'], conditions: [{ key: 'exclude_in_last_days', label: 'Exclude users who performed a mobile event in the last X days', value: { type: 'integer', required: true, min: 1, unit: 'days' } }] },
+    { key: 'lastWebEvent', label: 'Web event', category: 'event', topic: 'engagement', operators: ['exclude_in_last_days'], conditions: [{ key: 'exclude_in_last_days', label: 'Exclude users who performed a web event in the last X days', value: { type: 'integer', required: true, min: 1, unit: 'days' } }] },
     { key: 'country', label: 'Country', category: 'location', operators: ['equals'], conditions: [{ key: 'equals', label: 'Is', value: { type: 'text', options: [{ key: 'pk', label: 'Pakistan' }] } }] },
     { key: 'region', label: 'Region', category: 'location', topic: 'account_details', operators: ['is'], conditions: [{ key: 'is', label: 'Is', value: { type: 'enum', required: true, options: [] } }] },
     { key: 'customProperty', label: 'Custom property', category: 'custom', operators: ['equals'], property: { required: true, options: [{ key: 'plan', label: 'Plan' }] }, conditions: [{ key: 'equals', label: 'Is', value: { type: 'text', options: [{ key: 'pro', label: 'Pro' }] } }] },
     { key: 'optIn', label: 'Email opt-in', category: 'consent', operators: ['is'], conditions: [{ key: 'is', label: 'Is', value: { type: 'text', options: [{ key: 'true', label: 'Yes' }] } }] },
   ],
-  fieldKeys: ['email', 'performedEvent', 'mobileAppUserEvents', 'webUserEvents', 'emailAction', 'country', 'customProperty', 'optIn'],
+  fieldKeys: ['email', 'performedEvent', 'mobileAppUserEvents', 'webUserEvents', 'lastMobileEvent', 'lastWebEvent', 'emailAction', 'country', 'customProperty', 'optIn'],
   logicalOperators: ['AND', 'OR'],
   limits: { maxConditions: 10, maxDepth: 2 },
 };
@@ -149,18 +151,16 @@ describe('project-aware audience group chat flow', () => {
     expect(screen.queryByText('Lifecycle segment status')).not.toBeInTheDocument();
   });
 
-  it('shows mobile and web user events under Engagement with channel event operators', async () => {
+  it('shows mobile and web event recency filters under Engagement', async () => {
     const user = userEvent.setup();
     renderFlow();
     await user.click(await screen.findByText('Group users by profile details'));
     await user.click(screen.getByRole('button', { name: /Engagement/ }));
-    await user.click(screen.getByRole('option', { name: 'Mobile App User Events' }));
-    await user.click(screen.getAllByRole('combobox')[1]);
-    expect(screen.getByRole('option', { name: 'Is any of' })).toBeInTheDocument();
-    await user.click(screen.getByRole('option', { name: 'Is any of' }));
-    await user.click(screen.getAllByRole('combobox')[2]);
-    expect(screen.getByRole('option', { name: 'Purchase' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'App opened' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Mobile App User Events' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Performed Event' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: 'Mobile event' }));
+    expect(screen.getByText('Exclude users who performed a mobile event in the last')).toBeInTheDocument();
+    expect(screen.getByRole('spinbutton', { name: 'Mobile event days' })).toBeInTheDocument();
   });
 
   it('asks for the Something else description before showing relevant rules and preserves it on Back', async () => {
@@ -181,7 +181,7 @@ describe('project-aware audience group chat flow', () => {
 
   it('does not treat required metadata as project data when backed options are empty', async () => {
     const user = userEvent.setup();
-    renderFlow({ emptyProjectData: true });
+    renderFlow({ emptyProjectData: true, trackedEvents: [] });
     expect(await screen.findByRole('button', { name: /Find users who took a specific event action.*No tracked product events yet/ })).toBeDisabled();
     await user.click(await screen.findByText('Target users based on their behavior'));
     expect(screen.getByRole('button', { name: /Product events.*No tracked events yet/ })).toBeDisabled();
@@ -296,10 +296,8 @@ describe('project-aware audience group chat flow', () => {
     renderFlow();
     await user.click(await screen.findByText('Find users who took a specific event action'));
     await user.click(screen.getByRole('combobox', { name: 'Condition field' }));
-    await user.click(screen.getByRole('option', { name: 'Performed Event' }));
-    await user.click(screen.getAllByRole('combobox')[1]);
-    await user.click(screen.getByRole('option', { name: 'Has performed' }));
-    expect(screen.getByText(/Choose an operator and a required value/)).toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: 'Mobile event' }));
+    expect(screen.getByText(/Enter a positive whole number of days/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review rules' })).toBeDisabled();
   });
 
@@ -310,11 +308,8 @@ describe('project-aware audience group chat flow', () => {
     await user.click(await screen.findByText('Find users who took a specific event action'));
     expect(screen.queryByText('Email Action')).not.toBeInTheDocument();
     await user.click(screen.getByRole('combobox', { name: 'Condition field' }));
-    await user.click(screen.getByRole('option', { name: 'Performed Event' }));
-    await user.click(screen.getAllByRole('combobox')[1]);
-    await user.click(screen.getByRole('option', { name: 'Has performed' }));
-    await user.click(screen.getAllByRole('combobox')[2]);
-    await user.click(screen.getByRole('option', { name: 'Checkout started' }));
+    await user.click(screen.getByRole('option', { name: 'Mobile event' }));
+    await user.type(screen.getByRole('spinbutton', { name: 'Mobile event days' }), '30');
     await user.click(screen.getByRole('button', { name: 'AND condition' }));
     await user.keyboard('{Escape}');
     expect(screen.getAllByRole('combobox').length).toBeGreaterThan(3);
@@ -325,8 +320,8 @@ describe('project-aware audience group chat flow', () => {
     await user.click(screen.getByRole('button', { name: 'Create audience group' }));
     await waitFor(() => expect(api.create).toHaveBeenCalledWith('p1', {
       name: 'Checkout users',
-      description: 'Users matching these conditions: Performed Event Has performed Checkout started.',
-      rules: { operator: 'AND', conditions: [{ field: 'performedEvent', operator: 'has_performed', value: 'checkout_started' }] },
+      description: 'Users matching these conditions: Exclude users who performed a mobile event in the last 30 days.',
+      rules: { operator: 'AND', conditions: [{ field: 'lastMobileEvent', operator: 'exclude_in_last_days', value: '30' }] },
     }));
     expect(await screen.findByText('Audience group created')).toBeInTheDocument();
     expect(screen.getByText(/4 matching users/)).toBeInTheDocument();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AudienceGroupSchemaField } from '@/types/project';
-import { audienceFieldTopic, audienceOptionLabel, audiencePickerFields, groupAudienceFields, isRuleComplete, toBackendRules, withAppNotificationTokenField } from '@/components/dashboard/audienceGroupRules';
+import { audienceFieldTopic, audienceOptionLabel, audiencePickerFields, groupAudienceFields, isNotificationRecencyField, isRuleComplete, notificationRecencyGermanSuffix, notificationRecencyPhrase, toBackendRules, withAppNotificationTokenField } from '@/components/dashboard/audienceGroupRules';
 
 const field = (key: string, label: string, category: string, topic?: string, options: string[] = []): AudienceGroupSchemaField => ({
   key,
@@ -35,6 +35,27 @@ describe('audience condition topics and serialization', () => {
     const fields = [field('email', 'Email', 'email'), { ...field('lastNotified', 'Last Notified', 'account'), deprecated: true }];
     expect(audiencePickerFields(fields).map(item => item.key)).toEqual(['email']);
     expect(audiencePickerFields(fields, 'lastNotified').map(item => item.key)).toEqual(['email', 'lastNotified']);
+  });
+
+  it('replaces broad event fields with channel-specific event recency fields', () => {
+    const fields = [
+      field('email', 'Email', 'email'),
+      field('performedEvent', 'Performed Event', 'event', 'engagement', ['purchase']),
+      field('mobileAppUserEvents', 'Mobile App User Events', 'event', 'engagement', ['purchase']),
+      field('webUserEvents', 'Web User Events', 'event', 'engagement', ['page_viewed']),
+      { key: 'lastMobileEvent', label: 'Mobile event', category: 'event', operators: ['exclude_in_last_days'], conditions: [{ key: 'exclude_in_last_days', label: 'Exclude users who performed a mobile event in the last X days', value: { type: 'integer' as const, min: 1, unit: 'days' } }] },
+      { key: 'lastWebEvent', label: 'Web event', category: 'event', operators: ['exclude_in_last_days'], conditions: [{ key: 'exclude_in_last_days', label: 'Exclude users who performed a web event in the last X days', value: { type: 'integer' as const, min: 1, unit: 'days' } }] },
+    ];
+
+    expect(audiencePickerFields(fields).map(item => item.key)).toEqual([
+      'email',
+      'lastMobileEvent',
+      'lastWebEvent',
+    ]);
+    expect(audienceFieldTopic(fields[4])).toBe('Engagement');
+    expect(isNotificationRecencyField(fields[4])).toBe(true);
+    expect(notificationRecencyPhrase(fields[4])).toBe('Exclude users who performed a mobile event in the last');
+    expect(notificationRecencyGermanSuffix(fields[5])).toBe('ein Web-Ereignis ausgeführt haben');
   });
 
   it('serializes multi-select event and campaign values as arrays', () => {

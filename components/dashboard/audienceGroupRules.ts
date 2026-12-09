@@ -25,6 +25,12 @@ const germanAudienceLabels: Record<string, string> = {
   "Last Mobile Push Notification": "Letzte mobile Push-Benachrichtigung",
   "Last Web Push Sent": "Letzte gesendete Web-Push-Nachricht",
   "Last Web Push Notification": "Letzte Web-Push-Benachrichtigung",
+  "Mobile event": "Mobiles Ereignis",
+  "Web event": "Web-Ereignis",
+  "Last Mobile Event": "Letztes mobiles Ereignis",
+  "Last Web Event": "Letztes Web-Ereignis",
+  "Last performed Mobile event": "Letztes mobiles Ereignis",
+  "Last performed Web event": "Letztes Web-Ereignis",
   "App Notification Token (FCM & APNs)":
     "App-Benachrichtigungstoken (FCM & APNs)",
   "App Notification": "App-Benachrichtigung",
@@ -86,6 +92,10 @@ const germanAudienceLabels: Record<string, string> = {
     "Nutzer ausschließen, die in den letzten X Tagen eine mobile Push-Nachricht erhalten haben",
   "Exclude users sent a web push in the last X days":
     "Nutzer ausschließen, die in den letzten X Tagen eine Web-Push-Nachricht erhalten haben",
+  "Exclude users who performed a mobile event in the last X days":
+    "Nutzer ausschließen, die in den letzten X Tagen ein mobiles Ereignis ausgeführt haben",
+  "Exclude users who performed a web event in the last X days":
+    "Nutzer ausschließen, die in den letzten X Tagen ein Web-Ereignis ausgeführt haben",
   Sent: "Gesendet",
   Opened: "Geöffnet",
   "Not opened": "Nicht geöffnet",
@@ -148,12 +158,23 @@ export const hiddenAudienceFieldKeys = new Set([
   "pushNotification",
   "pushNotificationAction",
   "customProperty",
+  // These broad event predicates are kept readable for existing saved rules,
+  // but must not be offered when creating a new condition. New rules use the
+  // channel-specific recency fields below.
+  "performedEvent",
+  "mobileAppUserEvents",
+  "webUserEvents",
 ]);
 
 export const appNotificationTokenFieldKey = "appNotificationToken";
 export const appNotificationTokenFieldLabel = "App Notification";
 
-export type NotificationRecencyChannel = "email" | "mobile-push" | "web-push";
+export type NotificationRecencyChannel =
+  | "email"
+  | "mobile-push"
+  | "web-push"
+  | "mobile-event"
+  | "web-event";
 
 const notificationRecencyDefinitions: Record<
   NotificationRecencyChannel,
@@ -173,6 +194,16 @@ const notificationRecencyDefinitions: Record<
     key: "lastWebPushNotification",
     label: "Last Web Push Sent",
     phrase: "Exclude users sent a web push in the last",
+  },
+  "mobile-event": {
+    key: "lastMobileEvent",
+    label: "Mobile event",
+    phrase: "Exclude users who performed a mobile event in the last",
+  },
+  "web-event": {
+    key: "lastWebEvent",
+    label: "Web event",
+    phrase: "Exclude users who performed a web event in the last",
   },
 };
 
@@ -210,7 +241,28 @@ export function notificationRecencyChannel(
     ).test(text)
   )
     return "web-push";
+  if (
+    new RegExp(
+      `${notificationRecencyDefinitions["mobile-event"].key}|last performed mobile.?event|last mobile.?event`,
+      "i",
+    ).test(text)
+  )
+    return "mobile-event";
+  if (
+    new RegExp(
+      `${notificationRecencyDefinitions["web-event"].key}|last performed web.?event|last web.?event`,
+      "i",
+    ).test(text)
+  )
+    return "web-event";
   return null;
+}
+
+export function isEventRecencyField(
+  fieldOrKey: AudienceGroupSchemaField | string | undefined,
+) {
+  const channel = notificationRecencyChannel(fieldOrKey);
+  return channel === "mobile-event" || channel === "web-event";
 }
 
 export function isNotificationRecencyField(
@@ -240,6 +292,8 @@ export function notificationRecencyGermanSuffix(
   if (channel === "mobile-push")
     return "eine mobile Push-Nachricht erhalten haben";
   if (channel === "web-push") return "eine Web-Push-Nachricht erhalten haben";
+  if (channel === "mobile-event") return "ein mobiles Ereignis ausgeführt haben";
+  if (channel === "web-event") return "ein Web-Ereignis ausgeführt haben";
   return "benachrichtigt wurden";
 }
 
@@ -598,6 +652,9 @@ const topicLabels: Record<string, (typeof audienceFieldCategoryOrder)[number]> =
   };
 
 export function audienceFieldTopic(field: AudienceGroupSchemaField) {
+  // Event recency is engagement even if an older backend response supplies a
+  // generic `event` category or an incorrect topic.
+  if (isEventRecencyField(field)) return "Engagement";
   if (field.topic && topicLabels[field.topic]) return topicLabels[field.topic];
   if (
     isNotificationRecencyField(field) ||
@@ -675,6 +732,10 @@ export function audienceEmptyOptionReason(
       return "No tracked web events are available in this project yet.";
     case "performedEvent":
       return "No tracked product events are available in this project yet.";
+    case "lastMobileEvent":
+      return "No tracked iOS or Android events are available in this project yet.";
+    case "lastWebEvent":
+      return "No tracked web events are available in this project yet.";
     case "audienceGroup":
       return "No audience groups are available in this project yet.";
     default:
