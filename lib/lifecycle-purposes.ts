@@ -28,8 +28,8 @@ const TRIAL_WHY = 'Trial status is managed by your billing system, so PixlPush r
 /** PixlPush's predefined lifecycle segments, in the order they are listed and offered (labels = preset names). */
 export const SEGMENT_PURPOSES: SegmentPurpose[] = [
   { key: 'user_identified', label: 'User identified', source: 'sdk', why: 'PixlPush records user_identified once per user, when identify() first links your own user id or the webhook creates the user.', suggestedName: 'User identified', sdk: { enter: ['user_identified'], exit: [] } },
-  { key: 'registration_started', label: 'Registration started', source: 'sdk', why: 'The app or website can track when someone starts registration.', suggestedName: 'Registration started', sdk: { enter: ['registration_started', 'signup_started'], exit: ['registration_completed', 'signed_up', 'signup_completed', 'account_created'] } },
-  { key: 'registration_completed', label: 'Registration completed', source: 'sdk', why: 'Track when sign-up finishes (registration_completed, signed_up, signup_completed or account_created) in the app, website or webhook.', suggestedName: 'Registration completed', sdk: { enter: ['registration_completed', 'signed_up', 'signup_completed', 'account_created'], exit: [] } },
+  { key: 'registration_started', label: 'Registration started', source: 'sdk', why: 'The app or website can track when someone starts registration.', suggestedName: 'Registration started', sdk: { enter: ['registration_started'], exit: ['registration_completed', 'signed_up', 'signup_completed', 'account_created'] } },
+  { key: 'registration_completed', label: 'Registration completed', source: 'sdk', why: 'Track when sign-up finishes (registration_completed, signed_up, signup_completed or account_created) in the app, website or webhook.', suggestedName: 'Registration completed', sdk: { enter: ['registration_completed'], exit: [] } },
   { key: 'paywall_drop_off', label: 'Paywall drop-off', source: 'sdk', why: 'Track the checkout flow and users who begin checkout but do not purchase.', suggestedName: 'Paywall drop-off', sdk: { enter: ['begin_checkout'], exit: ['purchase_completed', 'subscription_started', 'trial_started'] } },
   { key: 'subscription_active', label: 'Uncancelled active subscription', source: 'webhook', why: 'The billing backend can confirm the current subscription status.', suggestedName: 'Active subscription', server: { enter: ACTIVE, exit: [...CANCELLED, ...ENDED], leaves: 'when they cancel, or the subscription ends' } },
   { key: 'subscription_cancelled', label: 'Cancelled active subscription', source: 'webhook', why: 'The billing backend can report cancellation while access remains active.', suggestedName: 'Cancelled, still active', server: { enter: CANCELLED, exit: [...ENDED, ...ACTIVE], leaves: 'when the subscription ends or they renew' } },
@@ -104,13 +104,13 @@ type EventSet = { enter: string[]; exit: string[] };
 const SDK_RECOMMENDATIONS: Record<string, { both: EventSet; mobile?: Partial<EventSet>; web?: Partial<EventSet> }> = {
   user_identified: { both: { enter: ["user_identified"], exit: [] } },
   registration_started: {
-    both: { enter: ["registration_started", "signup_started", "onboarding_started"], exit: ["registration_completed", "signup_completed", "signed_up", "account_created", "onboarding_completed"] },
+    both: { enter: ["registration_started"], exit: ["registration_completed", "signup_completed", "signed_up", "account_created", "onboarding_completed"] },
   },
-  registration_completed: { both: { enter: ["registration_completed", "signup_completed", "signed_up", "account_created"], exit: [] } },
+  registration_completed: { both: { enter: ["registration_completed"], exit: [] } },
   paywall_drop_off: {
-    both: { enter: ["begin_checkout", "paywall_closed"], exit: ["purchase_completed", "subscription_started", "trial_started"] },
-    web: { enter: ["pricing_page_viewed", "checkout_abandoned"], exit: ["checkout_completed"] },
-    mobile: { enter: ["paywall_dismissed"], exit: ["restore_purchases_completed"] },
+    both: { enter: ["begin_checkout"], exit: ["purchase_completed", "subscription_started", "trial_started"] },
+    web: { exit: ["checkout_completed"] },
+    mobile: { exit: ["restore_purchases_completed"] },
   },
   subscription_active: { both: { enter: ["subscription_started", "purchase_completed"], exit: ["subscription_canceled", "subscription_expired"] } },
   subscription_cancelled: { both: { enter: ["subscription_canceled"], exit: ["subscription_expired", "subscription_started"] } },

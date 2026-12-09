@@ -4,15 +4,25 @@ import { Body, Callout, DataTable, List, Section } from "./DocsPrimitives";
 // Names are only suggestions: PixlPush accepts any snake_case name, but journeys work best when the
 // event that starts a journey has a matching event that ends it.
 export const suggestedEvents: [name: string, when: string, journey: string][] = [
-  ["signed_up", "An account is created.", "Starts a welcome / onboarding journey."],
+  ["registration_started", "The user starts sign-up or registration.", "Enters the Registration started segment: nudge users who do not finish."],
+  ["signed_up", "An account is created.", "Starts a welcome / onboarding journey; ends the Registration started segment."],
+  ["registration_completed", "Sign-up or registration finishes.", "Enters the Registration completed segment; ends the Registration started segment."],
   ["onboarding_completed", "The user finishes your setup flow.", "Goal of the onboarding journey: users who send it leave."],
   ["feature_used", "A key feature is used (property: feature).", "Branch an Events step: nudge users who never tried it."],
-  ["begin_checkout", "The user starts the checkout flow (properties: plan, placement).", "Starts an abandoned checkout or paywall drop-off journey."],
+  ["begin_checkout", "The user starts the checkout flow (properties: plan, placement).", "Enters the Paywall drop-off segment; starts an abandoned checkout journey."],
   ["cart_item_added", "An item is added to the cart.", "Starts an abandoned-cart journey."],
   ["purchase_completed", "Payment is confirmed (properties: amount, currency, plan).", "Ends checkout and paywall drop-off journeys; starts a post-purchase journey."],
-  ["trial_started", "A free trial begins (properties: plan, trial_days).", "Starts a trial nurture journey and can end a checkout drop-off journey."],
-  ["subscription_started", "A paid subscription begins (properties: plan, billing_period).", "Ends trial and checkout drop-off journeys."],
-  ["subscription_cancelled", "A subscription is cancelled.", "Starts a win-back journey; subscription_started is its goal."],
+  ["checkout_completed", "Website: checkout finishes.", "Ends the Paywall drop-off segment on the web."],
+  ["restore_purchases_completed", "App: the user restores earlier purchases.", "Ends the Paywall drop-off segment in the app."],
+  ["trial_started", "A free trial begins (properties: plan, trial_days).", "Enters the Trial segment; can end a checkout drop-off journey."],
+  ["trial_canceled", "The user cancels a running trial.", "Moves users from Trial to Trial cancelled."],
+  ["trial_converted", "A trial turns into a paid subscription.", "Ends the Trial segments."],
+  ["trial_expired", "A trial ends without converting.", "Ends the Trial segments; starts a win-back journey."],
+  ["subscription_started", "A paid subscription begins (properties: plan, billing_period).", "Enters the Active subscription segment; ends trial and checkout drop-off journeys."],
+  ["subscription_canceled", "A subscription is cancelled while access remains.", "Enters the Cancelled subscription segment; starts a win-back journey."],
+  ["subscription_expired", "A subscription ends.", "Enters the Expired subscription segment; subscription_started is its goal."],
+  ["account_paused", "The user pauses their account.", "Enters the Paused account segment."],
+  ["account_resumed", "The user reactivates a paused account.", "Ends the Paused account segment."],
 ];
 
 /** The same list as plain text, for the AI setup prompts. */

@@ -169,8 +169,8 @@ export function membershipIssues(membership?: Membership, selectedType?: Segment
   if (!membership) {
     return selectedType
       ? segmentType === "purchase"
-        ? ["Choose at least one product.", "Choose a source field and at least one entry event.", "Choose a source field and at least one exit event."]
-        : ["Choose a source field and at least one entry event.", "Choose a source field and at least one exit event."]
+        ? ["Choose at least one product."]
+        : []
       : [];
   }
   const legacyShape = selectedType === undefined && !membership.entrySource && !membership.exitSource;
@@ -187,10 +187,7 @@ export function membershipIssues(membership?: Membership, selectedType?: Segment
   }
   const issues: string[] = [];
   if (segmentType === "purchase" && !membership.products.length) issues.push("Choose at least one product.");
-  if (!membership.entrySource) issues.push("Choose at least one entry event.");
-  if (!membership.signals.length) issues.push("Choose at least one entry event.");
-  if (!membership.exitSource) issues.push("Choose at least one exit event.");
-  if (!(membership.exitSignals ?? []).length) issues.push("Choose at least one exit event.");
+  // Entry and exit events are optional; a source is only needed for chosen events.
   if (segmentType === "other" && membership.userTypes.length) issues.push("User type only applies to purchase rules.");
   if (segmentType === "purchase") {
     const unknown = [...membership.signals, ...(membership.exitSignals ?? [])].filter((signal) => !SIGNAL.has(signal));
@@ -270,6 +267,7 @@ export function MembershipEventField({
   segmentName,
   label,
   side,
+  recommendedSource,
   source,
   values,
   received,
@@ -295,6 +293,7 @@ export function MembershipEventField({
   sourceOptions: EventSource[];
   suggestions?: string[];
   suggestionsBySource?: Partial<Record<EventSource, string[]>>;
+  recommendedSource?: EventSource;
   disabled?: boolean;
   onSourceChange: (source: EventSource | undefined) => void;
   onValuesChange: (events: string[]) => void;
@@ -302,6 +301,7 @@ export function MembershipEventField({
   const { language } = useTranslation();
   const de = language === "de";
   const sources = SOURCE_FIELDS.map(([value]) => value).filter((value) => sourceOptions.includes(value));
+  const recommended = recommendedSource ?? RECOMMENDED_SOURCE;
   const sourceEvents = source ? received[source] ?? [] : [];
   const sourceSuggestions = [...new Set(sourceSuggestionsFor(source, suggestions, suggestionsBySource))];
   // Webhook lists only events the customer's server really sent (plus what is already selected);
@@ -325,7 +325,7 @@ export function MembershipEventField({
           SelectProps={{
             displayEmpty: true,
             renderValue: (selected) => selected
-              ? <Stack direction="row" gap={0.75} alignItems="center" sx={{ minWidth: 0 }}><span>{sourceLabel(selected as EventSource, de)}</span>{selected === RECOMMENDED_SOURCE && <RecommendedBadge de={de} />}</Stack>
+              ? <Stack direction="row" gap={0.75} alignItems="center" sx={{ minWidth: 0 }}><span>{sourceLabel(selected as EventSource, de)}</span>{selected === recommended && <RecommendedBadge de={de} />}</Stack>
               : <Typography component="span" color="text.secondary" sx={{ fontSize: 13 }}>{de ? "Quelle auswählen" : "Select a source"}</Typography>,
           }}
           inputProps={{ "aria-label": `${segmentName} ${label} source field` }}
@@ -335,7 +335,7 @@ export function MembershipEventField({
             <MenuItem key={item} value={item} sx={{ gap: 0.75, fontSize: 13, "&.Mui-selected": { bgcolor: "rgba(124, 58, 237, 0.08)" } }}>
               {item === source ? <CheckRounded sx={{ fontSize: 18, color: "primary.main" }} /> : <Box sx={{ width: 18 }} />}
               {sourceLabel(item, de)}
-              {item === RECOMMENDED_SOURCE && <RecommendedBadge de={de} />}
+              {item === recommended && <RecommendedBadge de={de} />}
             </MenuItem>
           ))}
         </TextField>
@@ -379,8 +379,10 @@ export function SourceEventsEditor({
   disabled,
   onChange,
   receivedReady,
+  recommendedSource,
 }: {
   receivedReady?: boolean;
+  recommendedSource?: EventSource;
   segmentName: string;
   membership: Membership | undefined;
   received: Record<EventSource, string[]>;
@@ -392,7 +394,8 @@ export function SourceEventsEditor({
   disabled?: boolean;
   onChange: (membership: Membership | undefined) => void;
 }) {
-  const fallback = sourceOptions.includes(RECOMMENDED_SOURCE) ? RECOMMENDED_SOURCE : undefined;
+  const recommended = recommendedSource ?? RECOMMENDED_SOURCE;
+  const fallback = sourceOptions.includes(recommended) ? recommended : undefined;
   const entrySource = membership?.entrySource ?? membership?.eventSource ?? fallback;
   const exitSource = membership?.exitSource ?? membership?.eventSource ?? fallback;
   const update = (patch: Partial<Membership>) => onChange({
@@ -416,25 +419,29 @@ export function SourceEventsEditor({
         sourceOptions={sourceOptions}
         suggestions={entrySuggestions}
         suggestionsBySource={entrySuggestionsBySource}
+        recommendedSource={recommended}
         disabled={disabled}
         onSourceChange={(entrySource) => update({ entrySource, eventSource: undefined, signals: [] })}
         onValuesChange={(signals) => update({ signals, entrySource, eventSource: undefined })}
       />
+      {/* Exit event hidden for Other segments: members follow the entry event (and the webhook segment_exited).
       <MembershipEventField
-        receivedReady={receivedReady}
-        segmentName={segmentName}
-        label="Exit event"
-        side="exit"
-        source={exitSource}
-        values={membership?.exitSignals ?? []}
-        received={received}
-        sourceOptions={sourceOptions}
-        suggestions={exitSuggestions}
-        suggestionsBySource={exitSuggestionsBySource}
-        disabled={disabled}
-        onSourceChange={(exitSource) => update({ exitSource, exitSignals: [] })}
-        onValuesChange={(exitSignals) => update({ exitSignals, exitSource })}
+      receivedReady={receivedReady}
+      segmentName={segmentName}
+      label="Exit event"
+      side="exit"
+      source={exitSource}
+      values={membership?.exitSignals ?? []}
+      received={received}
+      sourceOptions={sourceOptions}
+      suggestions={exitSuggestions}
+      suggestionsBySource={exitSuggestionsBySource}
+      recommendedSource={recommended}
+      disabled={disabled}
+      onSourceChange={(exitSource) => update({ exitSource, exitSignals: [] })}
+      onValuesChange={(exitSignals) => update({ exitSignals, exitSource })}
       />
+      */}
     </Stack>
   );
 }

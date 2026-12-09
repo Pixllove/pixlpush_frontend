@@ -1,3 +1,4 @@
+import { suggestedEvents } from "./SuggestedEvents";
 import versions from "./sdk-versions.json";
 // The documentation's single source of structure. A platform lists its guides; every guide lists its
 // sections. Navigation, routing, the table of contents, pagination, metadata and search are all built
@@ -67,7 +68,7 @@ const reactNativeGuides: Guide[] = [
   {
     slug: "events", group: "Integrate", title: "Events, consent & offline",
     description: "Tracking product events, consent, the offline queue, retries, lifecycle events and sessions.",
-    sections: [s("track", "Track an event", "track"), s("rules", "Names and properties", "VALIDATION_ERROR 120 100 2000 sensitive"), s("suggested", "Suggested events for journeys", "journey entry goal begin_checkout purchase_completed subscription_started trial_started"), s("options", "TrackOptions & idempotency", "eventId timestamp source sessionId"), s("batch", "trackBatch", "trackBatch 100"), s("typed", "A typed tracking helper"), s("consent", "Consent", "setConsent analytics email push"), s("queue", "Offline queue & retries", "flush FIFO backoff QUEUE_FULL"), s("lifecycle", "Lifecycle & sessions", "app_opened app_backgrounded session_duration_seconds 30 minutes")],
+    sections: [s("track", "Track an event", "track"), s("rules", "Names and properties", "VALIDATION_ERROR 120 100 2000 sensitive"), s("suggested", "Suggested events for journeys", `journey entry goal ${suggestedEvents.map(([name]) => name).join(" ")}`), s("options", "TrackOptions & idempotency", "eventId timestamp source sessionId"), s("batch", "trackBatch", "trackBatch 100"), s("typed", "A typed tracking helper"), s("consent", "Consent", "setConsent analytics email push"), s("queue", "Offline queue & retries", "flush FIFO backoff QUEUE_FULL"), s("lifecycle", "Lifecycle & sessions", "app_opened app_backgrounded session_duration_seconds 30 minutes")],
   },
   {
     slug: "push", group: "Integrate", title: "Push notifications",

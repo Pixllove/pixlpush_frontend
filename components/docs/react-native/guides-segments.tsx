@@ -1,3 +1,4 @@
+import { suggestedEvents } from "../SuggestedEvents";
 import CodeBlock from "../CodeBlock";
 import { Body, Callout, DataTable, Expect, List, Section, Step } from "../DocsPrimitives";
 import { LinkBox } from "../links";
@@ -20,7 +21,7 @@ export function EngagementSegment({ base }: GuideProps) {
       <Body>A lifecycle segment of people who have used your app, built from events the SDK already records — no extra tracking code. You then use it as the audience of a return-engagement journey.</Body>
       {howSegmentsWork}
       <Callout tone="note" title="Event name ideas">
-        For product actions, common names include <code>onboarding_started</code>, <code>onboarding_completed</code>, <code>begin_checkout</code>, <code>purchase_completed</code>, <code>subscription_started</code>, <code>trial_started</code>, and <code>subscription_canceled</code>. Track only the actions that fit your app. They appear in the segment picker after this SDK sends them.
+        For product actions, common names include {suggestedEvents.map(([name], index) => <span key={name}>{index ? ", " : ""}<code>{name}</code></span>)}. Track only the actions that fit your app. They appear in the segment picker after this SDK sends them.
       </Callout>
     </Section>
 

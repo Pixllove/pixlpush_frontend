@@ -685,8 +685,7 @@ export default function WebhookMapping({
     const currentMembership = segment.membership ?? { products: [], signals: [], exitSignals: [], userTypes: [] };
     const restored = membershipDrafts[segment.sourceName]?.[nextType];
     const suggested = nextType === "purchase" ? suggestionFor(segment.sourceName) : null;
-    const purposeSource = SEGMENT_PURPOSES.find((item) => item.label === lifecycleOf(segment))?.source;
-    const defaultSource: EventSource = purposeSource === "sdk" ? "mobile" : "webhook";
+    const defaultSource: EventSource = nextType === "other" ? otherSource : "webhook";
     const nextMembership = restored ?? (suggested
       ? {
           products: suggested.products,
@@ -801,6 +800,11 @@ export default function WebhookMapping({
     mobile: eventsForSource("mobile"),
     webhook: eventsForSource("webhook"),
   };
+  // The SDK this project has integrated: the one that sent events (App SDK first when both did).
+  const projectSdk: EventSource | undefined = eventCatalog.mobile.length >= eventCatalog.web.length
+    ? (eventCatalog.mobile.length ? "mobile" : undefined)
+    : "web";
+  const otherSource: EventSource = projectSdk ?? "webhook";
   const eventSuggestions = (lifecycle: string | undefined, externalName: string, source: EventSource, side: "enter" | "exit") => {
     const purpose = SEGMENT_PURPOSES.find((item) => item.label === lifecycle);
     if (source === "webhook") {
@@ -883,19 +887,24 @@ export default function WebhookMapping({
     // Suggestions come from the webhook sample and received events: fill nothing until both loaded.
     if (!segmentDataReady) return filled;
     const m = filled.membership;
-    // A default segment without own rules keeps its built-in events.
-    if (!m && mappingType(filled.lifecycle) === "predefined") return filled;
     const kind: SegmentType = filled.segmentType ?? (m?.products.length ? "purchase" : "other");
+    // A default segment without own rules keeps its built-in events, unless the project's SDK has its recommended events.
+    const sdkRecommends = kind === "other" && !!projectSdk && sideSuggestions(filled, kind, projectSdk, "enter", []).length > 0;
+    if (!m && mappingType(filled.lifecycle) === "predefined" && !sdkRecommends) return filled;
     const base = m ?? { products: [], signals: [], exitSignals: [], userTypes: [] };
-    const entrySource = base.entrySource ?? base.eventSource ?? "webhook";
-    const exitSource = base.exitSource ?? base.eventSource ?? "webhook";
+    // Other rows default to the project's SDK where it has a suggestion for that side, else Webhook.
+    const sideDefault = (side: "enter" | "exit"): EventSource =>
+      kind === "other" && projectSdk && sideSuggestions(filled, kind, projectSdk, side, []).length ? projectSdk : "webhook";
+    const entrySource = base.entrySource ?? base.eventSource ?? sideDefault("enter");
+    const exitSource = base.exitSource ?? base.eventSource ?? sideDefault("exit");
     // Webhook sides keep only events the customer's server really sent (and its own segment events).
     const sentOnly = (events: string[], source: EventSource) =>
       source === "webhook" ? events.filter((event) => event.startsWith("segment_") || eventCatalog.webhook.includes(event)) : events;
     const savedEntry = sentOnly(base.signals, entrySource);
     const savedExit = sentOnly(base.exitSignals ?? [], exitSource);
     const signals = savedEntry.length || clearedSides.has(`${segment.sourceName}:enter`) ? savedEntry : sideSuggestions(filled, kind, entrySource, "enter", []);
-    const exitSignals = savedExit.length || clearedSides.has(`${segment.sourceName}:exit`) ? savedExit : sideSuggestions(filled, kind, exitSource, "exit", signals);
+    // Other rows have no Exit event field: nothing hidden is filled in.
+    const exitSignals = kind === "other" ? savedExit : savedExit.length || clearedSides.has(`${segment.sourceName}:exit`) ? savedExit : sideSuggestions(filled, kind, exitSource, "exit", signals);
     if (!m && !signals.length && !exitSignals.length) return filled;
     return { ...filled, segmentType: kind, membership: { ...base, signals, exitSignals, entrySource, exitSource, eventSource: undefined } };
   };
@@ -1548,7 +1557,8 @@ export default function WebhookMapping({
             ))}
           </Box>
         )}
-        {segmentDataReady && allSegments.map((segment) => {
+        {/* Other rows first, Purchase rows last; stable sort keeps the original order within each group. */}
+        {segmentDataReady && [...allSegments].sort((a, b) => Number(Boolean(a.segmentType === "purchase" || (!a.segmentType && a.membership?.products.length))) - Number(Boolean(b.segmentType === "purchase" || (!b.segmentType && b.membership?.products.length)))).map((segment) => {
           const type = mappingType(lifecycleOf(segment));
           // Missing data turns the row off (saved off on publish) until the data arrives.
           const blocker = blockerOf(segment);
@@ -1642,6 +1652,7 @@ export default function WebhookMapping({
                     membership={withSuggestion(segment).membership}
                     received={received}
                     sourceOptions={eventSourceOptions}
+                    recommendedSource={otherSource}
                     entrySuggestionsBySource={sourceEventSuggestions("enter")}
                     exitSuggestionsBySource={sourceEventSuggestions("exit")}
                     disabled={!canEdit || busy}

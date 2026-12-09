@@ -85,7 +85,7 @@ export default function SegmentSettingsPanel({ segment, german, onClose }: { seg
         ? t("Subscription rules", "Abo-Regeln")
         : t("Custom (events)", "Eigene (Ereignisse)");
   // Purchase: rules on subscription data (products); everything else is an entry/exit event rule.
-  const purchase = rules.source === "product" || Boolean(rules.products?.length);
+  const purchase = segment?.segmentType ? segment.segmentType === "purchase" : rules.source === "product" || Boolean(rules.products?.length);
   const source =
     rules.source === "server" || rules.source === "product"
       ? "Webhook"
@@ -135,15 +135,18 @@ export default function SegmentSettingsPanel({ segment, german, onClose }: { seg
               </Box>
             )}
             <EventRule side="entry" title={t("Entry event", "Eintrittsereignis")} detail={entryDetail} source={source} recommended={recommended} items={enter} empty={none} />
-            <EventRule
-              side="exit"
-              title={t("Exit event", "Austrittsereignis")}
-              detail={exitDetail}
-              source={source}
-              recommended={recommended}
-              items={rules.exit}
-              empty={purchase ? t("Any other subscription state", "Jeder andere Abo-Zustand") : none}
-            />
+            {/* Exit event shown for Purchase segments only, like the webhook mapping. */}
+            {purchase && (
+              <EventRule
+                side="exit"
+                title={t("Exit event", "Austrittsereignis")}
+                detail={exitDetail}
+                source={source}
+                recommended={recommended}
+                items={rules.exit}
+                empty={purchase ? t("Any other subscription state", "Jeder andere Abo-Zustand") : none}
+              />
+            )}
             {purchase && (
               <Box>
                 {caption(`${t("User type", "Nutzertyp")} ${t("(optional)", "(optional)")}`)}
@@ -154,7 +157,9 @@ export default function SegmentSettingsPanel({ segment, german, onClose }: { seg
           <Stack direction="row" gap={1} alignItems="center" sx={{ mt: 2, px: 1.5, py: 1, borderRadius: 1.5, bgcolor: "#f6f1ff" }}>
             <InfoOutlined sx={{ fontSize: 18, color: "primary.main" }} />
             <Typography fontSize="var(--fs-12)">
-              {t("Entry events add users to the segment, and exit events remove users from it. The most recent of these events decides.", "Eintrittsereignisse fügen Nutzer hinzu, Austrittsereignisse entfernen sie. Das jeweils neueste Ereignis entscheidet.")}
+              {purchase
+                ? t("Entry events add users to the segment, and exit events remove users from it. The most recent of these events decides.", "Eintrittsereignisse fügen Nutzer hinzu, Austrittsereignisse entfernen sie. Das jeweils neueste Ereignis entscheidet.")
+                : t("Entry events add users to the segment.", "Eintrittsereignisse fügen Nutzer zum Segment hinzu.")}
             </Typography>
           </Stack>
         </Box>

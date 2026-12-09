@@ -807,6 +807,8 @@ export function UsersSection() {
   // (preset, or a webhook segment associated with one by name); everything else is Custom.
   const isDefaultSegment = (row: LifecycleSegment) =>
     Boolean(row.preset) || SEGMENT_PURPOSES.some((item) => item.key !== "other" && item.label === row.name);
+  // List order: Default Other, Default Purchase, then Custom (Other, then Purchase); stable within each group.
+  const segmentGroup = (row: LifecycleSegment) => (isDefaultSegment(row) ? 0 : 2) + (row.segmentType === "purchase" ? 1 : 0);
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get("tab");
@@ -1129,7 +1131,7 @@ export function UsersSection() {
     `${segment.name} ${segment.description ?? ""}`
       .toLowerCase()
       .includes(segmentSearch.toLowerCase()),
-  );
+ ).sort((a, b) => segmentGroup(a) - segmentGroup(b));
   const segmentTotalUsers = segments.reduce(
     (sum, segment) => sum + (segment.userCount ?? segment.usersCount ?? 0),
     0,

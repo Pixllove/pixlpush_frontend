@@ -25,7 +25,7 @@ describe('webhook membership rules', () => {
   it('validates explicit Purchase and Other mappings independently and rejects overlaps', () => {
     expect(membershipIssues({ products: ['sku'], signals: ['purchase'], exitSignals: ['purchase'], userTypes: [], entrySource: 'webhook', exitSource: 'webhook' }, 'purchase')[0]).toMatch(/both an entry and exit/);
     expect(membershipIssues({ products: [], signals: ['registration_started'], exitSignals: ['account_deleted'], userTypes: [], entrySource: 'mobile', exitSource: 'webhook' }, 'other')).toEqual([]);
-    expect(membershipIssues({ products: [], signals: [], exitSignals: [], userTypes: [] }, 'other')).toHaveLength(2);
+    expect(membershipIssues({ products: [], signals: [], exitSignals: [], userTypes: [] }, 'other')).toEqual([]);
   });
 
   it('edits a rule: adds product, event and user type, and explains entry and exit', async () => {

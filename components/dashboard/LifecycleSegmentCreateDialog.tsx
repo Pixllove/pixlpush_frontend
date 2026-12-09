@@ -236,7 +236,7 @@ export default function LifecycleSegmentCreateDialog({
   const [customType, setCustomType] = useState<"purchase" | "other">();
   const [chosenSource, setChosenSource] = useState<SegmentSource>();
   const [enter, setEnter] = useState<string[]>([]);
-  const [exit, setExit] = useState<string[]>([]);
+  const [exitDraft, setExit] = useState<string[]>([]);
   const purpose = SEGMENT_PURPOSES.find((item) => item.key === purposeKey);
   // The predefined segment rows, to configure the existing one instead of creating a copy.
   const segmentRows = useQuery({
@@ -318,6 +318,10 @@ export default function LifecycleSegmentCreateDialog({
     ],
     [serverEventNames, purpose],
   );
+  // Only Purchase segments (custom Purchase, or the subscription and trial defaults) show an exit event.
+  // A hidden default keeps its configured exit events; a custom Other segment saves none.
+  const exitShown = customType === "purchase" || /^(subscription|trial)_/.test(purpose?.key ?? "");
+  const exit = exitShown || purpose ? exitDraft : [];
   // Membership rules card: one data source for the whole segment (saved as server or SDK rules).
   const ruleSource: RuleSource | undefined = isWebhook ? "webhook" : source === "sdk" ? selectedSdk : undefined;
   const ruleSources: RuleSource[] =
@@ -481,7 +485,7 @@ export default function LifecycleSegmentCreateDialog({
                     {(
                       [
                         ["purchase", "Purchase", "Define product and user type rules"],
-                        ["other", "Other", "Define entry and exit event rules"],
+                        ["other", "Other", "Define entry event rules"],
                       ] as const
                     ).map(([key, title, detail]) => (
                       <ListItemButton
@@ -517,7 +521,7 @@ export default function LifecycleSegmentCreateDialog({
               <Box sx={{ p: { xs: 2, md: 2.5 }, border: "1px solid", borderColor: "divider", borderRadius: 3 }}>
                 <Typography variant="h4" sx={{ mb: 2 }}>Membership rules</Typography>
                 <Stack gap={2.5} divider={<Divider flexItem />}>
-                  {(["entry", "exit"] as const).map((side) => (
+                  {(exitShown ? (["entry", "exit"] as const) : (["entry"] as const)).map((side) => (
                     <RuleRow
                       key={side}
                       side={side}
@@ -537,7 +541,7 @@ export default function LifecycleSegmentCreateDialog({
                 </Stack>
                 <Stack direction="row" gap={1} alignItems="center" sx={{ mt: 2.5, px: 1.5, py: 1, borderRadius: 1.5, bgcolor: "#f6f1ff" }}>
                   <InfoOutlined sx={{ fontSize: 18, color: "primary.main" }} />
-                  <Typography fontSize="var(--fs-12)">Entry events add users to the segment, and exit events remove users from it.</Typography>
+                  <Typography fontSize="var(--fs-12)">{exitShown ? "Entry events add users to the segment, and exit events remove users from it." : "Entry events add users to the segment."}</Typography>
                 </Stack>
               </Box>
             )}
@@ -607,7 +611,7 @@ export default function LifecycleSegmentCreateDialog({
                     empty="—"
                   />
                 </Box>
-                {(isWebhook || purpose?.sdk) && (
+                {exitShown && (isWebhook || purpose?.sdk) && (
                   <Box>
                     <Typography
                       color="text.secondary"

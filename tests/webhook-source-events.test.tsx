@@ -28,7 +28,7 @@ describe("segment event source mappings", () => {
     expect(within(list).getAllByText("Inactive")).toHaveLength(1);
   });
 
-  it("stores separate entry and exit sources and selected events", async () => {
+  it("stores the entry source and events; Other rows show no exit field", async () => {
     const onChange = vi.fn();
     render(<Harness onChange={onChange} />);
     fireEvent.mouseDown(sourceField("Entry event"));
@@ -36,13 +36,11 @@ describe("segment event source mappings", () => {
     fireEvent.mouseDown(screen.getByRole("combobox", { name: "Entry event events" }));
     await userEvent.click(await screen.findByText("playlist_created"));
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ products: [], signals: ["playlist_created"], entrySource: "mobile" }));
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Exit event events" }));
-    await userEvent.click(await screen.findByText("account_deleted"));
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ signals: ["playlist_created"], exitSignals: ["account_deleted"], entrySource: "mobile", exitSource: "webhook" }));
+    expect(screen.queryByRole("combobox", { name: "Exit event events" })).toBeNull();
   });
 
   it("requires source and at least one event on both sides for a new Other rule", () => {
     expect(enableBlocker({ products: [], signals: ["registration_started"], exitSignals: ["account_deleted"], userTypes: [], entrySource: "mobile", exitSource: "webhook" }, null, false, "other")).toBeNull();
-    expect(enableBlocker({ products: [], signals: ["registration_started"], exitSignals: [], userTypes: [], entrySource: "mobile" }, null, false, "other")).toMatch(/exit event/);
+    expect(enableBlocker({ products: [], signals: ["registration_started"], exitSignals: [], userTypes: [], entrySource: "mobile" }, null, false, "other")).toBeNull();
   });
 });

@@ -377,6 +377,8 @@ export interface UsersPage {
 
 /** GET /projects/:projectId/lifecycle-segments returns an array in `data`. */
 export interface LifecycleSegment {
+  /** From the backend: subscription/trial presets and product rules are "purchase". */
+  segmentType?: "purchase" | "other";
   id: string;
   name: string;
   description: string | null;
