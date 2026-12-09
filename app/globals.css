@@ -10242,6 +10242,10 @@ a {
   min-width: 0;
   flex: 1;
 }
+.condition-row-card .condition-recency-days {
+  flex: 0 0 82px;
+  width: 82px;
+}
 
 .condition-row-card .MuiButton-root {
   min-width: 28px;
@@ -10757,6 +10761,10 @@ a {
   .condition-row-card .MuiTextField-root {
     width: 100%;
     flex: auto;
+  }
+  .condition-row-card .condition-recency-days {
+    width: 120px;
+    flex: 1 1 120px;
   }
 }
 

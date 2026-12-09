@@ -871,8 +871,14 @@ function ConditionRow({
         <Stack
           direction="row"
           alignItems="center"
-          gap={0.7}
-          sx={{ flex: 1, minWidth: 0, flexWrap: "wrap" }}
+          gap={{ xs: 0.7, md: 0.85 }}
+          sx={{
+            flex: { xs: "1 1 100%", md: "1 1 auto" },
+            minWidth: 0,
+            flexWrap: { xs: "wrap", md: "nowrap" },
+            marginLeft: { xs: 0, md: "auto" },
+            justifyContent: { xs: "flex-start", md: "flex-end" },
+          }}
         >
           <Typography component="span" whiteSpace="nowrap">
             {german
@@ -893,6 +899,11 @@ function ConditionRow({
             value={rule.value}
             onChange={(event) => onChange("value", event.target.value)}
             error={Boolean(rule.value) && !/^[1-9]\d*$/.test(rule.value.trim())}
+            className="condition-recency-days"
+            sx={{
+              width: { xs: 120, md: 82 },
+              flex: { xs: "1 1 120px", md: "0 0 82px" },
+            }}
           />
           <Typography component="span">
             {german
