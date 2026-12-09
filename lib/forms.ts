@@ -1,7 +1,7 @@
 import { toWebpFile } from '@/lib/images/to-webp';
 import { authRequest } from '@/lib/auth/client';
 import { audienceGroupsApi } from '@/lib/projects/api';
-import { defaultDraft, formDraftSchema, localZone, makeId, utcToWall, wallToUtc, withFieldsBlock, type FormDraft, type FormKind, type FormStatus } from '@/components/dashboard/forms/model';
+import { defaultDraft, formDraftSchema, formRuntimeFieldKey, localZone, makeId, utcToWall, wallToUtc, withFieldsBlock, type FormDraft, type FormKind, type FormStatus, type FormTranslation } from '@/components/dashboard/forms/model';
 
 /** A saved IANA zone if the browser knows it, else the visitor's own. Old forms have none: their times were entered locally. */
 const zoneOf = (zone: unknown) => {
@@ -84,7 +84,7 @@ function toApiSections(draft: FormDraft) {
   const email = draft.fields.find((field) => field.type === 'email');
   const name = draft.fields.find((field) => field.type === 'text' && /name/i.test(field.label));
   const customFields = draft.fields.filter((field) => field.type !== 'email' && field !== name && field.type !== 'hidden').map((field) => ({
-    key: `field_${field.id.toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 32)}`,
+    key: formRuntimeFieldKey(field, name),
     type: field.type as 'text' | 'textarea' | 'phone' | 'number' | 'select' | 'checkbox' | 'date',
     label: clip(field.label, 60) || 'Your answer', placeholder: clip(field.placeholder, 100), required: field.required,
     options: field.type === 'select' ? field.options.map((option) => clip(option, 100)).filter(Boolean).slice(0, 30) : [],
@@ -181,6 +181,8 @@ function toApiSections(draft: FormDraft) {
           buttonText: draft.success.buttonText,
         },
       },
+      translations: draft.translations,
+      translationFallback: draft.translationFallback,
       editorState: draft,
     },
     design,
@@ -221,9 +223,13 @@ function readForm(form: ApiForm): FormDraft {
   const parsed = formDraftSchema.safeParse(snapshot);
   if (parsed.success) return formDraftSchema.parse({
     ...parsed.data,
+    translations: form.content?.translations ?? parsed.data.translations,
+    translationFallback: typeof form.content?.translationFallback === 'string' ? form.content.translationFallback : parsed.data.translationFallback,
     behaviour: form.behavior ? { ...parsed.data.behaviour, modes: modesOf(form.behavior) } : parsed.data.behaviour,
     scriptUrl: form.embed?.scriptUrl,
-    options: { ...parsed.data.options, recaptcha: false, doubleOptIn: false, permissions: { ...parsed.data.options.permissions, on: false }, interests: { ...parsed.data.options.interests, on: false } },
+    // Keep translated/runtime permissions enabled state from the saved editor
+    // snapshot. The public Forms runtime now projects this option safely.
+    options: { ...parsed.data.options, recaptcha: false, doubleOptIn: false, interests: { ...parsed.data.options.interests, on: false } },
     id: form.id, name: form.name, kind: form.type, status: form.status,
     publicKey: form.publicKey, embedSnippet: form.embed?.snippet ?? null,
     groups: form.groupIds ?? [], stats: { views: form.metrics?.views ?? 0, subscribers: form.metrics?.subscribers ?? 0 },
@@ -314,11 +320,16 @@ function defaultApiDraft(form: ApiForm): FormDraft {
   const seed = defaultDraft({ name: form.name, kind: form.type, groups: form.groupIds ?? [] });
   const design = form.design ?? {};
   const placement = design.placement;
+  const translations = formDraftSchema.shape.translations.safeParse(form.content?.translations).success
+    ? formDraftSchema.shape.translations.parse(form.content?.translations)
+    : {};
+  const translationFallback = typeof form.content?.translationFallback === 'string' ? form.content.translationFallback : seed.translationFallback;
   const popupType = placement === 'top_bar' || placement === 'bottom_bar' ? 'bar' : placement === 'bottom_left' || placement === 'bottom_right' ? 'slidein' : 'lightbox';
   return {
     ...seed,
     id: form.id, status: form.status, template: form.templateKey ?? seed.template,
     design: { ...seed.design, popupType, barPosition: placement === 'bottom_bar' ? 'bottom' : 'top', slidePosition: placement === 'bottom_left' ? 'left' : 'right', layout: String(design.editorLayout ?? (design.layout === 'split' ? 'leftSidebar' : 'plain')) as FormDraft['design']['layout'], display: String(design.display ?? seed.design.display) as FormDraft['design']['display'], align: String(design.align ?? seed.design.align) as FormDraft['design']['align'], width: Number(design.width ?? seed.design.width), background: String(design.backgroundColor ?? seed.design.background), transparent: Boolean(design.transparent ?? seed.design.transparent), backgroundImage: String(design.backgroundImage ?? ''), backgroundFit: String(design.backgroundFit ?? seed.design.backgroundFit) as FormDraft['design']['backgroundFit'], backgroundX: Number(design.backgroundX ?? seed.design.backgroundX), backgroundY: Number(design.backgroundY ?? seed.design.backgroundY), backgroundZoom: Number(design.backgroundZoom ?? seed.design.backgroundZoom), textColor: String(design.textColor ?? seed.design.textColor), headingColor: String(design.headingColor ?? seed.design.headingColor), labelColor: String(design.labelColor ?? seed.design.labelColor), buttonBg: String(design.accentColor ?? seed.design.buttonBg), buttonText: String(design.buttonTextColor ?? seed.design.buttonText), buttonRadius: Number(design.buttonRadius ?? seed.design.buttonRadius), buttonAlign: (['left', 'center', 'right', 'full'].includes(String(design.buttonAlign)) ? design.buttonAlign : 'full') as FormDraft['design']['buttonAlign'], buttonStyle: design.buttonStyle === 'outline' ? 'outline' : 'filled', buttonSize: Number(design.buttonSize ?? 15), sidebarMobile: design.sidebarMobile === true, labelAlign: (design.labelAlign === 'center' || design.labelAlign === 'right' ? design.labelAlign : 'left') as FormDraft['design']['labelAlign'], inputBg: String(design.inputBackgroundColor ?? seed.design.inputBg), inputBorder: String(design.inputBorderColor ?? seed.design.inputBorder), inputRadius: Number(design.inputRadius ?? seed.design.inputRadius), font: String(design.font ?? seed.design.font) as FormDraft['design']['font'], sidebarColor: String(design.sidebarColor ?? seed.design.sidebarColor), sidebarImage: String(design.sidebarImage ?? design.imageUrl ?? ''), sidebarFit: String(design.sidebarFit ?? seed.design.sidebarFit) as FormDraft['design']['sidebarFit'], sidebarX: Number(design.sidebarX ?? seed.design.sidebarX), sidebarY: Number(design.sidebarY ?? seed.design.sidebarY), sidebarWidth: Number(design.sidebarWidth ?? seed.design.sidebarWidth), sidebarZoom: Number(design.sidebarZoom ?? seed.design.sidebarZoom), backdropColor: String(design.backdropColor ?? seed.design.backdropColor), backdropOpacity: Number(design.backdropOpacity ?? seed.design.backdropOpacity), showClose: Boolean(design.showClose ?? seed.design.showClose), closeColor: String(design.closeColor ?? seed.design.closeColor), radius: design.rounded === false ? 0 : seed.design.radius, shadow: design.shadow !== false },
+    translations, translationFallback,
     stats: { views: form.metrics?.views ?? 0, subscribers: form.metrics?.subscribers ?? 0 },
     createdAt: form.createdAt || seed.createdAt, updatedAt: form.updatedAt || seed.updatedAt,
   };
@@ -340,6 +351,29 @@ export async function createForm(draft: FormDraft, projectId: string): Promise<F
   const sections = toApiSections(draft);
   const created = await authRequest<ApiForm>(path(projectId), { name: draft.name.trim(), type: draft.kind, templateKey: draft.template || null, groupIds: draft.groups, ...sections }, base);
   return fromApi(created);
+}
+
+export type FormTranslationResult = {
+  sourceLanguage: string;
+  translations: Record<string, FormTranslation>;
+  failed: string[];
+};
+
+/**
+ * Forms use a separate contract from email translation because the payload is
+ * block/field keyed and also contains the success page. The backend can still
+ * reuse the same translation provider internally.
+ */
+export async function translateForm(projectId: string, input: {
+  sourceLanguage?: string;
+  languages: string[];
+  source: FormTranslation;
+}): Promise<FormTranslationResult> {
+  return authRequest<FormTranslationResult>(path(projectId, '/translate'), {
+    sourceLanguage: input.sourceLanguage ?? 'en',
+    languages: input.languages,
+    source: input.source,
+  }, base);
 }
 
 export async function saveForm(draft: FormDraft, projectId: string): Promise<FormDraft> {

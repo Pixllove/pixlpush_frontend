@@ -1,19 +1,20 @@
 'use client';
 
-import { useEffect, useState, type Dispatch, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type DragEvent, type ReactNode } from 'react';
 import {
   ArrowBackRounded, ArrowDownwardRounded, ArrowDropDownCircleOutlined, ArrowForwardRounded, CheckBoxOutlined, EventOutlined, NumbersRounded, PaletteOutlined, PhoneOutlined, ShortTextRounded, ArrowUpwardRounded, CheckRounded, CloseRounded, CodeRounded, ContentCopyRounded, DeleteOutlineRounded,
   DesktopWindowsOutlined, DragIndicatorRounded, FormatListBulletedRounded, HorizontalRuleRounded, ImageOutlined, InputRounded, NotesRounded,
   PhoneIphoneOutlined, RedoRounded, ShareOutlined, SmartButtonOutlined, SmartDisplayOutlined, TabletMacOutlined, TimerOutlined, TitleRounded,
-  TuneRounded, UndoRounded, ViewQuiltOutlined, VisibilityOutlined, WidgetsOutlined } from '@mui/icons-material';
+  TranslateRounded, TuneRounded, UndoRounded, ViewQuiltOutlined, VisibilityOutlined, WidgetsOutlined } from '@mui/icons-material';
 import { Box, Button, Dialog, Drawer, IconButton, Skeleton, Stack, Tab, Tabs, ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { FormStage, type InlineEdit } from './FormRenderer';
 import { SaveStatus } from './shared';
 import BlockToolbar from './BlockToolbar';
 import { BlockSections, FieldsDesign, FieldsSettings, FormSettings, StylePanel, SuccessDesignInspector, SuccessInspector, type Update } from './inspectors';
-import { blockLabel, blockTypes, duplicateBlock, insertBlock, makeBlock, makeField, moveBlock, removeBlock, updateBlock, updateField, withFieldsBlock, type Block, type BlockType, type EditorAction, type EditorState, type FieldType, type FormDraft } from './model';
+import { applyFormTranslation, blockLabel, blockTypes, duplicateBlock, formTranslationFromDraft, insertBlock, makeBlock, makeField, moveBlock, removeBlock, updateBlock, updateField, withFieldsBlock, type Block, type BlockType, type EditorAction, type EditorState, type FieldType, type FormDraft, type FormTranslation } from './model';
 import { useFormText } from './i18n';
+import FormTranslationPanel from './FormTranslationPanel';
 
 export type SaveState = 'saved' | 'saving' | 'error';
 type Device = 'desktop' | 'tablet' | 'mobile';
@@ -82,10 +83,27 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
   const [device, setDevice] = useState<Device>('desktop');
   const [tab, setTab] = useState<'design' | 'settings'>('design');
   const [drawer, setDrawer] = useState<'left' | 'right' | null>(null);
+  const [leftPanelMode, setLeftPanelMode] = useState<'elements' | 'translation'>('elements');
+  const sourceDraftRef = useRef<FormDraft | null>(null);
+  const editingLanguageRef = useRef('en');
   const [preview, setPreview] = useState(false);
   const [drop, setDrop] = useState<{ id: string; after: boolean } | null>(null);
 
-  const update: Update = (fn, key) => dispatch({ type: 'update', fn, key });
+  const update: Update = (fn, key) => dispatch({
+    type: 'update',
+    fn: (current) => {
+      const next = fn(current);
+      if (editingLanguageRef.current === 'en') {
+        // Keep the source snapshot current while the English version is edited.
+        sourceDraftRef.current = next;
+        return next;
+      }
+      const language = editingLanguageRef.current;
+      const sourceNameFieldId = sourceDraftRef.current?.fields.find((field) => field.type === 'text' && /name/i.test(field.label))?.id;
+      return { ...next, translations: { ...next.translations, [language]: formTranslationFromDraft(next, sourceNameFieldId) } };
+    },
+    key,
+  });
   const selectedBlock = draft.blocks.find((block) => block.id === selected);
 
   const select = (id: string | null) => {
@@ -122,6 +140,35 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
   };
 
   const move = (id: string, by: -1 | 1) => update((current) => moveBlock(current, id, current.blocks.findIndex((block) => block.id === id) + by));
+
+  const openTranslation = () => {
+    // Capture the source once so switching between languages never translates
+    // an already translated version on top of another translated version.
+    if (!sourceDraftRef.current) sourceDraftRef.current = structuredClone(draft);
+    setLeftPanelMode('translation');
+  };
+  const applyTranslation = (language: string, translation: FormTranslation) => {
+    const source = sourceDraftRef.current ?? draft;
+    editingLanguageRef.current = language;
+    update((current) => {
+      const translated = language === 'en' ? source : applyFormTranslation(source, translation);
+      return {
+        ...translated,
+        id: current.id,
+        name: current.name,
+        status: current.status,
+        groups: current.groups,
+        publicKey: current.publicKey,
+        scriptUrl: current.scriptUrl,
+        embedSnippet: current.embedSnippet,
+        stats: current.stats,
+        translations: current.translations,
+        translationFallback: current.translationFallback,
+        createdAt: current.createdAt,
+        updatedAt: current.updatedAt,
+      };
+    }, `translation:${language}`);
+  };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -244,9 +291,37 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
   );
 
   const leftPanel = (
-    <Box className="pp-form-panel" component="aside" aria-label={german ? 'Elemente' : 'Elements'}>
-      <Box className="pp-form-panel-head"><Typography className="pp-form-panel-title">{german ? 'Elemente' : 'Elements'}</Typography></Box>
-      {elements}
+    <Box className="pp-form-panel" component="aside" aria-label={leftPanelMode === 'translation' ? (german ? 'KI-Übersetzung' : 'AI translation') : (german ? 'Elemente' : 'Elements')}>
+      <Box className="pp-form-panel-head">
+        {leftPanelMode === 'translation' ? (
+          <Stack direction="row" alignItems="center" gap={0.5}>
+            <IconButton size="small" aria-label={german ? 'Zurück zu den Elementen' : 'Back to elements'} onClick={() => setLeftPanelMode('elements')}><ArrowBackRounded fontSize="small" /></IconButton>
+            <Typography className="pp-form-panel-title">{german ? 'KI-Übersetzung' : 'AI translation'}</Typography>
+          </Stack>
+        ) : (
+          <Stack gap={1}>
+            <Stack direction="row" alignItems="center" justifyContent="space-between" gap={0.5}>
+              <Typography className="pp-form-panel-title">{german ? 'Elemente' : 'Elements'}</Typography>
+              <Tooltip title={german ? 'Formular übersetzen' : 'Translate form'}>
+                <IconButton size="small" aria-label={german ? 'Formular übersetzen' : 'Translate form'} onClick={openTranslation} sx={{ color: 'var(--pp-accent)' }}><TranslateRounded fontSize="small" /></IconButton>
+              </Tooltip>
+            </Stack>
+            <Button size="small" variant="outlined" startIcon={<TranslateRounded />} onClick={openTranslation} sx={{ justifyContent: 'flex-start', textTransform: 'none' }}>
+              {german ? 'KI-Übersetzung' : 'AI translation'}
+            </Button>
+          </Stack>
+        )}
+      </Box>
+      {leftPanelMode === 'translation' ? (
+        <FormTranslationPanel
+          projectId={projectId}
+          draft={draft}
+          sourceDraft={sourceDraftRef.current ?? draft}
+          onApplyTranslation={applyTranslation}
+          onTranslationsChange={(translations) => update((current) => ({ ...current, translations }))}
+          onFallbackChange={(translationFallback) => update((current) => ({ ...current, translationFallback }))}
+        />
+      ) : elements}
     </Box>
   );
   const successPanel = (

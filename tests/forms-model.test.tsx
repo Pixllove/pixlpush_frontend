@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderFormHtml } from '@/components/dashboard/forms/exportHtml';
 import { countdownParts } from '@/components/dashboard/forms/FormRenderer';
 import {
-  applyTemplate, behaviourErrors, installSnippets, contrastRatio, defaultDraft, duplicateBlock, editorReducer, formDraftSchema, insertBlock, makeBlock, makeField, moveBlock,
+  applyFormTranslation, applyTemplate, behaviourErrors, formTranslationFromDraft, installSnippets, contrastRatio, defaultDraft, duplicateBlock, editorReducer, formDraftSchema, insertBlock, makeBlock, makeField, moveBlock,
   publishProblems, removeBlock, withFieldsBlock, removeField, successErrors, uploadsIn, type FormDraft,
 } from '@/components/dashboard/forms/model';
 import { createForm, createGroup, deleteForm, duplicateForm, getForm, getFormAnalytics, listForms, listGroups, saveForm, setFormStatus } from '@/lib/forms';
@@ -58,6 +58,25 @@ describe('form model', () => {
     expect(types(applied)).toContain('countdown');
     expect(applied.template).toBe('countdown');
     expect(draft().template).toBe(''); // no template until one is chosen
+  });
+
+  it('uses runtime field keys for translations and applies success copy without changing structure', () => {
+    const d = { ...draft(), fields: [makeField('email'), makeField('text', { id: 'name-id', label: 'First name' }), makeField('select', { id: 'city-id', label: 'City', options: ['Lahore'] })] };
+    const source = formTranslationFromDraft(d);
+    expect(Object.keys(source.fields)).toEqual(['email', 'name', 'field_city_id']);
+    const translated = applyFormTranslation(d, {
+      ...source,
+      fields: {
+        email: { label: 'E-Mail' },
+        name: { label: 'Vorname' },
+        field_city_id: { label: 'Stadt', options: ['Lahore'] },
+      },
+      success: { heading: 'Danke', text: 'Erfolgreich angemeldet' },
+    });
+    expect(translated.fields.map((field) => field.label)).toEqual(['E-Mail', 'Vorname', 'Stadt']);
+    expect(translated.success.heading).toBe('Danke');
+    expect(translated.fields[2].options).toEqual(['Lahore']);
+    expect(Object.keys(formTranslationFromDraft({ ...translated, fields: translated.fields.map((field) => field.id === 'name-id' ? { ...field, label: 'Prénom' } : field) }, 'name-id').fields)).toEqual(['email', 'name', 'field_city_id']);
   });
 });
 
