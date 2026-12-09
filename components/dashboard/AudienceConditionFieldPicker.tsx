@@ -280,9 +280,13 @@ export default function AudienceConditionFieldPicker({
         aria-busy={loading || undefined}
         sx={{
           minWidth: { md: compact ? 145 : 190 },
-          width: compact ? { md: "28%", xs: "100%" } : undefined,
-          maxWidth: compact ? { md: 210 } : undefined,
-          flex: compact ? { md: "0 1 28%", xs: "1 1 100%" } : 1,
+            width: compact
+              ? { md: "28%", xs: "100%" }
+              : { md: "38%", xs: "100%" },
+            maxWidth: compact ? { md: 210 } : { md: 560 },
+            flex: compact
+              ? { md: "0 1 28%", xs: "1 1 100%" }
+              : { md: "0 1 38%", xs: "1 1 100%" },
           justifyContent: "space-between",
           textAlign: "left",
           border: "1px solid",
