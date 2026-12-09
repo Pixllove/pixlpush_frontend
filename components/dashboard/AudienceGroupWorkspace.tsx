@@ -197,7 +197,11 @@ export default function AudienceGroupWorkspace({
       }),
     enabled: Boolean(active?.id),
   });
-  const schema = schemaQuery.data
+  // Do not render cached schema data while the authoritative schema request
+  // is still fetching. Otherwise a newly deployed field registry can briefly
+  // show the previous picker, then replace it after the request completes.
+  const schemaLoading = schemaQuery.isPending || schemaQuery.isFetching;
+  const schema = schemaQuery.data && !schemaLoading
     ? withAppNotificationTokenField(schemaQuery.data)
     : undefined;
   const queryClient = useQueryClient();
@@ -516,6 +520,7 @@ export default function AudienceGroupWorkspace({
                         key={rule.id}
                         rule={rule}
                         schema={schema}
+                        schemaLoading={schemaLoading}
                         german={german}
                         onChange={(field, value) =>
                           updateRule(block.id, rule.id, field, value)
@@ -583,6 +588,7 @@ export default function AudienceGroupWorkspace({
               disabled={
                 saveConditions.isPending ||
                 groupQuery.isLoading ||
+                schemaLoading ||
                 incompleteConditions > 0
               }
               onClick={() => {
@@ -754,12 +760,14 @@ const allLanguages =
 function ConditionRow({
   rule,
   schema,
+  schemaLoading,
   german,
   onChange,
   onRemove,
 }: {
   rule: Rule;
   schema?: AudienceGroupSchema;
+  schemaLoading: boolean;
   german: boolean;
   onChange: (field: keyof Rule, value: string) => void;
   onRemove: () => void;
@@ -819,19 +827,11 @@ function ConditionRow({
       className="condition-row-card"
     >
       <AudienceConditionFieldPicker
-        fields={
-          selectableFields.length
-            ? selectableFields
-            : filters.map((label) => ({
-                key: backendField[label] ?? label,
-                label,
-                category: "account",
-                operators: [],
-                conditions: [],
-              }))
-        }
+        fields={schema ? selectableFields : []}
         value={rule.filter}
         onChange={(value) => onChange("filter", value)}
+        loading={schemaLoading}
+        disabled={!schema}
       />
       {rule.filter && !isNotificationRecency && (
         <Select

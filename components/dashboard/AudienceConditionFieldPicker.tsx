@@ -58,6 +58,8 @@ type Props = {
   compact?: boolean;
   moreFields?: AudienceGroupSchemaField[];
   autoOpen?: boolean;
+  loading?: boolean;
+  disabled?: boolean;
 };
 
 type PickerGroup = {
@@ -160,6 +162,8 @@ export default function AudienceConditionFieldPicker({
   compact = false,
   moreFields = [],
   autoOpen = false,
+  loading = false,
+  disabled = false,
 }: Props) {
   const { language } = useTranslation();
   const german = language === "de";
@@ -222,6 +226,14 @@ export default function AudienceConditionFieldPicker({
     setMoreSearch("");
   };
 
+  useEffect(() => {
+    if (!loading && !disabled) return;
+    setAnchorEl(null);
+    setMoreAnchorEl(null);
+    setSearch("");
+    setMoreSearch("");
+  }, [disabled, loading]);
+
   const selectField = (field: AudienceGroupSchemaField) => {
     if (isHiddenAudienceField(field) && field.key !== value) return;
     onChange(field.key);
@@ -233,11 +245,13 @@ export default function AudienceConditionFieldPicker({
       <ButtonBase
         type="button"
         ref={buttonRef}
+        disabled={disabled || loading}
         role="combobox"
         aria-label={german ? "Bedingungsfeld" : ariaLabel}
         aria-expanded={open}
         aria-haspopup="listbox"
         onClick={(event) => setAnchorEl(event.currentTarget)}
+        aria-busy={loading || undefined}
         sx={{
           minWidth: { md: compact ? 145 : 190 },
           width: compact ? { md: "28%", xs: "100%" } : undefined,
@@ -283,7 +297,11 @@ export default function AudienceConditionFieldPicker({
             )}
           </Box>
           <Typography noWrap fontSize="0.9rem">
-            {selectedField
+            {loading
+              ? german
+                ? "Filter werden geladen …"
+                : "Loading filters …"
+              : selectedField
               ? localizedAudienceLabel(selectedField.label, german)
               : german
                 ? "Filter auswählen"
