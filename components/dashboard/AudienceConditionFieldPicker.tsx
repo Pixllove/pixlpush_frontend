@@ -163,7 +163,7 @@ function groupedFields(
       fields: fields
         .filter(
           (field) =>
-            groupLabel(field) ===
+            groupLabel(field, german) ===
             (localizedAudienceLabel(label, german) ?? label),
         )
         .sort((left, right) => {
