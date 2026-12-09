@@ -1945,7 +1945,7 @@ export default function WebhookMapping({
         </Stack>
       </Card>
 
-      {canEdit && unsaved && (
+      {canEdit && unsaved && !reviewVisible && (
         <Paper
           elevation={0}
           square
