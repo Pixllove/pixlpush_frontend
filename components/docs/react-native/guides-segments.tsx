@@ -4,12 +4,12 @@ import { LinkBox } from "../links";
 import { rn, type GuideProps } from "./guides-setup";
 
 const howSegmentsWork = <Callout tone="note" title="How lifecycle segments decide">
-  A segment matches a user who has performed <b>any</b> of its events, at any time. Each user belongs to <b>one</b> segment: PixlPush checks segments from the oldest to the newest and stops at the first match. Create narrow segments first and broad ones last.
+  Any selected entry event can add a user, and any selected exit event can remove them. If a segment has no exit event, it stays matched until another lifecycle segment takes the user. Each user belongs to <b>one</b> segment: PixlPush checks custom segments before predefined segments.
 </Callout>;
 
 const createSteps = (event: string, name: string) => [
   <>Open <LinkBox href="/dashboard/users" sx={{ color: "inherit" }}><b>Users</b></LinkBox> → <b>Lifecycle segments</b> tab → <b>Create segment</b>.</>,
-  <>Choose the <b>Mobile App</b> SDK, then select <code>{event}</code>. The list contains events already received from that SDK. If this event is not listed yet, add the tracking call shown in this guide and send it once before creating the segment.</>,
+  <>Choose the <b>Mobile App</b> SDK. Select <code>{event}</code> as an entry event; choose exit events if users should leave this segment on another event. Lists show events received from that SDK, and any selected recommendation stays optional until selected.</>,
   <><b>Add segment details</b>: enter <b>Segment name</b> “{name}” and a short description.</>,
   <>Click <b>Create segment</b>.</>,
 ];
@@ -68,7 +68,7 @@ const A = ({ base }: { base: string }) => <LinkBox href={rn(base, "push", "token
 export function PaywallSegment({ base }: GuideProps) {
   return <>
     <Section id="goal" title="What you’ll build">
-      <Body>A <b>Paywall drop-off</b> segment: people who saw a paywall and didn’t buy. Segments can’t exclude events, so you get there with two segments created in the right order.</Body>
+      <Body>A <b>Paywall drop-off</b> segment: people who saw a paywall and haven’t bought. Configure entry and exit events separately: a paywall view adds a user, and a purchase removes them.</Body>
       {howSegmentsWork}
     </Section>
 
@@ -90,22 +90,18 @@ export function onPurchaseConfirmed(purchase: { transactionId: string; plan: str
       <Body>Subscriptions? Send <code>subscription_started</code> instead of (or as well as) <code>purchase_completed</code>. Event names are case-sensitive — use the same names everywhere. See <LinkBox href={rn(base, "events", "rules")} sx={{ color: "inherit" }}>naming rules</LinkBox>.</Body>
     </Step>
 
-    <Step id="segments" number={2} title="Create the segments in order">
-      <Body><b>First</b>, the buyers. Select <code>purchase_completed</code>; add <code>subscription_started</code> too only if your app sends that event. A user matches if they performed either.</Body>
-      <List ordered items={createSteps("purchase_completed", "Paid Customer")} />
-      <Body><b>Then</b>, the drop-off segment:</Body>
-      <List ordered items={createSteps("paywall_viewed", "Paywall drop-off")} />
-      <DataTable code={false} headers={["User did", "Ends up in"]} rows={[
-        ["Viewed the paywall and bought", "Paid Customer (older segment matches first)"],
-        ["Viewed the paywall, didn’t buy", "Paywall drop-off"],
-        ["Bought later", "Moves to Paid Customer automatically"],
+    <Step id="segments" number={2} title="Create the segment">
+      <Body>Open <b>Users → Lifecycle Segments → Create a lifecycle segment</b>, choose <b>Paywall drop-off</b>, then choose Mobile App or Website. Select <code>paywall_viewed</code> under entry events and <code>purchase_completed</code> and/or <code>subscription_started</code> under exit events. Recommendations stay inactive until selected. Any selected entry event adds the user; any selected exit event removes them.</Body>
+      <DataTable code={false} headers={["User did", "Lifecycle state"]} rows={[
+        ["Viewed the paywall", "Enters Paywall drop-off"],
+        ["Bought later", "Leaves Paywall drop-off automatically"],
       ]} />
-      <Callout tone="warning" title="Already have broad segments?">If an older segment matches these users (for example one built on <code>app_opened</code>), it wins. Segments are checked by creation date, so recreate the broad one after these two.</Callout>
+      <Callout tone="note" title="Choose the events your app sends">PixlPush shows events it has received from the selected SDK as observed. If no matching events have arrived yet, you can select the inactive recommendations and continue; users will match when those events arrive.</Callout>
     </Step>
 
     <Step id="verify" number={3} title="Verify">
-      <List ordered items={["With a test account, open the paywall and close it without buying.", "Check Users → your test user shows paywall_viewed, and Lifecycle segments → Paywall drop-off lists them.", "Make a sandbox purchase.", "The user now appears in Paid Customer instead."]} />
-      <Expect>Members move between the two segments as events arrive; you don’t need to rebuild anything.</Expect>
+      <List ordered items={["With a test account, open the paywall and close it without buying.", "Check Users → your test user shows paywall_viewed, and Lifecycle segments → Paywall drop-off lists them.", "Make a sandbox purchase.", "The user leaves Paywall drop-off. If another segment matches them, they move there."]} />
+      <Expect>The user leaves Paywall drop-off when a selected exit event arrives; no separate buyer segment is required.</Expect>
     </Step>
   </>;
 }

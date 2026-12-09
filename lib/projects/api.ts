@@ -325,6 +325,7 @@ export const dataSyncApi = {
   serverSample: (projectId: string) => authRequest<WebhookSample>(syncAt(projectId, "/server-sync/sample"), undefined, BASE),
   mappings: (projectId: string, sourceId: string) => authRequest<SyncMapping[]>(syncAt(projectId, `/sources/${encodeURIComponent(sourceId)}/mappings`), undefined, BASE),
   createMapping: (projectId: string, sourceId: string, config: unknown) => authRequest<SyncMapping>(syncAt(projectId, `/sources/${encodeURIComponent(sourceId)}/mappings`), { config }, BASE),
+  updateMapping: (projectId: string, sourceId: string, version: number, config: unknown) => authRequest<SyncMapping>(syncAt(projectId, `/sources/${encodeURIComponent(sourceId)}/mappings/${version}`), { config }, BASE, "PUT"),
   publishMapping: (projectId: string, sourceId: string, version: number) => authRequest<SyncMapping>(syncAt(projectId, `/sources/${encodeURIComponent(sourceId)}/mappings/${version}/publish`), {}, BASE),
   migrations: (projectId: string) => authRequest<SyncMigrationRun[]>(syncAt(projectId, "/migrations"), undefined, BASE),
   createMigration: (projectId: string, input: { name: string; sourceName?: string; journeyIds: string[] }) => authRequest<SyncMigrationRun>(syncAt(projectId, "/migrations"), input, BASE),
@@ -947,6 +948,7 @@ export const usersApi = {
 /** Event rules (SDK), or server rules: Webhook events add and remove users. */
 export type SegmentRulesInput =
   | { operator?: "AND" | "OR"; conditions: Array<{ event: string }> }
+  | { source: "sdk"; platform: "web" | "mobile"; enter: string[]; exit: string[] }
   | { source: "server"; enter: string[]; exit: string[] }
   /** Entry and exit events from any source; also your own SDK segments with exit events. */
   | { source: "preset"; enter: string[]; exit: string[] }

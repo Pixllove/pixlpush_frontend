@@ -58,8 +58,6 @@ import {
 import {
   SEGMENT_PURPOSES,
   SOURCE_COPY,
-  entryExitChoices,
-  type EventChoice,
   type SegmentSource,
 } from "@/lib/lifecycle-purposes";
 import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
@@ -147,6 +145,8 @@ function EventPicker({
   onToggle,
   loading,
   disabled,
+  allowAssigned = false,
+  detailOf,
   emptyDescription,
   describe,
   blocked = [],
@@ -156,6 +156,8 @@ function EventPicker({
   onToggle: (name: string) => void;
   loading?: boolean;
   disabled?: boolean;
+  allowAssigned?: boolean;
+  detailOf?: (option: EventOption) => string;
   emptyDescription: string;
   /** Line under each event; defaults to its claim or "Tracked events". */
   describe?: (option: EventOption) => string;
@@ -166,6 +168,10 @@ function EventPicker({
   const [page, setPage] = useState(1);
   const visible = options.filter((option) =>
     option.name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  const selectedCount = options.reduce(
+    (count, option) => count + Number(selected.includes(option.name)),
+    0,
   );
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const paged = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -217,7 +223,7 @@ function EventPicker({
             {paged.map((option) => {
               const checked = selected.includes(option.name);
               const isBlocked = blocked.includes(option.name);
-              const locked = Boolean(option.assignedSegment) || disabled || isBlocked;
+              const locked = (Boolean(option.assignedSegment) && !allowAssigned) || disabled || isBlocked;
               return (
                 <ListItemButton
                   key={option.name}
@@ -253,12 +259,18 @@ function EventPicker({
                         ? "Chosen on the other list"
                         : describe
                           ? describe(option)
-                          : option.assignedSegment
-                            ? `Already assigned to ${option.assignedSegment.name}`
-                            : "Tracked events"}
+                          : detailOf?.(option) ??
+                            (option.assignedSegment
+                              ? `Already assigned to ${option.assignedSegment.name}`
+                              : "Tracked events")}
                     </Typography>
                   </Box>
-                  {checked && <CheckRounded color="primary" fontSize="small" />}
+                  <Chip
+                    size="small"
+                    color={option.active ? "success" : "default"}
+                    label={option.active ? "Active" : "Inactive"}
+                    sx={{ ...(!option.active ? { bgcolor: "#f1eef5", color: "text.secondary" } : {}) }}
+                  />
                 </ListItemButton>
               );
             })}
@@ -285,7 +297,7 @@ function EventPicker({
         gap={1}
       >
         <Typography color="text.secondary" fontSize="var(--fs-12)">
-          {selected.length} event{selected.length === 1 ? "" : "s"} selected ·
+          {selectedCount} event{selectedCount === 1 ? "" : "s"} selected ·
           Showing {paged.length} of {visible.length}
         </Typography>
         {pageCount > 1 && (
@@ -299,6 +311,129 @@ function EventPicker({
           />
         )}
       </Stack>
+    </Stack>
+  );
+}
+
+function RecommendedEventLists({
+  entry,
+  exit,
+  observed,
+  observedNames,
+  catalog,
+  sourceLabel,
+  selectedEntry,
+  selectedExit,
+  onEntryToggle,
+  onExitToggle,
+  showOtherObservedInExit = false,
+  disabled,
+}: {
+  entry: string[];
+  exit: string[];
+  observed: Set<string>;
+  observedNames: string[];
+  catalog: EventOption[];
+  sourceLabel: "SDK" | "real-time webhook";
+  selectedEntry: string[];
+  selectedExit: string[];
+  onEntryToggle: (name: string) => void;
+  onExitToggle: (name: string) => void;
+  showOtherObservedInExit?: boolean;
+  disabled?: boolean;
+}) {
+  const group = (
+    title: string,
+    names: string[],
+    selected: string[],
+    toggle: (name: string) => void,
+    showOtherObserved: boolean,
+    allowAssigned: boolean,
+  ) => {
+    const otherObserved = (showOtherObserved ? [...new Set(observedNames)] : [])
+      .filter((name) => !names.includes(name))
+      .sort();
+    const availableNames = [...new Set([...names, ...otherObserved])];
+    const pickerOptions = (eventNames: string[]) => eventNames.map((name) =>
+      catalog.find((option) => option.name === name) ?? {
+        name,
+        firstSeenAt: null,
+        lastSeenAt: null,
+        eventCount: 0,
+        active: false,
+        assignedSegment: null,
+      },
+    );
+    const eventDetail = (option: EventOption) => observed.has(option.name)
+      ? `Received from ${sourceLabel}${selected.includes(option.name) ? " · selected for this segment" : " · select to add"}`
+      : observedNames.includes(option.name)
+        ? `Received from ${sourceLabel} · inactive now${selected.includes(option.name) ? " · selected for this segment" : ""}`
+        : selected.includes(option.name)
+          ? "Selected for this segment · waiting for this event"
+          : "Not received yet · optional recommendation";
+    return (
+      <Box>
+        <Typography fontWeight={600}>{title}</Typography>
+        {observedNames.length === 0 && (
+          <Alert severity="info" sx={{ mt: 1 }}>
+            No events have been received from this source yet. Recommendations stay inactive until selected.
+          </Alert>
+        )}
+        {observedNames.length > 0 && observed.size === 0 && (
+          <Alert severity="info" sx={{ mt: 1 }}>
+            Events have been seen before, but none are currently active from this source.
+          </Alert>
+        )}
+        {observed.size > 0 && !names.some((name) => observed.has(name)) && (
+          <Alert severity="info" sx={{ mt: 1 }}>
+            No recommended events are currently active from this source.{" "}
+            {showOtherObserved
+              ? "Received events are available in the list below."
+              : "Recommendations remain optional until selected."}
+          </Alert>
+        )}
+        {!availableNames.length ? (
+          <Typography color="text.secondary" fontSize="var(--fs-12)">
+            No events are available for this list yet.
+          </Typography>
+        ) : (
+          <Stack gap={0.5} sx={{ mt: 1 }}>
+            <Typography color="text.secondary" fontSize="var(--fs-12)">
+              Events from this source · recommendations and received events
+            </Typography>
+              <EventPicker
+                options={pickerOptions(availableNames)}
+                selected={selected}
+                onToggle={toggle}
+                disabled={disabled}
+                allowAssigned={allowAssigned}
+                detailOf={eventDetail}
+                emptyDescription="No events are available for this list yet."
+              />
+          </Stack>
+        )}
+      </Box>
+    );
+  };
+  return (
+    <Stack gap={2.5}>
+      {group(
+        "Choose entry events · any selected event adds a user",
+        entry,
+        selectedEntry,
+        onEntryToggle,
+        true,
+        false,
+      )}
+      {group(
+        "Choose exit events · any selected event removes a user",
+        exit,
+        selectedExit,
+        onExitToggle,
+        showOtherObservedInExit,
+        true,
+      )}
+      {selectedEntry.some((name) => selectedExit.includes(name)) && <Alert severity="error">The same event cannot add and remove users.</Alert>}
     </Stack>
   );
 }
@@ -340,7 +475,6 @@ export default function LifecycleSegmentCreateDialog({
   const [chosenSource, setChosenSource] = useState<SegmentSource>();
   const [enter, setEnter] = useState<string[]>([]);
   const [exit, setExit] = useState<string[]>([]);
-  const [editExit, setEditExit] = useState(false);
   const purpose = SEGMENT_PURPOSES.find((item) => item.key === purposeKey);
   const segmentType = purposeKey === "other" ? "custom" : "predefined";
   // The predefined segment rows, to configure the existing one instead of creating a copy.
@@ -392,7 +526,6 @@ export default function LifecycleSegmentCreateDialog({
     setChosenSource(undefined);
     setEnter([]);
     setExit([]);
-    setEditExit(false);
   }, [open]);
 
   const choosePurpose = (key: string) => {
@@ -409,35 +542,6 @@ export default function LifecycleSegmentCreateDialog({
   };
 
   const eventOptions = useMemo<EventOption[]>(() => events ?? [], [events]);
-  // Entry and exit lists for the SDK step: active, recommended (off until picked), received.
-  const choices = useMemo(
-    () =>
-      entryExitChoices(
-        segmentType === "predefined" ? purpose?.key : undefined,
-        selectedSdk ?? "mobile",
-        segmentType === "predefined" && presetRules?.source === "preset" ? { enter: presetRules.enter ?? [], exit: presetRules.exit ?? [] } : undefined,
-        eventOptions.map((item) => item.name),
-      ),
-    [segmentType, purpose, selectedSdk, presetRules, eventOptions],
-  );
-  const asOptions = (list: EventChoice[], claims: boolean): EventOption[] =>
-    list.map((choice) => {
-      const known = eventOptions.find((item) => item.name === choice.name);
-      return {
-        name: choice.name,
-        firstSeenAt: known?.firstSeenAt ?? null,
-        lastSeenAt: known?.lastSeenAt ?? null,
-        eventCount: known?.eventCount ?? 0,
-        active: known?.active ?? false,
-        // Claims only matter for a custom segment's entry events without exit events.
-        assignedSegment: claims ? known?.assignedSegment ?? null : null,
-      };
-    });
-  const choiceLabel = (list: EventChoice[]) => (option: EventOption) => {
-    const choice = list.find((item) => item.name === option.name);
-    const received = choice?.received ? "received from this SDK" : "not received yet";
-    return choice?.state === "active" ? `Active · ${received}` : choice?.state === "recommended" ? `Recommended, optional · ${received}` : "Received from this SDK";
-  };
   const eventListLoading = open && eventsLoading && !error;
   const toggleIn =
     (setter: (update: (current: string[]) => string[]) => void) =>
@@ -450,27 +554,31 @@ export default function LifecycleSegmentCreateDialog({
         return next;
       });
 
-  const received = useMemo(
-    () => new Set((serverEvents.data?.events ?? []).map((item) => item.name)),
+  const serverEventNames = useMemo(
+    () => (serverEvents.data?.events ?? []).map((item) => item.name),
     [serverEvents.data],
+  );
+  const received = useMemo(
+    () => new Set((serverEvents.data?.events ?? []).filter((item) => item.active).map((item) => item.name)),
+    [serverEvents.data],
+  );
+  const sdkEventNames = useMemo(() => eventOptions.map((item) => item.name), [eventOptions]);
+  const sdkReceived = useMemo(
+    () => new Set(eventOptions.filter((item) => item.active).map((item) => item.name)),
+    [eventOptions],
   );
   const serverOptions = useMemo(
     () => [
       ...new Set([
-        ...received,
+        ...serverEventNames,
         ...(purpose?.server?.enter ?? []),
         ...(purpose?.server?.exit ?? []),
       ]),
     ],
-    [received, purpose],
+    [serverEventNames, purpose],
   );
   const overlap = enter.filter((item) => exit.includes(item));
   const serverReady = enter.length > 0 && overlap.length === 0;
-  // The preset's leave events read as one sentence until the customer changes them.
-  const exitSummary =
-    purpose?.server && !editExit && exit.join() === purpose.server.exit.join()
-      ? purpose.server.leaves
-      : "";
 
   const close = () => {
     if (!loading) {
@@ -513,9 +621,7 @@ export default function LifecycleSegmentCreateDialog({
             description: description.trim(),
             rules: isWebhook
               ? { source: "server", enter, exit }
-              : exit.length
-                ? { source: "preset", enter, exit }
-                : { operator: "OR", conditions: enter.map((event) => ({ event })) },
+              : { source: "sdk", platform: selectedSdk ?? "mobile", enter, exit },
           },
     );
 
@@ -667,7 +773,7 @@ export default function LifecycleSegmentCreateDialog({
                       <ListItemButton
                         key={key}
                         selected={selected}
-                        onClick={() => { trackNamedWebsiteEvent("lifecycle_segment_source_selected", { source: key }); setChosenSource(key); }}
+                        onClick={() => { trackNamedWebsiteEvent("lifecycle_segment_source_selected", { source: key }); setChosenSource(key); setEnter([]); setExit([]); }}
                         disabled={locked}
                         aria-disabled={locked}
                         sx={{
@@ -840,14 +946,14 @@ export default function LifecycleSegmentCreateDialog({
             {!purpose?.server && !followed && (
               <Box>
                 <Typography fontWeight={600}>
-                  Events from your server
+                  Entry events from your server
                 </Typography>
                 <Typography
                   color="text.secondary"
                   fontSize="var(--fs-12)"
                   sx={{ mb: 1.25 }}
                 >
-                  Tick the events that should add users to this segment.
+                  Any selected event adds users to this segment.
                 </Typography>
                 <EventPicker
                   options={serverEvents.data?.events ?? []}
@@ -855,60 +961,73 @@ export default function LifecycleSegmentCreateDialog({
                   onToggle={(name) => toggleIn(setEnter)(name, "server")}
                   loading={serverEvents.isLoading}
                   disabled={loading}
+                  detailOf={(option) => option.active ? "Received from real-time webhook" : "Received from real-time webhook · inactive"}
                   emptyDescription="Events sent by your server will appear here."
                 />
+                <Typography fontWeight={600} sx={{ mt: 2.5 }}>
+                  Exit events from your server (optional)
+                </Typography>
+                <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mb: 1.25 }}>
+                  Any selected event removes users from this segment.
+                </Typography>
+                <EventPicker
+                  options={serverEvents.data?.events ?? []}
+                  selected={exit}
+                  onToggle={(name) => toggleIn(setExit)(name, "server")}
+                  loading={serverEvents.isLoading}
+                  disabled={loading}
+                  allowAssigned
+                  detailOf={(option) => option.active ? "Received from real-time webhook" : "Received from real-time webhook · inactive"}
+                  emptyDescription="Events sent by your server will appear here."
+                />
+                {overlap.length > 0 && (
+                  <Alert severity="error" sx={{ mt: 1 }}>
+                    {overlap.join(", ")} cannot both add and remove users.
+                  </Alert>
+                )}
               </Box>
             )}
-            {purpose?.server && (
-              <>
+            {!purpose?.server && followed && (
+              <Stack gap={2}>
                 <ServerEventField
                   label="Add users when your server sends"
-                  helper={
-                    purpose?.server
-                      ? "Standard event names are filled in. Change them only if your server uses different names."
-                      : "Selected events show here. To add one that has not arrived yet, type its name and press Enter."
-                  }
+                  helper="Following a server segment uses its entry event. You can edit this list."
                   value={enter}
                   onChange={setEnter}
                   options={serverOptions}
                   disabled={loading}
                 />
-                {exitSummary ? (
-                  <Stack
-                    direction="row"
-                    gap={1}
-                    alignItems="center"
-                    flexWrap="wrap"
-                  >
-                    <Typography variant="body2">
-                      Users leave {exitSummary}.
-                    </Typography>
-                    <Button size="small" onClick={() => setEditExit(true)}>
-                      Edit events
-                    </Button>
-                  </Stack>
-                ) : (
-                  <ServerEventField
-                    label="Remove users when your server sends (optional)"
-                    helper="Users also move out when they join another lifecycle segment."
-                    value={exit}
-                    onChange={setExit}
-                    options={serverOptions}
-                    disabled={loading}
-                  />
-                )}
+                <ServerEventField
+                  label="Remove users when your server sends"
+                  helper="Any selected exit event removes users."
+                  value={exit}
+                  onChange={setExit}
+                  options={serverOptions}
+                  disabled={loading}
+                />
                 {overlap.length > 0 && (
                   <Alert severity="error">
                     {overlap.join(", ")} cannot both add and remove users.
                   </Alert>
                 )}
-                {serverEvents.data && (
-                  <Typography color="text.secondary" fontSize="var(--fs-12)">
-                    {received.size
-                      ? `${enter.filter((item) => received.has(item)).length} of ${enter.length} chosen events have already arrived from your server.`
-                      : "No events have arrived from your server yet. That is fine: the segment fills up as they arrive."}
-                  </Typography>
-                )}
+              </Stack>
+            )}
+            {purpose?.server && (
+              <>
+                <RecommendedEventLists
+                  entry={purpose.server.enter}
+                  exit={purpose.server.exit}
+                  observed={received}
+                  observedNames={serverEventNames}
+                  catalog={serverEvents.data?.events ?? []}
+                  sourceLabel="real-time webhook"
+                  selectedEntry={enter}
+                  selectedExit={exit}
+                  onEntryToggle={(event) => toggleIn(setEnter)(event, "server")}
+                  onExitToggle={(event) => toggleIn(setExit)(event, "server")}
+                  showOtherObservedInExit
+                  disabled={loading}
+                />
               </>
             )}
           </Stack>
@@ -946,11 +1065,8 @@ export default function LifecycleSegmentCreateDialog({
                     onClick={() => {
                       trackNamedWebsiteEvent("lifecycle_segment_sdk_selected", { sdk });
                       onSdkSelect(sdk);
-                      // Switching SDK keeps a predefined segment's configured events, clears custom picks.
-                      if (segmentType === "custom") {
-                        setEnter([]);
-                        setExit([]);
-                      }
+                      setEnter([]);
+                      setExit([]);
                     }}
                     sx={{
                       minHeight: 88,
@@ -996,39 +1112,29 @@ export default function LifecycleSegmentCreateDialog({
                     This SDK hasn&apos;t sent any events yet. The recommended events below are optional suggestions; they start working once your app sends them.
                   </Alert>
                 )}
-                {(["entry", "exit"] as const).flatMap((side) => {
-                  const list = choices[side];
-                  const isEntry = side === "entry";
-                  const groups: [string, string, EventChoice[]][] =
-                    segmentType === "predefined"
-                      ? [
-                          [`Active ${side} events`, isEntry ? "Used now to add users." : "Used now to remove users.", list.filter((c) => c.state === "active")],
-                          [`Recommended ${side} events (optional)`, isEntry ? "Could help this segment reach its goal. Off until you select them." : "Could remove users who no longer fit. Off until you select them.", list.filter((c) => c.state === "recommended")],
-                          [`Other ${side} events from this SDK`, "Any event this SDK sent.", list.filter((c) => c.state === "received")],
-                        ]
-                      : [[isEntry ? "Entry events" : "Exit events (optional)", isEntry ? "Any one of these adds a user." : "Any one of these removes a user. The most recent entry or exit event decides.", list]];
-                  return groups
-                    .filter(([, , items], index) => items.length || segmentType === "custom" || index === 0)
-                    .map(([title, hint, items]) => (
-                      <Box key={title}>
-                        <Typography fontWeight={600}>{title}</Typography>
-                        <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mb: 1 }}>
-                          {hint}
-                        </Typography>
-                        <EventPicker
-                          key={`${title}-${selectedSdk}`}
-                          options={asOptions(items, isEntry && segmentType === "custom" && !exit.length)}
-                          selected={isEntry ? enter : exit}
-                          blocked={isEntry ? exit : enter}
-                          describe={choiceLabel(items)}
-                          onToggle={(name) => toggleIn(isEntry ? setEnter : setExit)(name, "sdk")}
-                          loading={eventListLoading}
-                          disabled={loading || presetLinked}
-                          emptyDescription={segmentType === "predefined" ? `None of this segment's ${side} events has arrived from this SDK yet.` : "Events sent by this SDK will appear here."}
-                        />
-                      </Box>
-                    ));
-                })}
+                {purpose?.sdk ? (
+                  <RecommendedEventLists
+                    entry={purpose.sdk.enter}
+                    exit={purpose.sdk.exit}
+                    observed={sdkReceived}
+                    observedNames={sdkEventNames}
+                    catalog={eventOptions}
+                    sourceLabel="SDK"
+                    selectedEntry={enter}
+                    selectedExit={exit}
+                    onEntryToggle={(event) => toggleIn(setEnter)(event, "sdk")}
+                    onExitToggle={(event) => toggleIn(setExit)(event, "sdk")}
+                    disabled={loading || eventListLoading}
+                  />
+                ) : (
+                  <>
+                    <Box><Typography fontWeight={600}>Entry events</Typography><Typography color="text.secondary" fontSize="var(--fs-12)">Any selected event adds a user.</Typography></Box>
+                    <EventPicker key={`${selectedSdk}-entry`} options={eventOptions} selected={enter} onToggle={(name) => toggleIn(setEnter)(name, "sdk")} loading={eventListLoading} disabled={loading} detailOf={(option) => option.active ? "Received from SDK" : "Received from SDK · inactive"} emptyDescription="Events sent by this SDK will appear here." />
+                    <Box><Typography fontWeight={600}>Exit events</Typography><Typography color="text.secondary" fontSize="var(--fs-12)">Any selected event removes a user.</Typography></Box>
+                    <EventPicker key={`${selectedSdk}-exit`} options={eventOptions} selected={exit} onToggle={(name) => toggleIn(setExit)(name, "sdk")} loading={eventListLoading} disabled={loading} allowAssigned detailOf={(option) => option.active ? "Received from SDK" : "Received from SDK · inactive"} emptyDescription="Events sent by this SDK will appear here." />
+                    {overlap.length > 0 && <Alert severity="error">{overlap.join(", ")} cannot both add and remove users.</Alert>}
+                  </>
+                )}
               </Stack>
             )}
           </Stack>
@@ -1088,7 +1194,7 @@ export default function LifecycleSegmentCreateDialog({
                     empty="—"
                   />
                 </Box>
-                {(isWebhook || exit.length > 0) && (
+                {(isWebhook || purpose?.sdk) && (
                   <Box>
                     <Typography
                       color="text.secondary"
@@ -1097,17 +1203,10 @@ export default function LifecycleSegmentCreateDialog({
                     >
                       Users leave
                     </Typography>
-                    {exitSummary ? (
-                      <Typography fontSize="var(--fs-13)">
-                        {exitSummary.charAt(0).toUpperCase() +
-                          exitSummary.slice(1)}
-                      </Typography>
-                    ) : (
-                      <EventChips
-                        names={exit}
-                        empty="Only when they join another lifecycle segment"
-                      />
-                    )}
+                    <EventChips
+                      names={exit}
+                      empty="Only when they join another lifecycle segment"
+                    />
                   </Box>
                 )}
                 <Box>
@@ -1117,7 +1216,7 @@ export default function LifecycleSegmentCreateDialog({
                   <Typography fontSize="var(--fs-13)">
                     {isWebhook
                       ? "Automatically, each time PixlPush syncs with your server (every 2 minutes). The most recent event decides, and users already in your system are placed right away."
-                      : "Automatically, as soon as the app or website sends one of these events."}
+                      : purpose?.sdk ? "Automatically, when any selected entry event is newer than the latest selected exit event." : "Automatically, as soon as the app or website sends one of these events."}
                   </Typography>
                 </Box>
               </Stack>
@@ -1157,7 +1256,7 @@ export default function LifecycleSegmentCreateDialog({
             Continue
           </Button>
         ) : (
-          <Button variant="contained" onClick={() => { trackNamedWebsiteEvent("lifecycle_segment_creation_submitted", { source: isWebhook ? "webhook" : "sdk", event_count: enter.length }); create(); }} disabled={!canCreate}>
+          <Button variant="contained" onClick={() => { trackNamedWebsiteEvent("lifecycle_segment_creation_submitted", { source: isWebhook ? "webhook" : "sdk", event_count: enter.length + exit.length }); create(); }} disabled={!canCreate}>
             {loading ? (
               <CircularProgress size={18} color="inherit" />
             ) : (

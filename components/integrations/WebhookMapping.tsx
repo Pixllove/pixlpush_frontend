@@ -48,7 +48,11 @@ import {
   type SyncExternalSegment,
 } from "@/lib/projects/api";
 import { LifecyclePicker, MembershipEditor, SourceEventsEditor, enableBlocker, isEventRule, membershipIssues, type EventSource, type Membership } from "./SegmentMembership";
-import { SEGMENT_PURPOSES, matchPredefined } from "@/lib/lifecycle-purposes";
+import {
+  SEGMENT_PURPOSES,
+  matchPredefined,
+  predefinedAssociationsToPublish,
+} from "@/lib/lifecycle-purposes";
 import EventMappingDialog from "./EventMappingDialog";
 import { analyticsErrorCategory, trackWebsiteEvent } from "@/lib/analytics/events";
 import {
@@ -407,6 +411,12 @@ export default function WebhookMapping({
     Record<string, Record<string, Choice>>
   >({});
   const [segments, setSegments] = useState<SegmentRule[]>([]);
+  const [draftVersion, setDraftVersion] = useState<number | null>(null);
+  const [autoMappedSegments, setAutoMappedSegments] = useState<Set<string>>(
+    new Set(),
+  );
+  const suppressAutoMapping = useRef(false);
+  useEffect(() => setDraftVersion(null), [projectId, sourceId]);
   const [categories, setCategories] =
     useState<DataCategories>(DEFAULT_CATEGORIES);
   const [busy, setBusy] = useState(false);
@@ -474,7 +484,16 @@ export default function WebhookMapping({
     setFieldEnabled(nextEnabled);
     setFieldConfirmed(nextConfirmed);
     setEvents(nextEvents);
-    setSegments(current.segments ?? []);
+    const currentSegments = current.segments ?? [];
+    setSegments(currentSegments);
+    setAutoMappedSegments(
+      new Set(
+        suppressAutoMapping.current
+          ? []
+          : predefinedAssociationsToPublish(currentSegments),
+      ),
+    );
+    suppressAutoMapping.current = false;
     setCategories({
       userAndSegments: {
         ongoingSync: current.categories?.userAndSegments?.ongoingSync ?? true,
@@ -624,7 +643,11 @@ export default function WebhookMapping({
   ];
 
   const updateSegment = (sourceName: string, patch: Partial<SegmentRule>) =>
-    setSegments((current) =>
+    (setAutoMappedSegments((current) => {
+      const next = new Set(current);
+      next.delete(sourceName);
+      return next;
+    }), setSegments((current) =>
       current.some((item) => item.sourceName === sourceName)
         ? current.map((item) =>
             item.sourceName === sourceName ? { ...item, ...patch } : item,
@@ -636,7 +659,7 @@ export default function WebhookMapping({
               ...patch,
             },
           ],
-    );
+    ));
 
   const snapshot = JSON.stringify({
     fields,
@@ -656,8 +679,12 @@ export default function WebhookMapping({
     pendingBaseline.current = false;
     setBaseline(snapshot);
   }, [snapshot, touched]);
-  const dirty = touched && baseline !== null && snapshot !== baseline;
+  const dirty =
+    autoMappedSegments.size > 0 ||
+    (touched && baseline !== null && snapshot !== baseline);
   const discard = () => {
+    suppressAutoMapping.current = true;
+    setAutoMappedSegments(new Set());
     setTouched(false);
     setResetToken((value) => value + 1);
   };
@@ -883,7 +910,14 @@ export default function WebhookMapping({
           })),
         ...(config.entitlements ? { entitlements: config.entitlements } : {}),
       };
-      const draft = await dataSyncApi.createMapping(projectId, sourceId, next);
+      // Reuse a draft from a previous failed publish. This keeps retries on the same
+      // mapping version instead of leaving a trail of unpublished versions behind.
+      const existingDraftVersion =
+        draftVersion ?? mappings.data?.find((item) => item.status === "draft")?.version;
+      const draft = existingDraftVersion
+        ? await dataSyncApi.updateMapping(projectId, sourceId, existingDraftVersion, next)
+        : await dataSyncApi.createMapping(projectId, sourceId, next);
+      setDraftVersion(draft.version);
       if (!draft.validation.valid)
         throw new Error(
           draft.validation.errors[0]?.message ?? "This mapping is not valid.",
@@ -891,7 +925,9 @@ export default function WebhookMapping({
       await dataSyncApi.publishMapping(projectId, sourceId, draft.version);
       await client.invalidateQueries({ queryKey: mappingKey });
       setSaved(true);
+      setDraftVersion(null);
       setBaseline(snapshot);
+      setAutoMappedSegments(new Set());
       setTouched(false);
       trackWebsiteEvent('data_sync_publish_succeeded', { source: 'webhook_mapping' });
       return true;

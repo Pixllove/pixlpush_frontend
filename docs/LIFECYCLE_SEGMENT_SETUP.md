@@ -1,0 +1,9 @@
+# Creating lifecycle segments
+
+In **Users → Lifecycle Segments → Create a lifecycle segment**, choose a predefined PixlPush segment or **Something else** for a custom segment. The predefined list follows the same order as the Lifecycle Segments page. Choose the source shown for that segment: Mobile App / App SDK, Website / Web SDK, or Webhook/API.
+
+Predefined segments show entry and exit events in separate lists. The entry list includes events PixlPush has observed from the selected SDK; the exit list stays focused on relevant active or recommended exit events. SDK and real-time Webhook events seen in the last 30 days show an Active badge; older observed events show Inactive. The checkbox separately indicates whether an event is selected for this segment. A selected event is active for segment membership only when it is also recently observed. Recommended events are optional and inactive until selected. If no matching event has arrived, the wizard says so and still shows supported recommendations. Within each list, any selected entry event adds a user and any selected exit event removes a user. The same event cannot be selected in both lists.
+
+Recommendations follow the selected segment definition and source. For example, Paywall drop-off recommends `begin_checkout` and purchase or subscription exit events from the selected SDK; it does not suggest subscription webhook events. Custom segments retain the searchable event picker, with separate entry and exit lists. Observed SDK and real-time Webhook events show their source and Active/Inactive status; custom segments do not get predefined recommendations.
+
+Webhook mapping normalizes case, punctuation, spacing, underscores, spelling variants such as “canceled” / “cancelled”, and clear whole-name equivalents. Similar external names that clearly mean one predefined segment resolve to that same segment. Extra qualifiers remain human choices in the mapping picker rather than being silently merged.
