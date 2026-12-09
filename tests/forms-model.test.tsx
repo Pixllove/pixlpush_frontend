@@ -15,6 +15,7 @@ describe('form model', () => {
     const d = draft();
     expect(formDraftSchema.safeParse(d).success).toBe(true);
     expect(d.name).toBe('Spring launch');
+    expect(d.success.mode).toBe('message');
     expect(d.fields).toEqual([expect.objectContaining({ type: 'email', required: true })]);
     expect(types(d)).toEqual(['heading', 'text', 'fields']);
   });
@@ -76,7 +77,7 @@ describe('validation', () => {
   });
 
   it('checks success links and blocks publishing until problems are fixed', () => {
-    // New forms redirect by default; an empty link is allowed (the message shows until one is added).
+    // New forms show the success message by default; redirects are opt-in.
     expect(publishProblems(draft())).toEqual([]);
     const d = { ...draft(), success: { ...draft().success, mode: 'message' as const } };
     expect(successErrors({ ...d.success, mode: 'redirect', redirectUrl: 'example' })).toHaveProperty('redirectUrl');

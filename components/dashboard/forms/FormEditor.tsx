@@ -70,6 +70,15 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
     setSelected(draft.blocks.find((block) => block.type === 'fields')?.id ?? null);
     setPart('submit');
   };
+  // Changing the success behavior from Success → Settings should not move the
+  // user to another editor view. Keep the Success context visible and open the
+  // relevant panel for the selected mode.
+  const changeSuccessMode = (mode: FormDraft['success']['mode']) => {
+    setView('success');
+    setSelected(null);
+    setPart(null);
+    setTab(mode === 'message' ? 'design' : 'settings');
+  };
   const [device, setDevice] = useState<Device>('desktop');
   const [tab, setTab] = useState<'design' | 'settings'>('design');
   const [drawer, setDrawer] = useState<'left' | 'right' | null>(null);
@@ -281,7 +290,7 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
             <Typography className="pp-form-panel-title">{german ? 'Nach der Anmeldung' : 'After sign-up'}</Typography>
             <Typography className="pp-form-hint">{german ? 'Wähle, was Personen nach ihrer Anmeldung sehen.' : 'Choose what people see after they join.'}</Typography>
           </Box>
-          <Box sx={{ p: 2 }}><SuccessInspector draft={draft} update={update} onMode={followMode} /></Box>
+          <Box sx={{ p: 2 }}><SuccessInspector draft={draft} update={update} onMode={changeSuccessMode} /></Box>
         </>
       ) : tab === 'design' ? (
         <>
@@ -319,7 +328,7 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
           </Box>
         </Stack>
         <Stack direction="row" alignItems="center" gap={1.5} className="pp-form-topbar-centre">
-          <ToggleButtonGroup size="small" exclusive value={view} onChange={(_, value) => { if (!value) return; setView(value); setSelected(null); setPart(null); if (value === 'success') setTab('design'); }} aria-label={german ? 'Bearbeitungsansicht' : 'Editing'}>
+          <ToggleButtonGroup size="small" exclusive value={view} onChange={(_, value) => { if (!value) return; setView(value); setSelected(null); setPart(null); setTab(value === 'success' ? 'settings' : 'design'); }} aria-label={german ? 'Bearbeitungsansicht' : 'Editing'}>
             <ToggleButton value="form">{ft('Form')}</ToggleButton>
             <ToggleButton value="success">{ft('Success')}</ToggleButton>
           </ToggleButtonGroup>

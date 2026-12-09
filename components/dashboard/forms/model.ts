@@ -150,7 +150,7 @@ export const successSchema = z.object({
   buttonUrl: z.string(),
   coupon: z.string(),
   redirectUrl: z.string(),
-  /** The owner picked message/redirect themselves; until then forms open on Redirect. */
+  /** The owner picked message/redirect themselves; unchosen forms show the success message. */
   chosen: z.boolean().default(false),
 });
 
@@ -288,7 +288,7 @@ export function defaultDraft(input: { name: string; kind: FormKind; groups?: str
       recaptcha: false,
       doubleOptIn: false,
     },
-    success: { mode: 'redirect', showImage: true, heading: 'Thank you!', text: 'You have successfully joined our subscriber list.', buttonLabel: '', buttonUrl: 'https://', coupon: '', redirectUrl: 'https://', chosen: false },
+    success: { mode: 'message', showImage: true, heading: 'Thank you!', text: 'You have successfully joined our subscriber list.', buttonLabel: '', buttonUrl: 'https://', coupon: '', redirectUrl: 'https://', chosen: false },
     behaviour: {
       modes: ['auto'], delayOn: true, delay: 5, scrollOn: false, scroll: 50, exitOn: false,
       repeat: 'after', frequency: 1, frequencyUnit: 'months', schedule: 'now', startAt: '', endAt: '', timezone: localZone(),

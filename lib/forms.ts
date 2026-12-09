@@ -205,8 +205,14 @@ function modesOf(behavior: Record<string, unknown> | undefined): Modes {
 function fromApi(form: ApiForm): FormDraft {
   const submitLabel = typeof form.content?.submitLabel === 'string' ? form.content.submitLabel : undefined;
   const draft = withFieldsBlock(readForm(form), submitLabel);
-  // Forms open on Redirect unless the owner chose "Show message" themselves.
-  const success = draft.success.chosen ? draft.success : { ...draft.success, mode: 'redirect' as const };
+  // New and unchosen forms show the success page by default. Preserve a
+  // redirect when it was explicitly chosen or has a configured destination.
+  const hasConfiguredRedirect = draft.success.mode === 'redirect' && Boolean(
+    draft.success.redirectUrl.trim() && draft.success.redirectUrl.trim() !== 'https://',
+  );
+  const success = draft.success.chosen || hasConfiguredRedirect
+    ? draft.success
+    : { ...draft.success, mode: 'message' as const };
   return { ...draft, success, heldByPixlPush: Boolean(form.adminLockedAt) };
 }
 
