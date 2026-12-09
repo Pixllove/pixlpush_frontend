@@ -3,6 +3,7 @@
 
 import versions from "../sdk-versions.json";
 import { fence } from "../prompt-kit";
+import { suggestedEventsText } from "../SuggestedEvents";
 
 export const SDK_VERSION = versions.php;
 export const PACKAGE = "pixlpush/pixlpush-php";
@@ -411,7 +412,8 @@ ${fence("php", code.identify)}
 When an account is deleted:
 ${fence("php", code.deleteUser)}
 
-Step 5 — Events: track the app's core actions (snake_case names, non-sensitive properties) where they complete. Prefer signed_up, checkout_started, purchase_completed, subscription_started and trial_started when the action exists.
+Step 5 — Events: track the app's core actions (snake_case names, non-sensitive properties) where they complete. Prefer these event names when the action exists:
+${suggestedEventsText}
 ${fence("php", code.track)}
 Webhooks may arrive twice: pass a stored eventId.
 Use this idempotent form instead of adding a second track() call for the same business action:

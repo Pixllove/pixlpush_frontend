@@ -7,6 +7,7 @@ import ShoppingCartOutlined from "@mui/icons-material/ShoppingCartOutlined";
 import CodeBlock from "../CodeBlock";
 import { AiSetupGuide } from "../AiSetup";
 import { Body, Callout, Checklist, DataTable, Expect, LinkCard, List, Section, Step } from "../DocsPrimitives";
+import { SuggestedEvents } from "../SuggestedEvents";
 import { LinkBox } from "../links";
 import { guideHref } from "../registry";
 import { automaticEvents, code, PLUGIN_VERSION, settings, shortcodeAttributes, troubleshooting } from "./content";
@@ -141,6 +142,7 @@ export function Events({ base }: WordPressGuideProps) {
         "Lapsed customers: a segment of users who did purchase_completed, but not in the last 60 days.",
       ]} />
     </Section>
+    <SuggestedEvents automatic="page_viewed and page_left are automatic; purchase_completed is sent by WooCommerce when purchase tracking is enabled." />
     <Section id="custom-js" title="Your own events (JavaScript)">
       <Body>The web SDK is loaded on every page as <code>window.PixlPush</code>. Everything in the <A href={guideHref(base, "web", "reference")}>web SDK reference</A> works:</Body>
       <CodeBlock code={code.jsTrack} language="HTML" />

@@ -8,6 +8,7 @@ import CodeBlock from "../CodeBlock";
 import { AiSetupGuide } from "../AiSetup";
 import CodeTabs from "../CodeTabs";
 import { Body, Callout, Checklist, DataTable, Expect, LinkCard, List, Section, Step } from "../DocsPrimitives";
+import { SuggestedEvents } from "../SuggestedEvents";
 import { LinkBox } from "../links";
 import { guideHref } from "../registry";
 import { code, configOptions, errorCodes, methods, SDK_VERSION } from "./content";
@@ -256,6 +257,7 @@ export function Events({ base }: FlutterGuideProps) {
     <Section id="rules" title="Names and properties">
       <List items={["Use stable lowercase names such as checkout_completed or tutorial_step_completed.", "Use JSON-compatible strings, numbers, booleans, lists or maps in properties.", "Do not send passwords, access tokens, card numbers or other secrets.", "Keep event names and property values small enough for the SDK validation limits."]} />
     </Section>
+    <SuggestedEvents automatic="app_opened and app_backgrounded are sent by the SDK when lifecycle tracking is enabled." />
     <Section id="batch" title="Track a batch">
       <CodeBlock code={code.batch} language="Dart" />
       <Body>Use batches for a group of related events. Keep each call at or below 100 events and use a stable <code>TrackOptions.eventId</code> when retrying a business action.</Body>

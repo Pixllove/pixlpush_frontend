@@ -137,8 +137,10 @@ await PixlPush.track(
 
 type Events = {
   signup_completed: { method: "email" | "google" | "apple" };
-  checkout_completed: { orderId: string; value: number; currency: string };
-  paywall_viewed: { placement: string };
+  begin_checkout: { placement: string; plan: string };
+  purchase_completed: { orderId: string; value: number; currency: string };
+  subscription_started: { plan: string; billingPeriod?: string };
+  trial_started: { plan: string; trialDays?: number };
 };
 
 export function track<Name extends keyof Events>(name: Name, properties: Events[Name], options?: TrackOptions) {

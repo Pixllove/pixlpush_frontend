@@ -3,6 +3,7 @@
 
 import versions from "../sdk-versions.json";
 import { fence } from "../prompt-kit";
+import { suggestedEventsText } from "../SuggestedEvents";
 
 export const PLUGIN_VERSION = versions.wordpress;
 
@@ -105,6 +106,12 @@ ${automaticEvents.map(([name, where, what]) => `  - ${name} (${where}): ${what}`
 - Settings live in Settings → PixlPush (wp-admin). They are entered by a person, not by code.
 - Server helpers: pixlpush_client() returns the configured PHP client (null when not configured); pixlpush_user_id($wpUserId) returns that user's PixlPush id.
 </plugin_facts>
+
+<recommended_product_events>
+When the existing site has these actions, use the matching event names and track them only when they happen:
+${suggestedEventsText}
+The plugin already sends purchase_completed for eligible WooCommerce orders. Never add a duplicate purchase call; for a custom checkout, send it only after confirmed payment. Do not invent checkout, subscription or trial behavior that the site does not have.
+</recommended_product_events>
 
 <rules>
 1. Use ONLY the plugin, shortcode, helpers and methods in this prompt and its api_reference. Do not invent hooks or options.

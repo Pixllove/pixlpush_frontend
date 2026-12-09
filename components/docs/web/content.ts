@@ -258,8 +258,10 @@ watch(() => auth.user?.id, (id, previous) => {
 type Events = {
   signed_up: { method: "email" | "google" };
   plan_selected: { plan: "starter" | "pro"; billing: "monthly" | "yearly" };
+  begin_checkout: { plan: string; placement?: string };
   purchase_completed: { plan: string; amount: number; currency: string };
-  paywall_viewed: { source: string };
+  subscription_started: { plan: string; billing_period?: string };
+  trial_started: { plan: string; trial_days?: number };
 };
 
 export function track<E extends keyof Events>(name: E, properties: Events[E]) {

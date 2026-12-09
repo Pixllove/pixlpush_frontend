@@ -7,12 +7,11 @@ export const suggestedEvents: [name: string, when: string, journey: string][] = 
   ["signed_up", "An account is created.", "Starts a welcome / onboarding journey."],
   ["onboarding_completed", "The user finishes your setup flow.", "Goal of the onboarding journey: users who send it leave."],
   ["feature_used", "A key feature is used (property: feature).", "Branch an Events step: nudge users who never tried it."],
-  ["paywall_viewed", "A paywall or pricing screen is shown (property: placement).", "Starts a paywall drop-off journey."],
+  ["begin_checkout", "The user starts the checkout flow (properties: plan, placement).", "Starts an abandoned checkout or paywall drop-off journey."],
   ["cart_item_added", "An item is added to the cart.", "Starts an abandoned-cart journey."],
-  ["checkout_started", "Checkout opens.", "Starts an abandoned-checkout journey."],
-  ["purchase_completed", "Payment is confirmed (properties: amount, currency, plan).", "Goal of cart, checkout and paywall journeys; starts a post-purchase journey."],
-  ["trial_started", "A free trial begins.", "Starts a trial nurture journey."],
-  ["subscription_started", "A paid subscription begins.", "Goal of the trial journey."],
+  ["purchase_completed", "Payment is confirmed (properties: amount, currency, plan).", "Ends checkout and paywall drop-off journeys; starts a post-purchase journey."],
+  ["trial_started", "A free trial begins (properties: plan, trial_days).", "Starts a trial nurture journey and can end a checkout drop-off journey."],
+  ["subscription_started", "A paid subscription begins (properties: plan, billing_period).", "Ends trial and checkout drop-off journeys."],
   ["subscription_cancelled", "A subscription is cancelled.", "Starts a win-back journey; subscription_started is its goal."],
 ];
 

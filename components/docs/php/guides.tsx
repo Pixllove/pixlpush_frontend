@@ -8,6 +8,7 @@ import CodeBlock from "../CodeBlock";
 import { AiSetupGuide } from "../AiSetup";
 import CodeTabs from "../CodeTabs";
 import { Body, Callout, Checklist, DataTable, Expect, LinkCard, List, Section, Step } from "../DocsPrimitives";
+import { SuggestedEvents } from "../SuggestedEvents";
 import { LinkBox } from "../links";
 import { guideHref } from "../registry";
 import { code, configOptions, errorCodes, laravelConfig, methods, PACKAGE, runtimes, SDK_VERSION, troubleshooting } from "./content";
@@ -268,6 +269,7 @@ export function Events({ base }: PhpGuideProps) {
       <Body>The same rules as every PixlPush SDK, checked before anything is sent:</Body>
       <List items={["Event names: 1–120 characters, without @ or ://.", "At most 100 properties.", "Values: strings up to 2000 characters, numbers, booleans, null or DateTimeInterface. No nested arrays.", "Keys that look like secrets (password, secret, api_key, access_token, credit_card, cvv, ssn…) are rejected."]} />
     </Section>
+    <SuggestedEvents automatic="The PHP SDK sends no product events automatically. The optional browser SDK tracks page_viewed and page_left." />
     <Section id="idempotency" title="Idempotency and timestamps">
       <CodeBlock code={code.idempotent} language="PHP" />
       <Body>An <code>eventId</code> is recorded once per project. Base it on your own record (order, subscription, invoice) whenever an event can be sent twice.</Body>

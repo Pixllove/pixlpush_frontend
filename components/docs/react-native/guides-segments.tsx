@@ -20,7 +20,7 @@ export function EngagementSegment({ base }: GuideProps) {
       <Body>A lifecycle segment of people who have used your app, built from events the SDK already records — no extra tracking code. You then use it as the audience of a return-engagement journey.</Body>
       {howSegmentsWork}
       <Callout tone="note" title="Event name ideas">
-        For product actions, common names include <code>onboarding_started</code>, <code>onboarding_completed</code>, <code>paywall_viewed</code>, <code>checkout_started</code>, <code>purchase_completed</code>, and <code>subscription_canceled</code>. Track only the actions that fit your app. They appear in the segment picker after this SDK sends them.
+        For product actions, common names include <code>onboarding_started</code>, <code>onboarding_completed</code>, <code>begin_checkout</code>, <code>purchase_completed</code>, <code>subscription_started</code>, <code>trial_started</code>, and <code>subscription_canceled</code>. Track only the actions that fit your app. They appear in the segment picker after this SDK sends them.
       </Callout>
     </Section>
 
@@ -73,11 +73,11 @@ export function PaywallSegment({ base }: GuideProps) {
     </Section>
 
     <Step id="events" number={1} title="Track the paywall events">
-      <Body>Send <code>paywall_viewed</code> when a paywall is shown, and a purchase event only after the store confirms payment.</Body>
+      <Body>Send <code>begin_checkout</code> when the user starts the paywall or checkout flow, and send purchase or subscription events only after the store confirms them.</Body>
       <CodeBlock filename="src/paywall/tracking.ts" code={`import PixlPush from "@pixlpush/react-native";
 
-export function onPaywallShown(placement: string, plan: string) {
-  return PixlPush.track("paywall_viewed", { placement, plan });
+export function onCheckoutStarted(placement: string, plan: string) {
+  return PixlPush.track("begin_checkout", { placement, plan });
 }
 
 export function onPurchaseConfirmed(purchase: { transactionId: string; plan: string; price: number; currency: string }) {
@@ -91,7 +91,7 @@ export function onPurchaseConfirmed(purchase: { transactionId: string; plan: str
     </Step>
 
     <Step id="segments" number={2} title="Create the segment">
-      <Body>Open <b>Users → Lifecycle Segments → Create a lifecycle segment</b>, choose <b>Paywall drop-off</b>, then choose Mobile App or Website. Select <code>paywall_viewed</code> under entry events and <code>purchase_completed</code> and/or <code>subscription_started</code> under exit events. Recommendations stay inactive until selected. Any selected entry event adds the user; any selected exit event removes them.</Body>
+      <Body>Open <b>Users → Lifecycle Segments → Create a lifecycle segment</b>, choose <b>Paywall drop-off</b>, then choose Mobile App or Website. Select <code>begin_checkout</code> under entry events and <code>purchase_completed</code>, <code>subscription_started</code>, and/or <code>trial_started</code> under exit events. Recommendations stay inactive until selected. Any selected entry event adds the user; any selected exit event removes them.</Body>
       <DataTable code={false} headers={["User did", "Lifecycle state"]} rows={[
         ["Viewed the paywall", "Enters Paywall drop-off"],
         ["Bought later", "Leaves Paywall drop-off automatically"],
@@ -100,7 +100,7 @@ export function onPurchaseConfirmed(purchase: { transactionId: string; plan: str
     </Step>
 
     <Step id="verify" number={3} title="Verify">
-      <List ordered items={["With a test account, open the paywall and close it without buying.", "Check Users → your test user shows paywall_viewed, and Lifecycle segments → Paywall drop-off lists them.", "Make a sandbox purchase.", "The user leaves Paywall drop-off. If another segment matches them, they move there."]} />
+      <List ordered items={["With a test account, start checkout and leave without buying.", "Check Users → your test user shows begin_checkout, and Lifecycle segments → Paywall drop-off lists them.", "Make a sandbox purchase or start a trial/subscription.", "The user leaves Paywall drop-off. If another segment matches them, they move there."]} />
       <Expect>The user leaves Paywall drop-off when a selected exit event arrives; no separate buyer segment is required.</Expect>
     </Step>
   </>;

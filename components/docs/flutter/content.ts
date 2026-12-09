@@ -3,6 +3,7 @@
 
 import versions from "../sdk-versions.json";
 import { fence } from "../prompt-kit";
+import { suggestedEventsText } from "../SuggestedEvents";
 
 export const SDK_VERSION = versions.flutter;
 export const REVIEWED_AGAINST = `pixlpush Flutter SDK ${SDK_VERSION}`;
@@ -252,7 +253,8 @@ ${fence("dart", code.main)}
 Step 4 — Identity: hook into the existing auth flow (identify after sign-in, await reset on sign-out).
 ${fence("dart", code.identify)}
 
-Step 5 — Events: track the app's core actions (snake_case names, non-sensitive properties) next to the code that completes them. Prefer signed_up, paywall_viewed, checkout_started, purchase_completed and trial_started when the action exists; skip the ones the app does not have.
+Step 5 — Events: track the app's core actions (snake_case names, non-sensitive properties) next to the code that completes them. Prefer these events when the action exists; skip the ones the app does not have:
+${suggestedEventsText}
 ${fence("dart", code.track)}
 If a consent prompt exists, forward its answers:
 ${fence("dart", code.consent)}
