@@ -47,9 +47,10 @@ import {
   type MatchStatus,
   type SyncExternalSegment,
 } from "@/lib/projects/api";
-import { LifecyclePicker, MembershipEditor, SourceEventsEditor, enableBlocker, isEventRule, membershipIssues, type EventSource, type Membership } from "./SegmentMembership";
+import { LifecyclePicker, MembershipEditor, SourceEventsEditor, enableBlocker, membershipIssues, type EventSource, type Membership, type SegmentType } from "./SegmentMembership";
 import {
   SEGMENT_PURPOSES,
+  entryExitChoices,
   matchPredefined,
   predefinedAssociationsToPublish,
 } from "@/lib/lifecycle-purposes";
@@ -85,6 +86,8 @@ type SegmentRule = {
   emitOnEnter?: string;
   /** The PixlPush lifecycle segment this server segment is associated with. */
   lifecycle?: string;
+  /** How this external segment controls lifecycle membership. Omitted on old mappings. */
+  segmentType?: SegmentType;
   /** Set: membership follows subscription data for these products instead of segment events. */
   membership?: Membership;
 };
@@ -162,8 +165,18 @@ const sourceKey = (value: string) =>
     .replace(/^_+|_+$/g, "")
     .slice(0, 80) || "segment";
 /** PixlPush's built-in lifecycle segments a server segment can be associated with. */
-/** External segment · PixlPush segment · Membership rules · switch. */
-const segmentGrid = "minmax(110px, 0.6fr) minmax(340px, 1.5fr) minmax(320px, 1.8fr) 110px";
+/** Segment type · external segment · PixlPush segment · membership rules · sync switch. */
+const segmentGrid = "minmax(124px, 0.7fr) minmax(190px, 0.85fr) minmax(230px, 1.2fr) minmax(0, 3fr) 64px";
+/** Table cell on desktop (lg+); plain block inside the stacked card below lg. */
+const segmentCellSx = {
+  minWidth: 0,
+  px: { lg: 1.5 },
+  py: { lg: 1.5 },
+  display: "flex",
+  flexDirection: "column",
+  justifyContent: "center",
+} as const;
+const mobileCaption = { display: { lg: "none" }, mb: 0.25 } as const;
 const LIFECYCLE_TARGETS = SEGMENT_PURPOSES.filter(
   (item) => item.key !== "other",
 );
@@ -411,6 +424,7 @@ export default function WebhookMapping({
     Record<string, Record<string, Choice>>
   >({});
   const [segments, setSegments] = useState<SegmentRule[]>([]);
+  const [membershipDrafts, setMembershipDrafts] = useState<Record<string, Partial<Record<SegmentType, Membership>>>>({});
   const [draftVersion, setDraftVersion] = useState<number | null>(null);
   const [autoMappedSegments, setAutoMappedSegments] = useState<Set<string>>(
     new Set(),
@@ -486,6 +500,11 @@ export default function WebhookMapping({
     setEvents(nextEvents);
     const currentSegments = current.segments ?? [];
     setSegments(currentSegments);
+    setMembershipDrafts(Object.fromEntries(currentSegments.flatMap((segment) => {
+      if (!segment.membership) return [];
+      const type = segment.segmentType ?? (segment.membership.products.length ? "purchase" : "other");
+      return [[segment.sourceName, { [type]: segment.membership }]];
+    })));
     setAutoMappedSegments(
       new Set(
         suppressAutoMapping.current
@@ -661,11 +680,39 @@ export default function WebhookMapping({
           ],
     ));
 
+  const changeSegmentType = (segment: SegmentRule, nextType: SegmentType) => {
+    const currentType = segment.segmentType ?? (segment.membership?.products.length ? "purchase" : "other");
+    const currentMembership = segment.membership ?? { products: [], signals: [], exitSignals: [], userTypes: [] };
+    const restored = membershipDrafts[segment.sourceName]?.[nextType];
+    const suggested = nextType === "purchase" ? suggestionFor(segment.sourceName) : null;
+    const purposeSource = SEGMENT_PURPOSES.find((item) => item.label === lifecycleOf(segment))?.source;
+    const defaultSource: EventSource = purposeSource === "sdk" ? "mobile" : "webhook";
+    const nextMembership = restored ?? (suggested
+      ? {
+          products: suggested.products,
+          signals: suggested.signals,
+          exitSignals: suggested.exitSignals ?? [],
+          userTypes: suggested.userTypes,
+          entrySource: defaultSource,
+          exitSource: defaultSource,
+        }
+      : { products: [], signals: [], exitSignals: [], userTypes: [], entrySource: defaultSource, exitSource: defaultSource });
+    setMembershipDrafts((drafts) => ({
+      ...drafts,
+      [segment.sourceName]: {
+        ...drafts[segment.sourceName],
+        [currentType]: currentMembership,
+      },
+    }));
+    updateSegment(segment.sourceName, { segmentType: nextType, membership: nextMembership });
+  };
+
   const snapshot = JSON.stringify({
     fields,
     fieldEnabled,
     events,
     segments,
+    membershipDrafts,
     categories,
     campaignChoices,
     journeyChoices,
@@ -765,6 +812,33 @@ export default function WebhookMapping({
     const suggestion = suggestionFor(name);
     return Boolean(suggestion?.products.length && suggestion.signals.length);
   };
+  const eventSourceOptions = (Object.keys(receivedEvents.data ?? {}) as EventSource[])
+    .filter((source) => Array.isArray(receivedEvents.data?.[source]));
+  const eventsForSource = (source: EventSource) => [...new Set([
+    ...(receivedEvents.data?.[source] ?? []),
+    ...(source === "webhook" ? [...(sample.data?.events ?? []), ...(sample.data?.billingEvents ?? [])] : []),
+  ])].sort();
+  const eventCatalog = {
+    web: eventsForSource("web"),
+    mobile: eventsForSource("mobile"),
+    webhook: eventsForSource("webhook"),
+  };
+  const eventSuggestions = (lifecycle: string | undefined, externalName: string, source: EventSource, side: "enter" | "exit") => {
+    const purpose = SEGMENT_PURPOSES.find((item) => item.label === lifecycle);
+    if (source === "webhook") {
+      const serverSuggestions = purpose?.server?.[side];
+      if (serverSuggestions) return serverSuggestions;
+      return side === "enter" ? suggestionFor(externalName)?.signals ?? [] : [];
+    }
+    if (!purpose?.sdk) return [];
+    // SDK recommendations already distinguish mobile and web for presets where their events differ.
+    const observed = eventCatalog[source];
+    const recommendationSource = source === "mobile" ? "mobile" : "web";
+    const choices = entryExitChoices(purpose.key, recommendationSource, undefined, observed);
+    return (side === "enter" ? choices.entry : choices.exit)
+      .filter((choice) => choice.state === "recommended")
+      .map((choice) => choice.name);
+  };
   // Rows whose segment the customer picked in this session; never re-matched.
   const [picked, setPicked] = useState<Set<string>>(new Set());
   /**
@@ -795,18 +869,18 @@ export default function WebhookMapping({
     if (allSegments.some((other) => other.sourceName !== segment.sourceName && other.enabled !== false && lifecycleOf(other) === segment.lifecycle)) return segment;
     return { ...segment, membership: { products: suggestion.products, signals: suggestion.signals, userTypes: suggestion.userTypes } };
   };
-  const presetRulesOf = (lifecycle?: string) => sample.data?.presetRules?.find((item) => item.name === lifecycle);
   /** Why a row can't be on (it is saved off while this is set), or null. */
   const blockerOf = (segment: SegmentRule) => {
     const filled = withSuggestion({ ...segment, enabled: true });
-    return enableBlocker(filled.membership, suggestionFor(segment.sourceName), mappingType(filled.lifecycle) === "predefined");
+    const type = filled.segmentType;
+    return enableBlocker(filled.membership, suggestionFor(segment.sourceName), mappingType(filled.lifecycle) === "predefined", type);
   };
   // 3.2 membership rules: one rule set per lifecycle segment. Every product is processed automatically.
   const segmentProblems = allSegments
     .map(withSuggestion)
-    .filter((segment) => segment.enabled !== false && segment.membership && !blockerOf(segment))
+    .filter((segment) => segment.segmentType !== undefined || (segment.enabled !== false && segment.membership && !blockerOf(segment)))
     .flatMap((segment) => {
-      const issues = membershipIssues(segment.membership!);
+      const issues = membershipIssues(segment.membership, segment.segmentType);
       if (!segment.lifecycle) issues.unshift("Choose a PixlPush lifecycle segment.");
       const shared = allSegments.find(
         (other) =>
@@ -1303,6 +1377,54 @@ export default function WebhookMapping({
 
       <Section
         number="3.2"
+        icon={<InsightsRounded fontSize="small" />}
+        title={tr("Products", "Produkte")}
+        detail={tr("Products discovered from webhook data are grouped by detected billing period.", "Über Webhook-Daten erkannte Produkte werden nach dem ermittelten Abrechnungszeitraum gruppiert.")}
+      >
+        {!products.length ? (
+          <Typography variant="body2" color="text.secondary">
+            {tr("No products found yet. They will appear when your server sends a product_id in webhook events.", "Noch keine Produkte gefunden. Sie erscheinen, sobald dein Server eine product_id in Webhook-Ereignissen sendet.")}
+          </Typography>
+        ) : null}
+        {([
+          ["one_time", tr("One-time products", "Einmalige Produkte")],
+          ["subscription", tr("Subscription products", "Abonnementprodukte")],
+          ["unknown", tr("Other products", "Weitere Produkte")],
+        ] as const).map(([group, label]) => {
+          const groupProducts = products.filter((product) => {
+            const period = sample.data?.productPeriods?.[product];
+            return group === "one_time" ? period === "one_time" : group === "subscription" ? Boolean(period && period !== "one_time") : !period;
+          }).sort();
+          if (!groupProducts.length) return null;
+          return (
+            <Box key={group} sx={{ mt: 1.5 }}>
+              <Typography variant="subtitle2" sx={{ mb: 1 }}>{label}</Typography>
+              <Stack gap={1}>
+                {groupProducts.map((product) => {
+                  return (
+                    <Paper key={product} variant="outlined" sx={{ p: 1.5 }}>
+                      <Stack direction="row" gap={1.5} alignItems="center" justifyContent="space-between">
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography sx={{ fontFamily: "var(--pp-mono)", overflowWrap: "anywhere" }}>{product}</Typography>
+                        </Box>
+                        <Chip
+                          size="small"
+                          label={sample.data?.productPeriods?.[product] ?? tr("Period unknown", "Zeitraum unbekannt")}
+                          color={group === "unknown" ? "default" : "secondary"}
+                          sx={{ textTransform: "capitalize", flexShrink: 0 }}
+                        />
+                      </Stack>
+                    </Paper>
+                  );
+                })}
+              </Stack>
+            </Box>
+          );
+        })}
+      </Section>
+
+      <Section
+        number="3.3"
         icon={<GroupsRounded fontSize="small" />}
         title={tr("Segments and user association", "Segmente und Benutzerzuordnung")}
         detail={tr("Users are matched by user_id. Map the segment names your server sends to PixlPush segments.", "Benutzer werden über user_id zugeordnet. Ordne die von deinem Server gesendeten Segmentnamen den PixlPush-Segmenten zu.")}
@@ -1328,21 +1450,19 @@ export default function WebhookMapping({
         <Typography variant="caption" color="text.secondary">
           {tr("Every segment your server sends is listed here, turned off. Turn one on, choose a predefined PixlPush lifecycle segment or create a custom one, and set its membership rules: the product, the events or data, and the user type that put users in and take them out. Rules are prefilled from your webhook data; review them, then publish.", "Jedes von deinem Server gesendete Segment wird hier zunächst deaktiviert aufgelistet. Aktiviere ein Segment, wähle ein vordefiniertes PixlPush-Lifecycle-Segment oder erstelle ein eigenes und lege die Mitgliedschaftsregeln fest: Produkt, Ereignisse oder Daten sowie der Benutzertyp, durch die Benutzer aufgenommen oder entfernt werden. Die Regeln werden aus deinen Webhook-Daten vorausgefüllt. Prüfe sie und veröffentliche sie anschließend.")}
         </Typography>
+        <Box sx={{ mt: 1, border: { lg: "1px solid" }, borderColor: { lg: "divider" }, borderRadius: { lg: 3 }, overflow: { lg: "hidden" } }}>
         {allSegments.length > 0 && (
           <Box
             sx={{
               display: { xs: "none", lg: "grid" },
               gridTemplateColumns: segmentGrid,
-              gap: 2,
-              px: 1.5,
-              py: 1,
-              mt: 1,
-              borderRadius: 1.5,
+              borderBottom: "1px solid",
+              borderColor: "divider",
               bgcolor: "var(--pp-primary-soft, rgba(91, 33, 182, 0.06))",
             }}
           >
-            {[tr("External segment", "Externes Segment"), tr("PixlPush lifecycle segment", "PixlPush-Lifecycle-Segment"), tr("Membership rules", "Mitgliedschaftsregeln"), ""].map((label) => (
-              <Typography key={label || "switch"} variant="caption" fontWeight={600}>
+            {[tr("Segment type", "Segmenttyp"), tr("External segment", "Externes Segment"), tr("PixlPush lifecycle segment", "PixlPush-Lifecycle-Segment"), tr("Membership rules", "Mitgliedschaftsregeln"), ""].map((label) => (
+              <Typography key={label || "switch"} fontWeight={700} sx={{ fontSize: 13, px: 1.5, py: 1.25, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {label}
               </Typography>
             ))}
@@ -1353,31 +1473,55 @@ export default function WebhookMapping({
           // Missing data turns the row off (saved off on publish) until the data arrives.
           const blocker = blockerOf(segment);
           const enabled = segment.enabled !== false && !blocker;
-          // Purchase/trial segments keep product rules; everything else maps events per source.
-          const billingPreset = type === "predefined" && SEGMENT_PURPOSES.find((item) => item.label === lifecycleOf(segment))?.source === "webhook";
-          const presetRules = !segment.membership && billingPreset ? presetRulesOf(lifecycleOf(segment)) : undefined;
-          const productRow = segment.membership ? !isEventRule(segment.membership) : !presetRules && type !== "predefined" && hasRuleSuggestion(segment.sourceName);
-          const ownEvents = type === "predefined" && !billingPreset ? presetRulesOf(lifecycleOf(segment))?.enter ?? [] : [];
-          const received = new Set([...(sample.data?.billingEvents ?? []), ...(sample.data?.events ?? [])]);
+          const segmentKind = segment.segmentType ?? (segment.membership?.products.length ? "purchase" : "other");
           const suggested = suggestLifecycle(segment.sourceName, segment.membership?.signals ?? suggestionFor(segment.sourceName)?.signals ?? []);
+          const sourceEventSuggestions = (side: "enter" | "exit"): Partial<Record<EventSource, string[]>> => ({
+            web: segmentKind === "other" ? eventSuggestions(lifecycleOf(segment), segment.sourceName, "web", side) : [],
+            mobile: segmentKind === "other" ? eventSuggestions(lifecycleOf(segment), segment.sourceName, "mobile", side) : [],
+            webhook: eventSuggestions(lifecycleOf(segment), segment.sourceName, "webhook", side),
+          });
+          const received = eventCatalog;
+          const purchaseReceived = { web: [], mobile: [], webhook: eventCatalog.webhook };
+          const purchaseSources = eventSourceOptions.filter((source) => source === "webhook");
           return (
             <Box
               key={segment.sourceName}
               sx={{
                 display: "grid",
-                gridTemplateColumns: { xs: "1fr", lg: segmentGrid },
-                gap: { xs: 1.25, lg: 2 },
-                alignItems: "center",
-                px: { lg: 1.5 },
-                py: 1.5,
-                borderTop: "1px solid",
+                // Below lg: a stacked card (type + switch on top). lg+: one table row.
+                gridTemplateColumns: { xs: "minmax(0, 1fr) auto", lg: segmentGrid },
+                gap: { xs: 1.25, lg: 0 },
+                alignItems: "stretch",
+                p: { xs: 1.5, lg: 0 },
+                mt: { xs: 1.5, lg: 0 },
+                borderStyle: "solid",
+                borderWidth: { xs: 1, lg: "0 0 1px 0" },
                 borderColor: "divider",
+                "&:last-of-type": { borderBottomWidth: { lg: 0 } },
+                borderRadius: { xs: 2, lg: 0 },
+                "& > *:not(:first-of-type):not(:last-child)": { gridColumn: { xs: "1 / -1", lg: "auto" } },
               }}
             >
-              <Box sx={{ minWidth: 0 }}>
+              <Box sx={{ ...segmentCellSx, maxWidth: { xs: 220, lg: "none" } }}>
+                <TextField
+                  select
+                  size="small"
+                  value={segmentKind}
+                  disabled={!canEdit || busy}
+                  onChange={(event) => changeSegmentType(segment, event.target.value as SegmentType)}
+                  SelectProps={{ displayEmpty: true }}
+                  inputProps={{ "aria-label": `${segment.sourceName} segment type` }}
+                  sx={{ width: "100%", "& .MuiSelect-select": { fontSize: 13, py: "7px" } }}
+                >
+                  <MenuItem value="other">{tr("Other", "Sonstige")}</MenuItem>
+                  <MenuItem value="purchase">{tr("Purchase", "Kauf")}</MenuItem>
+                </TextField>
+              </Box>
+              <Box sx={segmentCellSx}>
+                <Typography variant="caption" color="text.secondary" sx={mobileCaption}>{tr("External segment", "Externes Segment")}</Typography>
                 <Typography
                   fontWeight={600}
-                  sx={{ fontFamily: "var(--pp-mono)", fontSize: "var(--fs-12)", overflowWrap: "break-word" }}
+                  sx={{ fontFamily: "var(--pp-mono)", fontSize: 12, fontWeight: 600, overflowWrap: "break-word" }}
                 >
                   {segment.sourceName}
                 </Typography>
@@ -1388,7 +1532,7 @@ export default function WebhookMapping({
                   </Typography>
                 )}
               </Box>
-              <Stack gap={0.75} alignItems="flex-start" sx={{ minWidth: 0 }}>
+              <Stack gap={0.75} alignItems="flex-start" sx={segmentCellSx}>
                 <Box sx={{ width: "100%", minWidth: 0 }}>
                   <LifecyclePicker
                     value={lifecycleOf(segment)}
@@ -1410,52 +1554,41 @@ export default function WebhookMapping({
                   color={type === "predefined" ? "success" : type === "custom" ? "secondary" : "default"}
                 />
               </Stack>
-              {presetRules ? (
-                <Stack gap={0.75} sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 1, minWidth: 0 }} aria-label={`${segment.sourceName} predefined events`}>
-                  {[[tr("Joins on", "Eintritt bei"), presetRules.enter], [tr("Leaves on", "Austritt bei"), presetRules.exit]].map(([label, events]) => (
-                    <Stack key={label as string} direction="row" gap={1} alignItems="baseline">
-                      <Typography variant="body2" color="text.secondary" sx={{ minWidth: 80 }}>{label as string}</Typography>
-                      <Stack direction="row" flexWrap="wrap" gap={0.5}>
-                        {(events as string[]).length ? (events as string[]).map((event) => (
-                          <Chip key={event} size="small" label={received.has(event) ? `${event} ✓` : event} color={received.has(event) ? "success" : "default"} variant={received.has(event) ? "filled" : "outlined"} sx={{ fontFamily: "var(--pp-mono)" }} />
-                        )) : <Typography variant="body2">—</Typography>}
-                      </Stack>
-                    </Stack>
-                  ))}
-                  <Typography variant="caption" color="text.secondary">
-                    {tr(`This predefined segment's own events (✓ = received from your webhook). It also follows segment_entered for "${segment.sourceName}". No product needed.`, `Die Ereignisse dieses vordefinierten Segments (✓ = von deinem Webhook empfangen). Es folgt außerdem segment_entered für „${segment.sourceName}“. Kein Produkt nötig.`)}
-                  </Typography>
-                </Stack>
-              ) : !productRow ? (
-                <Stack gap={0.5} sx={{ minWidth: 0 }}>
+              {segmentKind === "other" ? (
+                <Box sx={segmentCellSx}>
                   <SourceEventsEditor
                     segmentName={segment.sourceName}
                     membership={segment.membership}
-                    received={receivedEvents.data ?? { web: [], mobile: [], webhook: [] }}
+                    received={received}
+                    sourceOptions={eventSourceOptions}
+                    entrySuggestionsBySource={sourceEventSuggestions("enter")}
+                    exitSuggestionsBySource={sourceEventSuggestions("exit")}
                     disabled={!canEdit || busy}
                     onChange={(membership) => updateSegment(segment.sourceName, { membership })}
                   />
-                  {ownEvents.length > 0 && (
-                    <Typography variant="caption" color="text.secondary">
-                      {tr(`Also keeps its own events: ${ownEvents.join(", ")}.`, `Behält außerdem seine eigenen Ereignisse: ${ownEvents.join(", ")}.`)}
-                    </Typography>
-                  )}
-                </Stack>
+                </Box>
               ) : (
+              <Box sx={segmentCellSx}>
               <MembershipEditor
                 segmentName={segment.sourceName}
                 membership={segment.membership}
+                segmentType="purchase"
                 products={products}
+                received={purchaseReceived}
+                sourceOptions={purchaseSources}
                 observedSignals={sample.data?.billingEvents ?? []}
                 productPeriods={sample.data?.productPeriods ?? {}}
                 userTypes={sample.data?.userTypes ?? []}
                 suggestion={suggestionFor(segment.sourceName)}
+                entrySuggestionsBySource={sourceEventSuggestions("enter")}
+                exitSuggestionsBySource={sourceEventSuggestions("exit")}
                 disabled={!canEdit || busy}
                 onChange={(membership) => updateSegment(segment.sourceName, { membership })}
               />
+              </Box>
               )}
               <FormControlLabel
-                sx={mappingSwitchLabelSx}
+                sx={{ ...mappingSwitchLabelSx, minWidth: 0, gridColumn: { xs: 2, lg: "auto" }, gridRow: { xs: 1, lg: "auto" }, justifySelf: { xs: "end", lg: "center" }, alignSelf: "center", px: { lg: 1 }, "& .MuiFormControlLabel-label": { display: { lg: "none" } } }}
                 control={
                   <Switch
                     size="small"
@@ -1485,6 +1618,7 @@ export default function WebhookMapping({
             </Box>
           );
         })}
+        </Box>
         {allSegments.some((segment) => segment.membership) && (
           <Alert severity="info" sx={{ mt: 1 }}>
             {tr("Membership rules match only the selected products and user types, so Premium and VIP stay separate. Products are processed automatically.", "Mitgliedschaftsregeln berücksichtigen nur die ausgewählten Produkte und Benutzertypen, sodass Premium und VIP getrennt bleiben. Produkte werden automatisch verarbeitet.")}
@@ -1504,7 +1638,7 @@ export default function WebhookMapping({
       </Section>
 
       <Section
-        number="3.3"
+        number="3.4"
         icon={<RouteRounded fontSize="small" />}
         title={tr("Journeys and campaigns data", "Daten zu Journeys und Kampagnen")}
         detail={tr("Map email campaigns, push campaigns and journeys from your previous tool, and import who received what.", "Ordne E-Mail-Kampagnen, Push-Kampagnen und Journeys aus deinem vorherigen Tool zu und importiere, wer was erhalten hat.")}
@@ -1514,13 +1648,13 @@ export default function WebhookMapping({
           [
             [
               "emailCampaigns",
-              "3.3.1 E-Mail campaigns",
+              "3.4.1 E-Mail campaigns",
               "email",
               "Sent, delivered, opened, clicked, bounced, failed, unsubscribed and complained.",
             ],
             [
               "pushCampaigns",
-              "3.3.2 Push campaigns",
+              "3.4.2 Push campaigns",
               "push",
               "Sent, delivered, opened and failed. PixlPush records push opens, not link clicks.",
             ],
@@ -1537,7 +1671,7 @@ export default function WebhookMapping({
               alignItems={{ sm: "center" }}
             >
               <Box>
-                <Typography fontWeight={600}>{tr(label, key === "emailCampaigns" ? "3.3.1 E-Mail-Kampagnen" : "3.3.2 Push-Kampagnen")}</Typography>
+                <Typography fontWeight={600}>{tr(label, key === "emailCampaigns" ? "3.4.1 E-Mail-Kampagnen" : "3.4.2 Push-Kampagnen")}</Typography>
                 <Typography variant="caption" color="text.secondary">
                   {tr(statuses, key === "emailCampaigns" ? "Gesendet, zugestellt, geöffnet, angeklickt, abgewiesen, fehlgeschlagen, abgemeldet und als Spam gemeldet." : "Gesendet, zugestellt, geöffnet und fehlgeschlagen. PixlPush erfasst Push-Öffnungen, nicht Link-Klicks.")}
                 </Typography>
@@ -1590,7 +1724,7 @@ export default function WebhookMapping({
             alignItems={{ sm: "center" }}
           >
             <Box>
-              <Typography fontWeight={600}>3.3.3 Journeys</Typography>
+              <Typography fontWeight={600}>3.4.3 Journeys</Typography>
               <Typography variant="caption" color="text.secondary">
                 {tr("Which step each user reached. History only: nobody is added to or moved through a PixlPush journey.", "Welchen Schritt jeder Benutzer erreicht hat. Nur Verlauf: Niemand wird einer PixlPush-Journey hinzugefügt oder durch sie bewegt.")}
               </Typography>

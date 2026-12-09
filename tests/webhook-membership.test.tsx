@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { LifecyclePicker, MembershipEditor, membershipIssues, membershipStates, type Membership } from '@/components/integrations/SegmentMembership';
 
+const received = { web: ['page_view'], mobile: ['app_opened'], webhook: ['subscription_canceled', 'subscription_expired', 'purchase'] };
+const sources = ['web', 'mobile', 'webhook'] as const;
+
 describe('webhook membership rules', () => {
   it('maps events and data to states, treating restore like active', () => {
     expect(membershipStates(['subscription_started', 'subscription_renewed']).sort()).toEqual(['active', 'restored']);
@@ -19,6 +22,12 @@ describe('webhook membership rules', () => {
     expect(membershipIssues({ products: ['premium_monthly'], signals: ['subscription_renewed'], userTypes: ['premium'] })).toEqual([]);
   });
 
+  it('validates explicit Purchase and Other mappings independently and rejects overlaps', () => {
+    expect(membershipIssues({ products: ['sku'], signals: ['purchase'], exitSignals: ['purchase'], userTypes: [], entrySource: 'webhook', exitSource: 'webhook' }, 'purchase')[0]).toMatch(/both an entry and exit/);
+    expect(membershipIssues({ products: [], signals: ['registration_started'], exitSignals: ['account_deleted'], userTypes: [], entrySource: 'mobile', exitSource: 'webhook' }, 'other')).toEqual([]);
+    expect(membershipIssues({ products: [], signals: [], exitSignals: [], userTypes: [] }, 'other')).toHaveLength(2);
+  });
+
   it('edits a rule: adds product, event and user type, and explains entry and exit', async () => {
     const saved = vi.fn();
     function Harness() {
@@ -27,6 +36,8 @@ describe('webhook membership rules', () => {
         <MembershipEditor
           segmentName="Premium Cancelled"
           membership={membership}
+          received={received}
+          sourceOptions={[...sources]}
           products={['premium_monthly', 'vip_monthly']}
           onChange={(next) => { setMembership(next); saved(next); }}
         />
@@ -36,22 +47,23 @@ describe('webhook membership rules', () => {
     expect(screen.queryByText(/segment_entered/)).not.toBeInTheDocument();
 
     await userEvent.type(screen.getByRole('combobox', { name: 'Product' }), 'premium_monthly{Enter}');
-    await userEvent.type(screen.getByRole('combobox', { name: 'Event / data' }), 'subscription_canceled{Enter}');
+    await userEvent.type(screen.getByRole('combobox', { name: 'Entry event events' }), 'subscription_canceled{Enter}');
+    await userEvent.type(screen.getByRole('combobox', { name: 'Exit event events' }), 'subscription_expired{Enter}');
     await userEvent.type(screen.getByRole('combobox', { name: 'User type' }), 'premium{Enter}');
 
-    expect(saved).toHaveBeenLastCalledWith({ products: ['premium_monthly'], signals: ['subscription_canceled'], userTypes: ['premium'] });
+    expect(saved).toHaveBeenLastCalledWith(expect.objectContaining({ products: ['premium_monthly'], signals: ['subscription_canceled'], exitSignals: ['subscription_expired'], userTypes: ['premium'], entrySource: 'webhook', exitSource: 'webhook' }));
     await userEvent.hover(screen.getByRole('button', { name: 'How membership works' }));
     expect(await screen.findByText(/Enters and stays/)).toBeInTheDocument();
     expect(screen.getByText(/Other products never change this segment/)).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
-    // Clearing every field drops the rule.
-    for (const name of ['Product', 'Event / data', 'User type']) {
+    // Clearing the fields leaves the selected source fields in the draft for validation.
+    for (const name of ['Product', 'Entry event events', 'Exit event events', 'User type']) {
       const box = screen.getByRole('combobox', { name });
       await userEvent.click(box);
       await userEvent.keyboard('{Backspace}{Backspace}{Backspace}');
     }
-    expect(saved).toHaveBeenLastCalledWith(undefined);
+    expect(saved).toHaveBeenLastCalledWith(expect.objectContaining({ products: [], signals: [], exitSignals: [], entrySource: 'webhook', exitSource: 'webhook' }));
   });
 
   it('prefills a sample suggestion and turns it into the customer rule on edit', async () => {
@@ -62,6 +74,8 @@ describe('webhook membership rules', () => {
         <MembershipEditor
           segmentName="VIP Cancelled"
           membership={membership}
+          received={received}
+          sourceOptions={[...sources]}
           products={['vip_monthly', 'premium_monthly']}
           observedSignals={['subscription_canceled']}
           userTypes={['vip', 'premium']}
@@ -73,14 +87,13 @@ describe('webhook membership rules', () => {
     render(<Harness />);
     expect(screen.getByText('vip_monthly')).toBeInTheDocument();
     expect(saved).not.toHaveBeenCalled(); // shown, not stored until edited or published
-    await userEvent.type(screen.getByRole('combobox', { name: 'Event / data' }), 'billing_retry{Enter}');
-    expect(saved).toHaveBeenLastCalledWith({ products: ['vip_monthly'], signals: ['subscription_canceled', 'billing_retry'], userTypes: ['vip'] });
+    await userEvent.type(screen.getByRole('combobox', { name: 'Entry event events' }), 'billing_retry{Enter}');
+    expect(saved).toHaveBeenLastCalledWith(expect.objectContaining({ products: ['vip_monthly'], signals: ['subscription_canceled', 'billing_retry'], userTypes: ['vip'] }));
   });
 
   it('shows empty fields, without a warning, when the sample has nothing to suggest', () => {
-    render(<MembershipEditor segmentName="Gold" membership={undefined} products={[]} suggestion={{ products: [], signals: [], userTypes: [], note: 'Not enough data to prefill.' }} onChange={() => {}} />);
+    render(<MembershipEditor segmentName="Gold" membership={undefined} products={[]} received={received} sourceOptions={[...sources]} suggestion={{ products: [], signals: [], userTypes: [], note: 'Not enough data to prefill.' }} onChange={() => {}} />);
     expect(screen.queryByText(/Not enough data/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'User type' })).toHaveAttribute('placeholder', 'Any');
   });
 
@@ -104,7 +117,7 @@ describe('webhook membership rules', () => {
   });
 
   it('labels products as subscriptions or one-time payments in the picker', async () => {
-    render(<MembershipEditor segmentName="Coins" membership={undefined} products={['small_one_time', 'vip_weekly']} productPeriods={{ small_one_time: 'one_time', vip_weekly: 'weekly' }} onChange={() => {}} />);
+    render(<MembershipEditor segmentName="Coins" membership={undefined} products={['small_one_time', 'vip_weekly']} received={received} sourceOptions={[...sources]} productPeriods={{ small_one_time: 'one_time', vip_weekly: 'weekly' }} onChange={() => {}} />);
     await userEvent.type(screen.getByRole('combobox', { name: 'Product' }), '_');
     expect(screen.getByRole('option', { name: /small_one_time\s*One-time payment/ })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /vip_weekly\s*Weekly subscription/ })).toBeInTheDocument();

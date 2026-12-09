@@ -1,40 +1,46 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 import { SourceEventsEditor, enableBlocker } from "@/components/integrations/SegmentMembership";
 
 vi.mock("@/components/i18n/LanguageProvider", () => ({ useTranslation: () => ({ language: "en", t: (k: string) => k }) }));
 
-const received = { web: ["page_viewed"], mobile: ["playlist_created", "purchase", "subscription_started"], webhook: [] };
-const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
+const sourceField = (side: string) => screen.getByLabelText(`Explorers ${side} source field`);
+const received = { web: ["page_viewed"], mobile: ["playlist_created", "purchase", "subscription_started"], webhook: ["account_deleted"] };
+const sources = ["web", "mobile", "webhook"] as const;
 
-describe("Web SDK / App SDK / Webhook event fields", () => {
-  it("offers subscription, purchase and custom SDK events exactly as received", () => {
-    render(<SourceEventsEditor segmentName="Explorers" membership={undefined} received={received} onChange={() => {}} />);
-    fireEvent.mouseDown(field("App SDK event"));
+function Harness({ onChange = () => {}, entrySuggestionsBySource = {} }: { onChange?: (membership: unknown) => void; entrySuggestionsBySource?: Record<string, string[]> }) {
+  const [membership, setMembership] = useState<any>();
+  return <SourceEventsEditor segmentName="Explorers" membership={membership} received={received} sourceOptions={[...sources]} entrySuggestionsBySource={entrySuggestionsBySource} onChange={(next) => { setMembership(next); onChange(next); }} />;
+}
+
+describe("segment event source mappings", () => {
+  it("lists only the chosen source's events plus its suggestions", async () => {
+    render(<Harness entrySuggestionsBySource={{ mobile: ["registration_started"] }} />);
+    fireEvent.mouseDown(sourceField("Entry event"));
+    await userEvent.click(screen.getByRole("option", { name: /App SDK/ }));
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Entry event events" }));
     const list = screen.getByRole("listbox");
-    for (const name of ["playlist_created", "purchase", "subscription_started"]) expect(within(list).getByText(name)).toBeTruthy();
+    for (const name of ["playlist_created", "purchase", "registration_started"]) expect(within(list).getByText(name)).toBeTruthy();
+    expect(within(list).queryByText("account_deleted")).toBeNull();
   });
 
-  it("locks the other sources once one has events, and records the source", () => {
+  it("stores separate entry and exit sources and selected events", async () => {
     const onChange = vi.fn();
-    const { rerender } = render(<SourceEventsEditor segmentName="E" membership={undefined} received={received} onChange={onChange} />);
-    fireEvent.mouseDown(field("App SDK event"));
-    fireEvent.click(within(screen.getByRole("listbox")).getByText("playlist_created"));
-    const picked = onChange.mock.calls.at(-1)![0];
-    expect(picked).toEqual({ products: [], signals: ["playlist_created"], userTypes: [], eventSource: "mobile" });
-    rerender(<SourceEventsEditor segmentName="E" membership={picked} received={received} onChange={onChange} />);
-    expect(field("Web SDK event").disabled).toBe(true);
-    expect(field("Webhook event").disabled).toBe(true);
-    expect(field("App SDK event").disabled).toBe(false);
+    render(<Harness onChange={onChange} />);
+    fireEvent.mouseDown(sourceField("Entry event"));
+    await userEvent.click(screen.getByRole("option", { name: /App SDK/ }));
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Entry event events" }));
+    await userEvent.click(await screen.findByText("playlist_created"));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ products: [], signals: ["playlist_created"], entrySource: "mobile" }));
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Exit event events" }));
+    await userEvent.click(await screen.findByText("account_deleted"));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ signals: ["playlist_created"], exitSignals: ["account_deleted"], entrySource: "mobile", exitSource: "webhook" }));
   });
 
-  it("shows an empty state when a source has sent nothing yet", () => {
-    render(<SourceEventsEditor segmentName="E" membership={undefined} received={received} onChange={() => {}} />);
-    expect(field("Webhook event").placeholder).toMatch(/Appears once events are received/);
-  });
-
-  it("an event rule needs only an event, never a product", () => {
-    expect(enableBlocker({ products: [], signals: ["playlist_created"], userTypes: [], eventSource: "mobile" }, null)).toBeNull();
-    expect(enableBlocker({ products: [], signals: [], userTypes: [], eventSource: "web" }, null)).not.toBeNull();
+  it("requires source and at least one event on both sides for a new Other rule", () => {
+    expect(enableBlocker({ products: [], signals: ["registration_started"], exitSignals: ["account_deleted"], userTypes: [], entrySource: "mobile", exitSource: "webhook" }, null, false, "other")).toBeNull();
+    expect(enableBlocker({ products: [], signals: ["registration_started"], exitSignals: [], userTypes: [], entrySource: "mobile" }, null, false, "other")).toMatch(/exit event/);
   });
 });
