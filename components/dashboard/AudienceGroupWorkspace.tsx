@@ -197,12 +197,17 @@ export default function AudienceGroupWorkspace({
         surface: "users-audience-groups",
       }),
     enabled: Boolean(active?.id),
+    // Keep the client freshness window aligned with the backend's 45-second
+    // project/surface schema cache so new event and attribute options appear
+    // promptly after backend invalidation.
+    staleTime: 45_000,
+    gcTime: 30 * 60_000,
+    refetchOnWindowFocus: false,
   });
-  // Do not render cached schema data while the authoritative schema request
-  // is still fetching. Otherwise a newly deployed field registry can briefly
-  // show the previous picker, then replace it after the request completes.
-  const schemaLoading = schemaQuery.isPending || schemaQuery.isFetching;
-  const schema = schemaQuery.data && !schemaLoading
+  // Use cached schema immediately and refresh it in the background. This
+  // avoids blanking the condition picker whenever the cache becomes stale.
+  const schemaLoading = schemaQuery.isPending && !schemaQuery.data;
+  const schema = schemaQuery.data
     ? withAppNotificationTokenField(schemaQuery.data)
     : undefined;
   const queryClient = useQueryClient();

@@ -226,7 +226,7 @@ function RuleRow({ rule, schema, fields, allFields, journeyScope, autoOpen = fal
 }
 
 export default function AudienceGroupAiFlow({ projectId, sdkIntegrated, trackedEvents, onCancel, onCreated }: Props) {
-  const schemaQuery = useQuery({ queryKey: ['projects', projectId, 'audience-groups', 'schema', 'users-audience-groups'], queryFn: () => audienceGroupsApi.schema(projectId, { surface: 'users-audience-groups' }), staleTime: 30_000 });
+  const schemaQuery = useQuery({ queryKey: ['projects', 'audience-groups', projectId, 'schema', 'users-audience-groups'], queryFn: () => audienceGroupsApi.schema(projectId, { surface: 'users-audience-groups' }), staleTime: 45_000, gcTime: 30 * 60_000, refetchOnWindowFocus: false });
   const onboardingQuery = useQuery({ queryKey: ['projects', projectId, 'onboarding'], queryFn: () => onboardingApi.get(projectId), staleTime: 30_000 });
   const [goal, setGoal] = useState<Goal | null>(null);
   const [branch, setBranch] = useState('');
