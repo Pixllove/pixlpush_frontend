@@ -1143,7 +1143,7 @@ export function UsersSection() {
                 <Typography fontSize="var(--fs-12)" fontWeight={500}>
                   {row.name}
                 </Typography>
-                <Chip label={row.preset ? (german ? "VORDEFINIERT" : "PREDEFINED") : row.rules?.source === "server" ? (german ? "VOM WEBHOOK" : "FROM WEBHOOK") : row.rules?.source === "product" ? (german ? "ABO-REGELN" : "SUBSCRIPTION RULES") : (german ? "AUTO-LIFECYCLE" : "AUTO LIFECYCLE")} size="small" />
+                <Chip label={row.preset ? (german ? "STANDARD" : "DEFAULT") : (german ? "BENUTZERDEFINIERT" : "CUSTOM")} size="small" />
               </Stack>
               <Typography color="text.secondary" fontSize="var(--fs-12)">
                 {row.description ||

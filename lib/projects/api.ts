@@ -1001,6 +1001,7 @@ export type MembershipSuggestion = {
   segment: string;
   products: string[];
   signals: string[];
+  exitSignals?: string[];
   userTypes: string[];
   /** Users the webhook put in this segment (segment_entered) in the sample. */
   enteredUsers?: number;
