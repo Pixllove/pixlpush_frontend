@@ -42,6 +42,7 @@ import {
   appNotificationTokenFieldKey,
   appNotificationTokenFieldLabel,
   audienceEmptyOptionReason,
+  audienceConditionLabel,
   audienceOptionLabel,
   audiencePickerFields,
   isNotificationRecencyField,
@@ -846,7 +847,12 @@ function ConditionRow({
           {schema
             ? (field?.conditions ?? []).map((item) => (
                 <MenuItem key={item.key} value={item.key}>
-                  {localizedAudienceLabel(item.label, german)}
+                  {audienceConditionLabel(
+                    field ?? rule.filter,
+                    item.key,
+                    item.label,
+                    german,
+                  )}
                 </MenuItem>
               ))
             : fallbackOperators.map((item) => (

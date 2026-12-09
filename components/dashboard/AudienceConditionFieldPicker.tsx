@@ -44,6 +44,7 @@ import type { AudienceGroupSchemaField } from "@/types/project";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
 import {
   appNotificationTokenFieldKey,
+  audienceFieldLabel,
   audienceFieldTopic,
   isHiddenAudienceField,
   localizedAudienceLabel,
@@ -75,6 +76,19 @@ const categoryOrder = [
   "Account Details",
 ];
 
+const engagementFieldOrder = [
+  "emailAction",
+  "lastEmailNotification",
+  "mobilePushAction",
+  "lastMobilePushNotification",
+  "webPushAction",
+  "lastWebPushNotification",
+  "mobileEvent",
+  "lastMobileEvent",
+  "webEvent",
+  "lastWebEvent",
+];
+
 const iconByKey: Record<
   string,
   ComponentType<{ fontSize?: "small" | "inherit" | "large" | "medium" }>
@@ -90,10 +104,12 @@ const iconByKey: Record<
   webPushAction: TouchAppRounded,
   mobileAppUserEvents: EventAvailableRounded,
   webUserEvents: EventAvailableRounded,
-  lastMobileEvent: EventAvailableRounded,
-  lastWebEvent: EventAvailableRounded,
-  lastPerformedMobileEvent: EventAvailableRounded,
-  lastPerformedWebEvent: EventAvailableRounded,
+  mobileEvent: EventAvailableRounded,
+  webEvent: EventAvailableRounded,
+  lastMobileEvent: AccessTimeRounded,
+  lastWebEvent: AccessTimeRounded,
+  lastPerformedMobileEvent: AccessTimeRounded,
+  lastPerformedWebEvent: AccessTimeRounded,
   historicalJourneyAutomation: EventAvailableRounded,
   emailCampaign: AppsRounded,
   mobilePushCampaign: AppsRounded,
@@ -144,11 +160,21 @@ function groupedFields(
   return categoryOrder
     .map((label) => ({
       label: localizedAudienceLabel(label, german) ?? label,
-      fields: fields.filter(
-        (field) =>
-          groupLabel(field) ===
-          (localizedAudienceLabel(label, german) ?? label),
-      ),
+      fields: fields
+        .filter(
+          (field) =>
+            groupLabel(field) ===
+            (localizedAudienceLabel(label, german) ?? label),
+        )
+        .sort((left, right) => {
+          if (label !== "Engagement") return 0;
+          const leftIndex = engagementFieldOrder.indexOf(left.key);
+          const rightIndex = engagementFieldOrder.indexOf(right.key);
+          return (
+            (leftIndex < 0 ? Number.MAX_SAFE_INTEGER : leftIndex) -
+            (rightIndex < 0 ? Number.MAX_SAFE_INTEGER : rightIndex)
+          );
+        }),
     }))
     .filter((group) => group.fields.length > 0);
 }
@@ -302,7 +328,7 @@ export default function AudienceConditionFieldPicker({
                 ? "Filter werden geladen …"
                 : "Loading filters …"
               : selectedField
-              ? localizedAudienceLabel(selectedField.label, german)
+              ? audienceFieldLabel(selectedField, german)
               : german
                 ? "Filter auswählen"
                 : placeholder}
@@ -457,7 +483,7 @@ export default function AudienceConditionFieldPicker({
                       {fieldIcon(field)}
                     </ListItemIcon>
                     <ListItemText
-                      primary={localizedAudienceLabel(field.label, german)}
+                      primary={audienceFieldLabel(field, german)}
                       primaryTypographyProps={{
                         fontSize: "0.9rem",
                         noWrap: true,

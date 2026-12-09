@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AudienceGroupSchemaField } from '@/types/project';
-import { audienceFieldTopic, audienceOptionLabel, audiencePickerFields, groupAudienceFields, isNotificationRecencyField, isRuleComplete, notificationRecencyGermanSuffix, notificationRecencyPhrase, toBackendRules, withAppNotificationTokenField } from '@/components/dashboard/audienceGroupRules';
+import { audienceConditionLabel, audienceFieldTopic, audienceOptionLabel, audiencePickerFields, groupAudienceFields, isNotificationRecencyField, isRuleComplete, notificationRecencyGermanSuffix, notificationRecencyPhrase, toBackendRules, withAppNotificationTokenField } from '@/components/dashboard/audienceGroupRules';
 
 const field = (key: string, label: string, category: string, topic?: string, options: string[] = []): AudienceGroupSchemaField => ({
   key,
@@ -37,25 +37,41 @@ describe('audience condition topics and serialization', () => {
     expect(audiencePickerFields(fields, 'lastNotified').map(item => item.key)).toEqual(['email', 'lastNotified']);
   });
 
-  it('replaces broad event fields with channel-specific event recency fields', () => {
+  it('exposes channel event fields and event recency fields in engagement', () => {
     const fields = [
       field('email', 'Email', 'email'),
       field('performedEvent', 'Performed Event', 'event', 'engagement', ['purchase']),
       field('mobileAppUserEvents', 'Mobile App User Events', 'event', 'engagement', ['purchase']),
       field('webUserEvents', 'Web User Events', 'event', 'engagement', ['page_viewed']),
-      { key: 'lastMobileEvent', label: 'Mobile event', category: 'event', operators: ['exclude_in_last_days'], conditions: [{ key: 'exclude_in_last_days', label: 'Exclude users who performed a mobile event in the last X days', value: { type: 'integer' as const, min: 1, unit: 'days' } }] },
-      { key: 'lastWebEvent', label: 'Web event', category: 'event', operators: ['exclude_in_last_days'], conditions: [{ key: 'exclude_in_last_days', label: 'Exclude users who performed a web event in the last X days', value: { type: 'integer' as const, min: 1, unit: 'days' } }] },
+      field('mobileEvent', 'Mobile event', 'event', 'engagement', ['purchase']),
+      field('webEvent', 'Web event', 'event', 'engagement', ['page_viewed']),
+      { key: 'lastMobileEvent', label: 'Last performed Mobile event', category: 'event', operators: ['exclude_in_last_days'], conditions: [{ key: 'exclude_in_last_days', label: 'Exclude users who performed a mobile event in the last X days', value: { type: 'integer' as const, min: 1, unit: 'days' } }] },
+      { key: 'lastWebEvent', label: 'Last performed Web event', category: 'event', operators: ['exclude_in_last_days'], conditions: [{ key: 'exclude_in_last_days', label: 'Exclude users who performed a web event in the last X days', value: { type: 'integer' as const, min: 1, unit: 'days' } }] },
     ];
 
     expect(audiencePickerFields(fields).map(item => item.key)).toEqual([
       'email',
+      'mobileEvent',
+      'webEvent',
       'lastMobileEvent',
       'lastWebEvent',
     ]);
     expect(audienceFieldTopic(fields[4])).toBe('Engagement');
-    expect(isNotificationRecencyField(fields[4])).toBe(true);
-    expect(notificationRecencyPhrase(fields[4])).toBe('Exclude users who performed a mobile event in the last');
-    expect(notificationRecencyGermanSuffix(fields[5])).toBe('ein Web-Ereignis ausgeführt haben');
+    expect(isNotificationRecencyField(fields[4])).toBe(false);
+    expect(isNotificationRecencyField(fields[6])).toBe(true);
+    expect(notificationRecencyPhrase(fields[6])).toBe('Exclude users who performed a mobile event in the last');
+    expect(notificationRecencyGermanSuffix(fields[7])).toBe('ein Web-Ereignis ausgeführt haben');
+  });
+
+  it('uses the requested event operator labels without changing API operator keys', () => {
+    const mobile = field('mobileEvent', 'Mobile event', 'event', 'engagement', ['purchase']);
+    expect(['is_any_of', 'is_none_of', 'is', 'is_not'].map(key => audienceConditionLabel(mobile, key, key))).toEqual([
+      'Has performed one of',
+      'Has never performed one of',
+      'Has performed',
+      'Has never performed',
+    ]);
+    expect(audienceConditionLabel(mobile, 'is_any_of', 'Is any of', true)).toBe('Hat eines davon ausgeführt');
   });
 
   it('serializes multi-select event and campaign values as arrays', () => {

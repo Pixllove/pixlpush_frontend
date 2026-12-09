@@ -27,10 +27,10 @@ const germanAudienceLabels: Record<string, string> = {
   "Last Web Push Notification": "Letzte Web-Push-Benachrichtigung",
   "Mobile event": "Mobiles Ereignis",
   "Web event": "Web-Ereignis",
-  "Last Mobile Event": "Letztes mobiles Ereignis",
-  "Last Web Event": "Letztes Web-Ereignis",
-  "Last performed Mobile event": "Letztes mobiles Ereignis",
-  "Last performed Web event": "Letztes Web-Ereignis",
+  "Last Mobile Event": "Letztes ausgeführtes mobiles Ereignis",
+  "Last Web Event": "Letztes ausgeführtes Web-Ereignis",
+  "Last performed Mobile event": "Letztes ausgeführtes mobiles Ereignis",
+  "Last performed Web event": "Letztes ausgeführtes Web-Ereignis",
   "App Notification Token (FCM & APNs)":
     "App-Benachrichtigungstoken (FCM & APNs)",
   "App Notification": "App-Benachrichtigung",
@@ -79,6 +79,9 @@ const germanAudienceLabels: Record<string, string> = {
   "Is any of": "Ist eines von",
   "Is none of": "Ist keines von",
   "Has performed": "Hat ausgeführt",
+  "Has never performed": "Hat nie ausgeführt",
+  "Has performed one of": "Hat eines davon ausgeführt",
+  "Has never performed one of": "Hat keines davon ausgeführt",
   "Performed in the last 30 days": "In den letzten 30 Tagen ausgeführt",
   "Is currently in": "Befindet sich aktuell in",
   "Has entered": "Ist eingetreten in",
@@ -132,6 +135,33 @@ export function localizedAudienceLabel(
 
 export function localizedAudienceOption(value: string, german = false) {
   return localizedAudienceLabel(value, german) ?? value;
+}
+
+const eventOperatorLabels: Record<string, string> = {
+  is: "Has performed",
+  is_not: "Has never performed",
+  is_any_of: "Has performed one of",
+  is_none_of: "Has never performed one of",
+  has_performed: "Has performed",
+  has_never_performed: "Has never performed",
+  has_performed_one_of: "Has performed one of",
+  has_never_performed_one_of: "Has never performed one of",
+};
+
+/** Product-facing labels for the mobile/web event operator controls. */
+export function audienceConditionLabel(
+  fieldOrKey: AudienceGroupSchemaField | string | undefined,
+  conditionKey: string,
+  fallbackLabel: string,
+  german = false,
+) {
+  const fieldKey =
+    typeof fieldOrKey === "string" ? fieldOrKey : fieldOrKey?.key;
+  const label =
+    fieldKey === "mobileEvent" || fieldKey === "webEvent"
+      ? eventOperatorLabels[conditionKey] ?? fallbackLabel
+      : fallbackLabel;
+  return localizedAudienceLabel(label, german) ?? label;
 }
 
 /** Internal editor value for a journey rule scoped to every project journey. */
@@ -197,12 +227,12 @@ const notificationRecencyDefinitions: Record<
   },
   "mobile-event": {
     key: "lastMobileEvent",
-    label: "Mobile event",
+    label: "Last performed Mobile event",
     phrase: "Exclude users who performed a mobile event in the last",
   },
   "web-event": {
     key: "lastWebEvent",
-    label: "Web event",
+    label: "Last performed Web event",
     phrase: "Exclude users who performed a web event in the last",
   },
 };
@@ -273,6 +303,19 @@ export function isNotificationRecencyField(
 
 export function notificationRecencyLabel(channel: NotificationRecencyChannel) {
   return notificationRecencyDefinitions[channel].label;
+}
+
+/**
+ * Normalize the product-facing label for recency fields even when an older
+ * backend still returns the legacy "Mobile event"/"Web event" labels.
+ */
+export function audienceFieldLabel(
+  field: AudienceGroupSchemaField | undefined,
+  german = false,
+) {
+  const channel = notificationRecencyChannel(field);
+  const label = channel ? notificationRecencyLabel(channel) : field?.label;
+  return localizedAudienceLabel(label, german) ?? label ?? "";
 }
 
 export function notificationRecencyPhrase(
@@ -733,8 +776,10 @@ export function audienceEmptyOptionReason(
     case "performedEvent":
       return "No tracked product events are available in this project yet.";
     case "lastMobileEvent":
+    case "mobileEvent":
       return "No tracked iOS or Android events are available in this project yet.";
     case "lastWebEvent":
+    case "webEvent":
       return "No tracked web events are available in this project yet.";
     case "audienceGroup":
       return "No audience groups are available in this project yet.";
@@ -1071,5 +1116,5 @@ export function readableRule(rule: Rule, schema?: AudienceGroupSchema) {
     .filter(Boolean)
     .map(optionLabel)
     .join(", ");
-  return `${field?.label ?? rule.filter} ${condition?.label ?? rule.operator}${values ? ` ${values}` : ""}${rule.property ? ` (${rule.property})` : ""}`;
+  return `${audienceFieldLabel(field) || rule.filter} ${audienceConditionLabel(field, condition?.key ?? rule.operator, condition?.label ?? rule.operator)}${values ? ` ${values}` : ""}${rule.property ? ` (${rule.property})` : ""}`;
 }

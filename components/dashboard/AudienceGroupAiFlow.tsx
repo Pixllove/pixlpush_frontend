@@ -8,7 +8,7 @@ import { audienceGroupsApi, onboardingApi } from '@/lib/projects/api';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 import type { AudienceGroup, AudienceGroupSchema, AudienceGroupSchemaField } from '@/types/project';
 import AudienceConditionFieldPicker from './AudienceConditionFieldPicker';
-import { anyJourneyValue, appNotificationTokenFieldKey, audienceEmptyOptionReason, audienceFieldTopic, audienceOptionLabel, audiencePickerFields, incompleteRuleCount, isNotificationRecencyField, isRuleComplete, makeBlock, makeRule, notificationRecencyPhrase, readableRule, reactivationChannelsForProject, ruleHasInput, seedReactivationRules, toBackendRules, validRuleCount, withAppNotificationTokenField, type Block, type Rule } from './audienceGroupRules';
+import { anyJourneyValue, appNotificationTokenFieldKey, audienceConditionLabel, audienceEmptyOptionReason, audienceFieldTopic, audienceOptionLabel, audiencePickerFields, incompleteRuleCount, isNotificationRecencyField, isRuleComplete, makeBlock, makeRule, notificationRecencyPhrase, readableRule, reactivationChannelsForProject, ruleHasInput, seedReactivationRules, toBackendRules, validRuleCount, withAppNotificationTokenField, type Block, type Rule } from './audienceGroupRules';
 
 type Goal = 'behavior' | 'campaign' | 'event' | 'profile' | 'reactivation' | 'other';
 type ProfileCategory = 'reachability' | 'engagement' | 'groups' | 'automation' | 'account' | 'other';
@@ -74,9 +74,9 @@ function availableFieldsForCategory(schema: AudienceGroupSchema, category: Profi
 
 function ruleFields(schema: AudienceGroupSchema, goal: Goal, branch: string, profileCategory: ProfileCategory | null, sdkIntegrated = true) {
   const fields = audiencePickerFields(schema.fields).filter(field => !field.deprecated && fieldHasData(field) && (sdkIntegrated || !isLifecycleField(field)));
-  if (goal === 'event') return fields.filter(field => ['lastMobileEvent', 'lastWebEvent'].includes(field.key));
+  if (goal === 'event') return fields.filter(field => ['mobileEvent', 'lastMobileEvent', 'webEvent', 'lastWebEvent'].includes(field.key));
   if (goal === 'behavior') {
-    const keys = branch === 'events' ? ['lastMobileEvent', 'lastWebEvent'] : branch === 'lifecycle' ? ['currentLifecycleSegment', 'historicalLifecycleSegment'] : ['journeyAutomation', 'historicalJourneyAutomation'];
+    const keys = branch === 'events' ? ['mobileEvent', 'lastMobileEvent', 'webEvent', 'lastWebEvent'] : branch === 'lifecycle' ? ['currentLifecycleSegment', 'historicalLifecycleSegment'] : ['journeyAutomation', 'historicalJourneyAutomation'];
     return fields.filter(field => keys.includes(field.key));
   }
   if (goal === 'campaign') {
@@ -86,7 +86,7 @@ function ruleFields(schema: AudienceGroupSchema, goal: Goal, branch: string, pro
   }
   if (goal === 'profile' && profileCategory && profileCategory !== 'other') return fieldsForCategory(schema, profileCategory, sdkIntegrated).filter(fieldHasData);
   if (goal === 'reactivation') {
-    const keys = ['email', 'emailAvailable', 'emailAction', 'mobilePushAction', 'webPushAction', 'lastEmailNotification', 'lastMobilePushNotification', 'lastWebPushNotification', appNotificationTokenFieldKey, 'fcmToken', 'apnsToken', 'webPush', 'pushNotification', 'pushNotificationAction', 'lastMobileEvent', 'lastWebEvent', 'accountStatus'];
+    const keys = ['email', 'emailAvailable', 'emailAction', 'mobilePushAction', 'webPushAction', 'lastEmailNotification', 'lastMobilePushNotification', 'lastWebPushNotification', appNotificationTokenFieldKey, 'fcmToken', 'apnsToken', 'webPush', 'pushNotification', 'pushNotificationAction', 'mobileEvent', 'lastMobileEvent', 'webEvent', 'lastWebEvent', 'accountStatus'];
     const consent = fields.filter(field => /consent|opt.?in/i.test(`${field.key} ${field.label}`));
     return fields.filter(field => keys.includes(field.key) || ['email', 'push'].includes(field.category ?? '') || /(?:email|web.?push|mobile.?push|last.?email|last.?notified)/i.test(`${field.key} ${field.label}`) || consent.includes(field));
   }
@@ -100,7 +100,7 @@ function campaignSpecificField(schema: AudienceGroupSchema) {
 function fieldsForOther(schema: AudienceGroupSchema, description: string, sdkIntegrated = true) {
   const text = description.toLowerCase();
   const hints = [
-    { words: ['event', 'action', 'purchase', 'checkout'], keys: ['lastMobileEvent', 'lastWebEvent'] },
+    { words: ['event', 'action', 'purchase', 'checkout'], keys: ['mobileEvent', 'lastMobileEvent', 'webEvent', 'lastWebEvent'] },
     { words: ['email', 'opened', 'clicked', 'campaign'], keys: ['email', 'emailAction', 'lastEmailNotification'] },
     { words: ['push', 'notification'], keys: [appNotificationTokenFieldKey, 'webPush', 'mobilePushAction', 'webPushAction', 'pushNotification', 'pushNotificationAction', 'lastMobilePushNotification', 'lastWebPushNotification'] },
     { words: ['country', 'location', 'language', 'platform'], keys: ['country', 'region', 'language', 'platform'] },
@@ -210,7 +210,7 @@ function RuleRow({ rule, schema, fields, allFields, journeyScope, autoOpen = fal
     </Select>}
     {field && !isNotificationRecency && <Select size="small" displayEmpty value={rule.operator} inputProps={{ 'aria-label': 'Condition operator' }} onChange={event => onChange('operator', String(event.target.value))} disabled={hasCustomProperty && !rule.property} sx={{ minWidth: { md: 180 }, flex: 1 }}>
       <MenuItem value="">Choose an operator</MenuItem>
-      {field.conditions.map(item => <MenuItem key={item.key} value={item.key}>{item.label}</MenuItem>)}
+      {field.conditions.map(item => <MenuItem key={item.key} value={item.key}>{audienceConditionLabel(field, item.key, item.label)}</MenuItem>)}
     </Select>}
     {isNotificationRecency ? <Stack direction="row" alignItems="center" gap={0.7} sx={{ flex: 1, minWidth: 0, flexWrap: { xs: 'wrap', md: 'nowrap' } }}><Typography component="span" whiteSpace="nowrap">{notificationRecencyPhrase(field)}</Typography><TextField size="small" type="number" inputProps={{ min: 1, step: 1, inputMode: 'numeric', 'aria-label': `${field?.label ?? 'Notification'} days` }} value={rule.value} onChange={event => onChange('value', event.target.value)} onBlur={() => trackNamedWebsiteEvent('home_audience_group_condition_value_completed', { input_kind: 'integer', result: rule.value.trim() ? 'filled' : 'empty' })} error={Boolean(rule.value) && !/^[1-9]\d*$/.test(rule.value.trim())} sx={{ width: 82, flex: '0 0 82px' }} /><Typography component="span" whiteSpace="nowrap">days</Typography></Stack> : isAnyJourney ? <Box sx={{ flex: 1, minWidth: { md: 190 }, px: 1.4, py: .85, border: '1px solid', borderColor: 'divider', borderRadius: 1, color: 'text.secondary' }}>Any journey</Box> : condition && valueType !== 'none' && (options.length ? <Select size="small" displayEmpty multiple={Boolean(condition.value.multiple)} value={selected} inputProps={{ 'aria-label': 'Condition value' }} onChange={event => {
       const value = Array.isArray(event.target.value) ? event.target.value : [event.target.value];
@@ -244,7 +244,7 @@ export default function AudienceGroupAiFlow({ projectId, sdkIntegrated, trackedE
   const reviewSuggestionsAppliedRef = useRef(false);
   const schema = schemaQuery.data ? withAppNotificationTokenField(schemaQuery.data) : undefined;
   const eventFields = schema?.fields.filter(field =>
-    ['performedEvent', 'mobileAppUserEvents', 'webUserEvents', 'lastMobileEvent', 'lastWebEvent'].includes(field.key),
+    ['performedEvent', 'mobileAppUserEvents', 'webUserEvents', 'mobileEvent', 'lastMobileEvent', 'webEvent', 'lastWebEvent'].includes(field.key),
   ) ?? [];
   const trackedSchemaEvents = trackedEvents.filter(event =>
     eventFields.some(field => field.conditions.some(condition => condition.value.options?.some(option => option.key === event))),
