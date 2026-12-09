@@ -732,6 +732,7 @@ export default function WebhookMapping({
   const discard = () => {
     suppressAutoMapping.current = true;
     setAutoMappedSegments(new Set());
+    setClearedSides(new Set());
     setTouched(false);
     setResetToken((value) => value + 1);
   };
@@ -835,6 +836,28 @@ export default function WebhookMapping({
     return predefined ?? (hasRuleSuggestion(segment.sourceName) ? segment.sourceName : undefined);
   };
   const segmentDataReady = receivedEvents.isSuccess && !sample.isLoading;
+  // Rows the customer tried to turn on while rules were missing: only these show why they can't be on.
+  const [triedOn, setTriedOn] = useState<Set<string>>(new Set());
+  // Sides the customer emptied on purpose ("name:enter" / "name:exit"): never refilled with suggestions.
+  const [clearedSides, setClearedSides] = useState<Set<string>>(new Set());
+  const changeMembership = (sourceName: string, membership: Membership | undefined) => {
+    // Editing rules turns a row off quietly when it becomes incomplete; the warning only follows a turn-on attempt.
+    setTriedOn((current) => {
+      if (!current.has(sourceName)) return current;
+      const next = new Set(current);
+      next.delete(sourceName);
+      return next;
+    });
+    setClearedSides((current) => {
+      const next = new Set(current);
+      for (const [side, events] of [["enter", membership?.signals], ["exit", membership?.exitSignals]] as const) {
+        if (events && events.length === 0) next.add(`${sourceName}:${side}`);
+        else next.delete(`${sourceName}:${side}`);
+      }
+      return next;
+    });
+    updateSegment(sourceName, { membership });
+  };
   /**
    * Suggested events for one side when it is empty, so every imported segment has entry and exit events.
    * Webhook: the purpose's events, else the server's own segment events (Other) or, for Purchase, the
@@ -871,8 +894,8 @@ export default function WebhookMapping({
       source === "webhook" ? events.filter((event) => event.startsWith("segment_") || eventCatalog.webhook.includes(event)) : events;
     const savedEntry = sentOnly(base.signals, entrySource);
     const savedExit = sentOnly(base.exitSignals ?? [], exitSource);
-    const signals = savedEntry.length ? savedEntry : sideSuggestions(filled, kind, entrySource, "enter", []);
-    const exitSignals = savedExit.length ? savedExit : sideSuggestions(filled, kind, exitSource, "exit", signals);
+    const signals = savedEntry.length || clearedSides.has(`${segment.sourceName}:enter`) ? savedEntry : sideSuggestions(filled, kind, entrySource, "enter", []);
+    const exitSignals = savedExit.length || clearedSides.has(`${segment.sourceName}:exit`) ? savedExit : sideSuggestions(filled, kind, exitSource, "exit", signals);
     if (!m && !signals.length && !exitSignals.length) return filled;
     return { ...filled, segmentType: kind, membership: { ...base, signals, exitSignals, entrySource, exitSource, eventSource: undefined } };
   };
@@ -929,7 +952,7 @@ export default function WebhookMapping({
   // 3.2 membership rules: one rule set per lifecycle segment. Every product is processed automatically.
   const segmentProblems = allSegments
     .map(withSuggestion)
-    .filter((segment) => segment.segmentType !== undefined || (segment.enabled !== false && segment.membership && !blockerOf(segment)))
+    .filter((segment) => (segment.enabled !== false && !blockerOf(segment) && (segment.segmentType !== undefined || segment.membership)) || triedOn.has(segment.sourceName))
     .flatMap((segment) => {
       const issues = membershipIssues(segment.membership, segment.segmentType);
       if (!segment.lifecycle) issues.unshift("Choose a PixlPush lifecycle segment.");
@@ -1582,7 +1605,7 @@ export default function WebhookMapping({
                 >
                   {segment.sourceName}
                 </Typography>
-                {blocker && (
+                {blocker && triedOn.has(segment.sourceName) && (
                   <Typography variant="caption" color="warning.main" sx={{ display: "flex", gap: 0.5, mt: 0.5 }}>
                     <WarningAmberRounded sx={{ fontSize: 14, mt: "2px" }} />
                     {`${tr("Off until this is fixed:", "Aus, bis das behoben ist:")} ${blocker}`}
@@ -1622,7 +1645,7 @@ export default function WebhookMapping({
                     entrySuggestionsBySource={sourceEventSuggestions("enter")}
                     exitSuggestionsBySource={sourceEventSuggestions("exit")}
                     disabled={!canEdit || busy}
-                    onChange={(membership) => updateSegment(segment.sourceName, { membership })}
+                    onChange={(membership) => changeMembership(segment.sourceName, membership)}
                   />
                 </Box>
               ) : (
@@ -1642,7 +1665,7 @@ export default function WebhookMapping({
                 entrySuggestionsBySource={sourceEventSuggestions("enter")}
                 exitSuggestionsBySource={sourceEventSuggestions("exit")}
                 disabled={!canEdit || busy}
-                onChange={(membership) => updateSegment(segment.sourceName, { membership })}
+                onChange={(membership) => changeMembership(segment.sourceName, membership)}
               />
               </Box>
               )}
@@ -1655,8 +1678,13 @@ export default function WebhookMapping({
                     sx={webhookSwitchSx}
                     checked={enabled}
                     // Turning off always works; turning on needs real webhook data (see enableBlocker).
-                    disabled={!canEdit || busy || !!blocker}
-                    onChange={(_, on) =>
+                    disabled={!canEdit || busy}
+                    onChange={(_, on) => {
+                      // Missing entry or exit events: stay off and say why (only after this attempt).
+                      if (on && blocker) {
+                        setTriedOn((current) => new Set(current).add(segment.sourceName));
+                        return;
+                      }
                       updateSegment(segment.sourceName, {
                         enabled: on,
                         // Turning a segment on: a row with prefilled membership rules gets its own
@@ -1669,8 +1697,8 @@ export default function WebhookMapping({
                               ? { lifecycle: suggested }
                               : {}
                           : {}),
-                      })
-                    }
+                      });
+                    }}
                   />
                 }
                 label={enabled ? tr("Enabled", "Aktiviert") : tr("Disabled", "Deaktiviert")}
@@ -1917,7 +1945,7 @@ export default function WebhookMapping({
         </Stack>
       </Card>
 
-      {canEdit && unsaved && !reviewVisible && (
+      {canEdit && unsaved && (
         <Paper
           elevation={0}
           square
