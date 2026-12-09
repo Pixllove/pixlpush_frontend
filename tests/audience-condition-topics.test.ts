@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AudienceGroupSchemaField } from '@/types/project';
-import { audienceConditionLabel, audienceFieldTopic, audienceOptionLabel, audiencePickerFields, groupAudienceFields, isNotificationRecencyField, isRuleComplete, notificationRecencyGermanSuffix, notificationRecencyPhrase, toBackendRules, withAppNotificationTokenField } from '@/components/dashboard/audienceGroupRules';
+import { audienceConditionLabel, audienceFieldTopic, audienceOptionLabel, audiencePickerFields, groupAudienceFields, isNotificationRecencyField, isRuleComplete, localizedAudienceLabel, notificationRecencyGermanSuffix, notificationRecencyPhrase, toBackendRules, withAppNotificationTokenField } from '@/components/dashboard/audienceGroupRules';
 
 const field = (key: string, label: string, category: string, topic?: string, options: string[] = []): AudienceGroupSchemaField => ({
   key,
@@ -72,6 +72,12 @@ describe('audience condition topics and serialization', () => {
       'Has never performed',
     ]);
     expect(audienceConditionLabel(mobile, 'is_any_of', 'Is any of', true)).toBe('Hat eines davon ausgeführt');
+  });
+
+  it('translates account field labels used by the picker', () => {
+    expect(localizedAudienceLabel('Platform', true)).toBe('Plattform');
+    expect(localizedAudienceLabel('Imported In', true)).toBe('Importiert in');
+    expect(localizedAudienceLabel('Created At', true)).toBe('Erstellt am');
   });
 
   it('serializes multi-select event and campaign values as arrays', () => {

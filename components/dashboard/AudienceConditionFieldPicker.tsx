@@ -621,7 +621,7 @@ export default function AudienceConditionFieldPicker({
                       {fieldIcon(field)}
                     </ListItemIcon>
                     <ListItemText
-                      primary={localizedAudienceLabel(field.label, german)}
+                      primary={audienceFieldLabel(field, german)}
                       primaryTypographyProps={{
                         fontSize: "0.9rem",
                         noWrap: true,
