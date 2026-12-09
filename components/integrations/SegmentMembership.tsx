@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
 import { CheckRounded, CloseRounded, EditRounded, ExpandMoreRounded, InfoOutlined } from "@mui/icons-material";
 import {
@@ -8,6 +8,7 @@ import {
   Autocomplete,
   Box,
   Button,
+  Checkbox,
   Chip,
   IconButton,
   MenuItem,
@@ -92,6 +93,25 @@ export const MEMBERSHIP_SIGNALS: {
   { value: "refunded", state: "refunded", kind: "state" },
   { value: "revoked", state: "revoked", kind: "state" },
 ];
+/** Other spellings the backend also accepts; listed only when the webhook really sent them. */
+const SPELLING_ALIAS = new Set(["trial_cancelled", "subscription_cancelled", "trial_billing_retry_entered", "subscription_billing_retry_entered"]);
+/** Where users go next from each subscription state: the exit side of a purchase rule. */
+const NEXT_STATES: Record<string, string[]> = {
+  active: ["cancellation_scheduled", "expired", "refunded"],
+  restored: ["cancellation_scheduled", "expired", "refunded"],
+  cancellation_scheduled: ["restored", "expired", "refunded"],
+  billing_retry: ["active", "expired"],
+  trialing: ["active", "cancellation_scheduled", "expired"],
+  expired: ["active"],
+  refunded: ["active"],
+};
+/** Suggested exit events for purchase entry events: the events that move users to a next state. */
+export function purchaseExitSuggestions(entry: string[]): string[] {
+  const states = new Set(entry.flatMap((signal) => NEXT_STATES[SIGNAL.get(signal)?.state ?? ""] ?? []));
+  return MEMBERSHIP_SIGNALS
+    .filter((item) => states.has(item.state) && !SPELLING_ALIAS.has(item.value) && !entry.includes(item.value))
+    .map((item) => item.value);
+}
 const SIGNAL = new Map(MEMBERSHIP_SIGNALS.map((item) => [item.value, item]));
 
 const PERIOD_LABEL: Record<string, string> = {
@@ -226,7 +246,7 @@ const ruleGridSx = {
   gridTemplateColumns: "minmax(0, 1fr)",
   alignItems: "start",
   minWidth: 0,
-  [WIDE]: { gridTemplateColumns: "86px minmax(200px, 0.8fr) minmax(0, 1.3fr)", columnGap: 1.5 },
+  [WIDE]: { gridTemplateColumns: "86px 172px minmax(0, 1fr)", columnGap: 1.5 },
 } as const;
 const ruleLabelSx = { fontSize: 13, fontWeight: 700, lineHeight: 1.25, minWidth: 0, [WIDE]: { pt: "8px" } } as const;
 
@@ -242,7 +262,7 @@ function RuleRow({ label, children }: { label: React.ReactNode; children: React.
 
 
 function RecommendedBadge({ de }: { de: boolean }) {
-  return <Chip size="small" label={de ? "Empfohlen" : "Recommended"} sx={{ height: 18, flexShrink: 0, fontSize: 10, fontWeight: 500, bgcolor: "rgba(124, 58, 237, 0.12)", color: "primary.main", "& .MuiChip-label": { px: 0.75 } }} />;
+  return <Chip size="small" label={de ? "Empfohlen" : "Recommended"} sx={{ height: 18, flexShrink: 0, fontSize: 10, fontWeight: 500, bgcolor: "rgba(124, 58, 237, 0.12)", color: "primary.main", "& .MuiChip-label": { px: 0.5 } }} />;
 }
 
 /** One independently sourced event rule: data source, then events from it, with suggestions. */
@@ -256,10 +276,19 @@ export function MembershipEventField({
   sourceOptions,
   suggestions = [],
   suggestionsBySource,
+  extraOptions = [],
+  receivedReady = true,
   disabled,
   onSourceChange,
   onValuesChange,
+  onPrefill,
 }: {
+  /** Prefill goes here when given (a pending change, merged into the latest state), else to onValuesChange. */
+  onPrefill?: (events: string[]) => void;
+  /** False while received events load: nothing is marked inactive until they arrive. */
+  receivedReady?: boolean;
+  /** Known events offered in the list without counting as received (e.g. standard billing events). */
+  extraOptions?: string[];
   segmentName: string;
   label: string;
   side: "entry" | "exit";
@@ -278,8 +307,15 @@ export function MembershipEventField({
   const sources = SOURCE_FIELDS.map(([value]) => value).filter((value) => sourceOptions.includes(value));
   const sourceEvents = source ? received[source] ?? [] : [];
   const sourceSuggestions = [...new Set(sourceSuggestionsFor(source, suggestions, suggestionsBySource))];
-  const options = [...new Set([...sourceSuggestions, ...[...sourceEvents].sort(), ...values])];
+  const options = [...new Set([...sourceSuggestions, ...[...sourceEvents].sort(), ...(source === "webhook" ? extraOptions : []), ...values])];
   const caption = (text: string) => <Typography component="div" sx={{ fontSize: 12, fontWeight: 600, mb: 0.5 }}>{text}</Typography>;
+  // Every segment needs entry and exit events: an empty side starts with its suggestions, once, so clearing sticks.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (prefilled.current || disabled || !source || values.length || !sourceSuggestions.length) return;
+    prefilled.current = true;
+    (onPrefill ?? onValuesChange)(sourceSuggestions);
+  }, [source, values.length, sourceSuggestions.join(","), disabled]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Box sx={ruleGridSx} data-side={side}>
       <Typography component="div" sx={{ ...ruleLabelSx, [WIDE]: { pt: "26px" } }}>{label}</Typography>
@@ -299,7 +335,7 @@ export function MembershipEventField({
               : <Typography component="span" color="text.secondary" sx={{ fontSize: 13 }}>{de ? "Quelle auswählen" : "Select a source"}</Typography>,
           }}
           inputProps={{ "aria-label": `${segmentName} ${label} source field` }}
-          sx={{ "& .MuiSelect-select": { fontSize: 13, py: "7px" } }}
+          sx={{ "& .MuiSelect-select": { fontSize: 13, py: "7px", pl: "10px", pr: "26px !important" }, "& .MuiSelect-icon": { right: 4 } }}
         >
           {sources.map((item) => (
             <MenuItem key={item} value={item} sx={{ gap: 0.75, fontSize: 13, "&.Mui-selected": { bgcolor: "rgba(124, 58, 237, 0.08)" } }}>
@@ -319,24 +355,9 @@ export function MembershipEventField({
           options={options}
           disabled={disabled || !source}
           placeholder={source ? (de ? "Ereignisse auswählen" : "Choose events") : (de ? "Zuerst eine Quelle auswählen" : "Choose a source first")}
+          inactive={receivedReady ? (event) => !sourceEvents.includes(event) : undefined}
           onChange={onValuesChange}
         />
-        {source && sourceSuggestions.some((event) => !values.includes(event)) && (
-          <Stack direction="row" gap={0.5} alignItems="center" flexWrap="wrap" sx={{ mt: 0.75 }}>
-            <Typography sx={{ fontSize: 12, color: "text.secondary", mr: 0.25 }}>{de ? "Vorgeschlagene Ereignisse" : "Suggested events"}:</Typography>
-            {sourceSuggestions.filter((event) => !values.includes(event)).map((event) => (
-              <Chip
-                key={event}
-                size="small"
-                variant="outlined"
-                clickable={!disabled}
-                label={event}
-                onClick={disabled ? undefined : () => onValuesChange([...new Set([...values, event])])}
-                sx={{ maxWidth: "100%", height: 24, fontSize: 12, borderRadius: 1.5 }}
-              />
-            ))}
-          </Stack>
-        )}
       </Box>
     </Box>
   );
@@ -362,7 +383,12 @@ export function SourceEventsEditor({
   exitSuggestionsBySource,
   disabled,
   onChange,
+  receivedReady,
+  onPrefill,
 }: {
+  /** Merge a prefilled side into the latest membership (see MembershipEventField). */
+  onPrefill?: (patch: Partial<Membership>) => void;
+  receivedReady?: boolean;
   segmentName: string;
   membership: Membership | undefined;
   received: Record<EventSource, string[]>;
@@ -388,6 +414,7 @@ export function SourceEventsEditor({
   return (
     <Stack gap={1.5} sx={rulesCardSx} aria-label={`${segmentName} membership rules`}>
       <MembershipEventField
+        receivedReady={receivedReady}
         segmentName={segmentName}
         label="Entry event"
         side="entry"
@@ -400,8 +427,10 @@ export function SourceEventsEditor({
         disabled={disabled}
         onSourceChange={(entrySource) => update({ entrySource, eventSource: undefined, signals: [] })}
         onValuesChange={(signals) => update({ signals, entrySource, eventSource: undefined })}
+        onPrefill={onPrefill && ((signals) => onPrefill({ signals, entrySource }))}
       />
       <MembershipEventField
+        receivedReady={receivedReady}
         segmentName={segmentName}
         label="Exit event"
         side="exit"
@@ -414,6 +443,7 @@ export function SourceEventsEditor({
         disabled={disabled}
         onSourceChange={(exitSource) => update({ exitSource, exitSignals: [] })}
         onValuesChange={(exitSignals) => update({ exitSignals, exitSource })}
+        onPrefill={onPrefill && ((exitSignals) => onPrefill({ exitSignals, exitSource }))}
       />
     </Stack>
   );
@@ -429,6 +459,12 @@ const rulesCardSx = {
 const chipSx = {
   bgcolor: "var(--pp-primary-soft, rgba(91, 33, 182, 0.08))",
   fontFamily: "var(--pp-mono)",
+  // One line, compact, so full event names fit; "…" only as a last resort, with the name on hover.
+  height: 22,
+  fontSize: 11,
+  maxWidth: "100%",
+  "& .MuiChip-label": { px: 0.75 },
+  "& .MuiChip-deleteIcon": { fontSize: 16, mr: 0.5 },
 } as const;
 
 function ChipField({
@@ -441,9 +477,12 @@ function ChipField({
   describe,
   showLabel = true,
   labelNode,
+  inactive,
   onChange,
 }: {
   labelNode?: React.ReactNode;
+  /** Events the source has not sent yet: shown greyed and dashed. */
+  inactive?: (option: string) => boolean;
   /** Optional hint after an option, e.g. "Monthly" or "One-time". */
   describe?: (option: string) => string | null | undefined;
   showLabel?: boolean;
@@ -475,7 +514,7 @@ function ChipField({
         options={options}
         value={value}
         disabled={disabled}
-        filterSelectedOptions
+        disableCloseOnSelect
         limitTags={2}
         getLimitTagsText={(more) => `+${more}`}
         onChange={(_, next) =>
@@ -483,13 +522,15 @@ function ChipField({
             ...new Set(next.map((item) => item.trim()).filter(Boolean)),
           ])
         }
-        renderOption={(props, option) => {
+        renderOption={(props, option, { selected }) => {
           const { key, ...rest } = props as typeof props & { key: string };
           const hint = describe?.(option);
           return (
             <li key={key} {...rest}>
-              {option}
+              <Checkbox size="small" checked={selected} sx={{ p: 0.5, mr: 1 }} />
+              <Box component="span" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{option}</Box>
               {hint ? <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>{hint}</Typography> : null}
+              {inactive?.(option) && <Chip size="small" variant="outlined" label="Inactive" sx={{ ml: "auto", pl: 0, flexShrink: 0, height: 18, fontSize: 10, color: "text.secondary", "& .MuiChip-label": { px: 0.75 } }} />}
             </li>
           );
         }}
@@ -500,8 +541,9 @@ function ChipField({
               <Chip
                 key={key}
                 size="small"
-                label={item}
-                sx={chipSx}
+                label={inactive?.(item) ? `${item} · inactive` : item}
+                title={inactive?.(item) ? `${item}: not received from this source yet` : item}
+                sx={inactive?.(item) ? { ...chipSx, bgcolor: "transparent", color: "text.secondary", border: "1px dashed", borderColor: "divider" } : chipSx}
                 {...props}
               />
             );
@@ -524,6 +566,9 @@ function ChipField({
         slotProps={{
           clearIndicator: { sx: { mr: 0.25, p: 0.25, color: "text.secondary" } },
           popupIndicator: { sx: { p: 0.25, color: "text.secondary" } },
+          // Same look as an MUI Select menu: raised paper, dense items.
+          paper: { elevation: 0, sx: { mt: 0.5, boxShadow: "none", borderRadius: 2, border: "1px solid", borderColor: "divider" } },
+          listbox: { sx: { p: 0.5, maxHeight: 300, "& .MuiAutocomplete-option": { fontSize: 13, minHeight: 36, px: "8px !important", borderRadius: 1.5, fontFamily: "var(--pp-mono)" }, '& .MuiAutocomplete-option[aria-selected="true"]': { bgcolor: "rgba(124, 58, 237, 0.08)" } } },
         }}
       />
   );
@@ -548,7 +593,12 @@ export function MembershipEditor({
   exitSuggestionsBySource,
   disabled,
   onChange,
+  receivedReady,
+  onPrefill,
 }: {
+  /** Merge a prefilled side into the latest membership (see MembershipEventField). */
+  onPrefill?: (patch: Partial<Membership>) => void;
+  receivedReady?: boolean;
   segmentName: string;
   membership: Membership | undefined;
   segmentType?: SegmentType;
@@ -599,7 +649,7 @@ export function MembershipEditor({
   const signalOptions = [
     ...observedSignals.filter((value) => SIGNAL.has(value)),
     ...MEMBERSHIP_SIGNALS.map((item) => item.value).filter(
-      (value) => !observedSignals.includes(value),
+      (value) => !observedSignals.includes(value) && !SPELLING_ALIAS.has(value),
     ),
   ];
   return (
@@ -656,32 +706,38 @@ export function MembershipEditor({
         onChange={(next) => update({ ...rule, products: next })}
       />
       <MembershipEventField
+        receivedReady={receivedReady}
         segmentName={segmentName}
         label={de ? "Eintrittsereignis" : "Entry event"}
         side="entry"
         source={rule.entrySource ?? rule.eventSource ?? "webhook"}
         values={rule.signals}
-        received={{ ...received, webhook: [...new Set([...received.webhook, ...signalOptions])] }}
+        received={received}
+        extraOptions={signalOptions}
         sourceOptions={sourceOptions}
         suggestions={entrySuggestions}
         suggestionsBySource={entrySuggestionsBySource}
         disabled={disabled}
         onSourceChange={(entrySource) => update({ ...rule, entrySource, eventSource: undefined, signals: [] })}
         onValuesChange={(signals) => update({ ...rule, signals })}
+        onPrefill={onPrefill && ((signals) => onPrefill({ ...rule, signals }))}
       />
       <MembershipEventField
+        receivedReady={receivedReady}
         segmentName={segmentName}
         label={de ? "Austrittsereignis" : "Exit event"}
         side="exit"
         source={rule.exitSource ?? rule.eventSource ?? "webhook"}
         values={rule.exitSignals ?? []}
-        received={{ ...received, webhook: [...new Set([...received.webhook, ...signalOptions])] }}
+        received={received}
+        extraOptions={signalOptions}
         sourceOptions={sourceOptions}
         suggestions={exitSuggestions}
         suggestionsBySource={exitSuggestionsBySource}
         disabled={disabled}
         onSourceChange={(exitSource) => update({ ...rule, exitSource, exitSignals: [] })}
         onValuesChange={(exitSignals) => update({ ...rule, exitSignals })}
+        onPrefill={onPrefill && ((exitSignals) => onPrefill({ exitSignals, exitSource: rule.exitSource ?? "webhook" }))}
       />
       {segmentType === "purchase" && <ChipField
         label={de ? "Benutzertyp" : "User type"}

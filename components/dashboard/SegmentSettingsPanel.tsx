@@ -1,9 +1,12 @@
-import { Box, Button, Chip, Stack, Typography } from "@mui/material";
+import { InfoOutlined, PersonAddAltOutlined, PersonRemoveOutlined } from "@mui/icons-material";
+import { Box, Button, Chip, Divider, Stack, Typography } from "@mui/material";
+import type { ReactNode } from "react";
 import SidePanel from "./SidePanel";
 import type { LifecycleSegment } from "@/types/project";
 
 type Rules = {
   source?: string;
+  platform?: string;
   enter?: string[];
   exit?: string[];
   products?: string[];
@@ -14,18 +17,58 @@ type Rules = {
   conditions?: { event: string }[];
 };
 
-function Row({ label, items, empty }: { label: string; items?: string[]; empty: string }) {
+const chipSx = { fontFamily: "var(--pp-mono)", bgcolor: "var(--pp-primary-soft, rgba(91, 33, 182, 0.08))" } as const;
+
+/** Read-only stand-in for a form field: chips (or a muted line) in a bordered box. */
+function ValueBox({ items, empty, children }: { items?: string[]; empty: string; children?: ReactNode }) {
   return (
-    <Box>
-      <Typography fontSize="var(--fs-12)" color="text.secondary" fontWeight={500} mb={0.6}>{label}</Typography>
-      {items?.length ? (
-        <Stack direction="row" flexWrap="wrap" gap={0.6}>
-          {items.map((item) => <Chip key={item} size="small" label={item} sx={{ fontFamily: "monospace" }} />)}
-        </Stack>
-      ) : (
-        <Typography fontSize="var(--fs-12)">{empty}</Typography>
-      )}
+    <Box sx={{ minHeight: 38, px: 1, py: 0.75, border: "1px solid", borderColor: "divider", borderRadius: 1.5, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.6, minWidth: 0 }}>
+      {children ?? (items?.length
+        ? items.map((item) => <Chip key={item} size="small" label={item} sx={{ ...chipSx, maxWidth: "100%", height: "auto", minHeight: 24, "& .MuiChip-label": { whiteSpace: "normal", overflowWrap: "anywhere", py: 0.25 } }} />)
+        : <Typography fontSize="var(--fs-12)" color="text.secondary">{empty}</Typography>)}
     </Box>
+  );
+}
+
+const caption = (text: string) => <Typography fontSize="var(--fs-12)" fontWeight={600} mb={0.5}>{text}</Typography>;
+
+function RecommendedTag({ label }: { label: string }) {
+  return <Chip size="small" label={label} sx={{ height: 18, fontSize: 10, fontWeight: 500, bgcolor: "rgba(124, 58, 237, 0.12)", color: "primary.main", "& .MuiChip-label": { px: 0.75 } }} />;
+}
+
+function EventRule({ side, title, detail, source, recommended, items, empty }: {
+  side: "entry" | "exit";
+  title: string;
+  detail: string;
+  source: string;
+  recommended?: string;
+  items?: string[];
+  empty: string;
+}) {
+  const Icon = side === "entry" ? PersonAddAltOutlined : PersonRemoveOutlined;
+  return (
+    <Stack gap={1.25}>
+      <Stack direction="row" gap={1.25} alignItems="center">
+        <Box sx={{ width: 40, height: 40, flexShrink: 0, borderRadius: 1.5, display: "grid", placeItems: "center", bgcolor: "#ece3fb", color: "primary.main" }}><Icon fontSize="small" /></Box>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography fontWeight={600} fontSize="var(--fs-13)">{title}</Typography>
+          <Typography fontSize="var(--fs-12)" color="text.secondary">{detail}</Typography>
+        </Box>
+      </Stack>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "minmax(190px, 0.7fr) minmax(0, 1.3fr)" }, gap: 1.25 }}>
+        <Box sx={{ minWidth: 0 }}>
+          {caption("Data source")}
+          <ValueBox items={[]} empty="">
+            <Typography fontSize="var(--fs-13)">{source}</Typography>
+            {recommended ? <RecommendedTag label={recommended} /> : null}
+          </ValueBox>
+        </Box>
+        <Box sx={{ minWidth: 0 }}>
+          {caption("Event")}
+          <ValueBox items={items} empty={empty} />
+        </Box>
+      </Box>
+    </Stack>
   );
 }
 
@@ -34,13 +77,27 @@ export default function SegmentSettingsPanel({ segment, german, onClose }: { seg
   const rules = (segment?.rules ?? {}) as Rules;
   const t = (en: string, de: string) => (german ? de : en);
   const none = t("None", "Keine");
-  const type = segment?.preset
-    ? t("Predefined", "Vordefiniert")
+  const origin = segment?.preset
+    ? t("Default", "Standard")
     : rules.source === "server"
       ? t("From webhook", "Vom Webhook")
       : rules.source === "product"
         ? t("Subscription rules", "Abo-Regeln")
         : t("Custom (events)", "Eigene (Ereignisse)");
+  // Purchase: rules on subscription data (products); everything else is an entry/exit event rule.
+  const purchase = rules.source === "product" || Boolean(rules.products?.length);
+  const source =
+    rules.source === "server" || rules.source === "product"
+      ? "Webhook"
+      : rules.source === "sdk"
+        ? rules.platform === "web" ? "Web SDK" : "App SDK"
+        : rules.source === "preset"
+          ? t("Webhook or SDK", "Webhook oder SDK")
+          : "SDK";
+  const recommended = source === "Webhook" ? t("Recommended", "Empfohlen") : undefined;
+  const enter = purchase ? rules.signals ?? rules.enter : rules.enter ?? rules.conditions?.map((c) => c.event);
+  const entryDetail = t("Events that add users to the segment.", "Ereignisse, die Nutzer zum Segment hinzufügen.");
+  const exitDetail = t("Events that remove users from the segment.", "Ereignisse, die Nutzer aus dem Segment entfernen.");
 
   return (
     <SidePanel
@@ -49,43 +106,64 @@ export default function SegmentSettingsPanel({ segment, german, onClose }: { seg
       eyebrow={t("Segment settings", "Segment-Einstellungen")}
       title={segment?.name ?? ""}
       closeLabel={t("Close panel", "Panel schließen")}
+      width={{ xs: "100%", sm: 600, md: 720 }}
       footer={<Button onClick={onClose}>{t("Close", "Schließen")}</Button>}
     >
-        <Stack gap={2}>
-          <Stack direction="row" gap={1} alignItems="center">
-            <Chip size="small" label={type} />
-            {segment?.status ? (
-              <Chip size="small" color={segment.status === "active" ? "success" : "default"} label={segment.status === "active" ? t("Active", "Aktiv") : t("Inactive", "Inaktiv")} />
-            ) : null}
-          </Stack>
-          {segment?.description ? <Typography fontSize="var(--fs-12)" color="text.secondary">{segment.description}</Typography> : null}
-
-          {rules.source === "product" ? (
-            <>
-              {rules.externalSegment ? <Row label={t("Webhook segment", "Webhook-Segment")} items={[rules.externalSegment]} empty={none} /> : null}
-              <Row label={t("Products", "Produkte")} items={rules.products} empty={none} />
-              <Row label={t("Events or states that add users", "Ereignisse oder Zustände, die Nutzer aufnehmen")} items={rules.signals} empty={none} />
-              <Row label={t("User types", "Nutzertypen")} items={rules.userTypes} empty={t("Any user type", "Jeder Nutzertyp")} />
-              <Typography fontSize="var(--fs-12)" color="text.secondary">
-                {t("Users leave as soon as their subscription state for these products is anything else, or their user type stops matching.", "Nutzer verlassen das Segment, sobald ihr Abo-Zustand für diese Produkte ein anderer ist oder der Nutzertyp nicht mehr passt.")}
-              </Typography>
-            </>
-          ) : rules.enter ? (
-            <>
-              <Row label={t("Events that add users", "Ereignisse, die Nutzer aufnehmen")} items={rules.enter} empty={none} />
-              <Row label={t("Events that remove users", "Ereignisse, die Nutzer entfernen")} items={rules.exit} empty={none} />
-              <Typography fontSize="var(--fs-12)" color="text.secondary">
-                {t("The most recent of these events decides.", "Das jeweils neueste dieser Ereignisse entscheidet.")}
-              </Typography>
-            </>
-          ) : (
-            <Row
-              label={rules.operator === "AND" ? t("User performed all of", "Nutzer hat alle ausgeführt") : t("User performed any of", "Nutzer hat eines ausgeführt")}
-              items={rules.conditions?.map((c) => c.event)}
-              empty={none}
-            />
-          )}
+      <Stack gap={2.25}>
+        <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
+          <Chip size="small" label={origin} />
+          {segment?.status ? (
+            <Chip size="small" color={segment.status === "active" ? "success" : "default"} label={segment.status === "active" ? t("Active", "Aktiv") : t("Inactive", "Inaktiv")} />
+          ) : null}
         </Stack>
+        {segment?.description ? <Typography fontSize="var(--fs-12)" color="text.secondary">{segment.description}</Typography> : null}
+
+        <Box>
+          {caption(t("Segment type", "Segmenttyp"))}
+          <ValueBox items={[]} empty="">
+            <Typography fontSize="var(--fs-13)">{purchase ? t("Purchase", "Kauf") : t("Other", "Sonstige")}</Typography>
+          </ValueBox>
+        </Box>
+
+        <Box sx={{ p: 2, border: "1px solid", borderColor: "divider", borderRadius: 3 }}>
+          <Typography fontWeight={600} mb={1.75}>{t("Membership rules", "Mitgliedschaftsregeln")}</Typography>
+          <Stack gap={2} divider={<Divider flexItem />}>
+            {purchase && (
+              <Box>
+                {caption(t("Product", "Produkt"))}
+                <ValueBox items={rules.products} empty={none} />
+              </Box>
+            )}
+            <EventRule side="entry" title={t("Entry event", "Eintrittsereignis")} detail={entryDetail} source={source} recommended={recommended} items={enter} empty={none} />
+            <EventRule
+              side="exit"
+              title={t("Exit event", "Austrittsereignis")}
+              detail={exitDetail}
+              source={source}
+              recommended={recommended}
+              items={rules.exit}
+              empty={purchase ? t("Any other subscription state", "Jeder andere Abo-Zustand") : none}
+            />
+            {purchase && (
+              <Box>
+                {caption(`${t("User type", "Nutzertyp")} ${t("(optional)", "(optional)")}`)}
+                <ValueBox items={rules.userTypes} empty={t("Any user type", "Jeder Nutzertyp")} />
+              </Box>
+            )}
+          </Stack>
+          <Stack direction="row" gap={1} alignItems="center" sx={{ mt: 2, px: 1.5, py: 1, borderRadius: 1.5, bgcolor: "#f6f1ff" }}>
+            <InfoOutlined sx={{ fontSize: 18, color: "primary.main" }} />
+            <Typography fontSize="var(--fs-12)">
+              {t("Entry events add users to the segment, and exit events remove users from it. The most recent of these events decides.", "Eintrittsereignisse fügen Nutzer hinzu, Austrittsereignisse entfernen sie. Das jeweils neueste Ereignis entscheidet.")}
+            </Typography>
+          </Stack>
+        </Box>
+        {rules.externalSegment ? (
+          <Typography fontSize="var(--fs-12)" color="text.secondary">
+            {t("Webhook segment", "Webhook-Segment")}: <Box component="span" sx={{ fontFamily: "var(--pp-mono)" }}>{rules.externalSegment}</Box>
+          </Typography>
+        ) : null}
+      </Stack>
     </SidePanel>
   );
 }

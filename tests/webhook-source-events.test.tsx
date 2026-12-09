@@ -22,8 +22,10 @@ describe("segment event source mappings", () => {
     await userEvent.click(screen.getByRole("option", { name: /App SDK/ }));
     fireEvent.mouseDown(screen.getByRole("combobox", { name: "Entry event events" }));
     const list = screen.getByRole("listbox");
-    for (const name of ["playlist_created", "purchase", "registration_started"]) expect(within(list).getByText(name)).toBeTruthy();
+    for (const name of ["playlist_created", "purchase"]) expect(within(list).getByText(name)).toBeTruthy();
     expect(within(list).queryByText("account_deleted")).toBeNull();
+    // The suggestion is prefilled, and marked inactive because App SDK has not sent it yet.
+    expect(screen.getByText("registration_started · inactive")).toBeTruthy();
   });
 
   it("stores separate entry and exit sources and selected events", async () => {

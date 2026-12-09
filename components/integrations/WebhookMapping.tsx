@@ -47,7 +47,7 @@ import {
   type MatchStatus,
   type SyncExternalSegment,
 } from "@/lib/projects/api";
-import { LifecyclePicker, MembershipEditor, SourceEventsEditor, enableBlocker, membershipIssues, type EventSource, type Membership, type SegmentType } from "./SegmentMembership";
+import { LifecyclePicker, MembershipEditor, SourceEventsEditor, enableBlocker, membershipIssues, purchaseExitSuggestions, type EventSource, type Membership, type SegmentType } from "./SegmentMembership";
 import {
   SEGMENT_PURPOSES,
   entryExitChoices,
@@ -166,7 +166,7 @@ const sourceKey = (value: string) =>
     .slice(0, 80) || "segment";
 /** PixlPush's built-in lifecycle segments a server segment can be associated with. */
 /** Segment type · external segment · PixlPush segment · membership rules · sync switch. */
-const segmentGrid = "minmax(124px, 0.7fr) minmax(190px, 0.85fr) minmax(230px, 1.2fr) minmax(0, 3fr) 64px";
+const segmentGrid = "minmax(124px, 0.7fr) minmax(190px, 0.85fr) minmax(230px, 1.2fr) minmax(0, 3fr)";
 /** Table cell on desktop (lg+); plain block inside the stacked card below lg. */
 const segmentCellSx = {
   minWidth: 0,
@@ -680,6 +680,24 @@ export default function WebhookMapping({
           ],
     ));
 
+  // Prefilled events: merged into the row's latest membership (entry and exit can prefill in the same
+  // render) and kept as a pending change, so the publish bar stays until it is published.
+  const prefillSegment = (sourceName: string, patch: Partial<Membership>) => {
+    setAutoMappedSegments((current) => new Set(current).add(sourceName));
+    setSegments((current) => {
+      const existing = current.find((item) => item.sourceName === sourceName);
+      const base = existing ?? allSegments.find((item) => item.sourceName === sourceName)!;
+      const membership = {
+        products: [], signals: [], exitSignals: [], userTypes: [],
+        ...(base.membership ?? withSuggestion(base).membership),
+        ...patch,
+      };
+      return existing
+        ? current.map((item) => (item.sourceName === sourceName ? { ...item, membership } : item))
+        : [...current, { ...base, membership }];
+    });
+  };
+
   const changeSegmentType = (segment: SegmentRule, nextType: SegmentType) => {
     const currentType = segment.segmentType ?? (segment.membership?.products.length ? "purchase" : "other");
     const currentMembership = segment.membership ?? { products: [], signals: [], exitSignals: [], userTypes: [] };
@@ -812,8 +830,10 @@ export default function WebhookMapping({
     const suggestion = suggestionFor(name);
     return Boolean(suggestion?.products.length && suggestion.signals.length);
   };
-  const eventSourceOptions = (Object.keys(receivedEvents.data ?? {}) as EventSource[])
-    .filter((source) => Array.isArray(receivedEvents.data?.[source]));
+  // Webhook is always a source here, so rows show it right away instead of "Select a source" while the catalog loads.
+  const eventSourceOptions = receivedEvents.data
+    ? (Object.keys(receivedEvents.data) as EventSource[]).filter((source) => Array.isArray(receivedEvents.data?.[source]))
+    : (["webhook"] as EventSource[]);
   const eventsForSource = (source: EventSource) => [...new Set([
     ...(receivedEvents.data?.[source] ?? []),
     ...(source === "webhook" ? [...(sample.data?.events ?? []), ...(sample.data?.billingEvents ?? [])] : []),
@@ -857,7 +877,15 @@ export default function WebhookMapping({
     }
     return predefined ?? (hasRuleSuggestion(segment.sourceName) ? segment.sourceName : undefined);
   };
+  // The editors show Webhook when a side has no saved source; validation and publish must use the same
+  // default, or a filled row reads "Choose at least one entry event" (and the backend rejects it).
   const withSuggestion = (segment: SegmentRule): SegmentRule => {
+    const filled = suggestRule(segment);
+    const m = filled.membership;
+    if (!m || filled.segmentType === undefined) return filled;
+    return { ...filled, membership: { ...m, entrySource: m.entrySource ?? m.eventSource ?? "webhook", exitSource: m.exitSource ?? m.eventSource ?? "webhook" } };
+  };
+  const suggestRule = (segment: SegmentRule): SegmentRule => {
     const suggestion = suggestionFor(segment.sourceName);
     segment = { ...segment, lifecycle: lifecycleOf(segment) };
     if (segment.enabled === false) return segment;
@@ -1461,7 +1489,7 @@ export default function WebhookMapping({
               bgcolor: "var(--pp-primary-soft, rgba(91, 33, 182, 0.06))",
             }}
           >
-            {[tr("Segment type", "Segmenttyp"), tr("External segment", "Externes Segment"), tr("PixlPush lifecycle segment", "PixlPush-Lifecycle-Segment"), tr("Membership rules", "Mitgliedschaftsregeln"), ""].map((label) => (
+            {[tr("Segment type", "Segmenttyp"), tr("External segment", "Externes Segment"), tr("PixlPush lifecycle segment", "PixlPush-Lifecycle-Segment"), tr("Membership rules", "Mitgliedschaftsregeln")].map((label) => (
               <Typography key={label || "switch"} fontWeight={700} sx={{ fontSize: 13, px: 1.5, py: 1.25, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {label}
               </Typography>
@@ -1475,10 +1503,18 @@ export default function WebhookMapping({
           const enabled = segment.enabled !== false && !blocker;
           const segmentKind = segment.segmentType ?? (segment.membership?.products.length ? "purchase" : "other");
           const suggested = suggestLifecycle(segment.sourceName, segment.membership?.signals ?? suggestionFor(segment.sourceName)?.signals ?? []);
+          // Every imported segment gets both sides: fall back to the server's own segment events (Other)
+          // or the events that move users out of the entry state (Purchase).
+          const webhookSuggestions = (side: "enter" | "exit") => {
+            const found = eventSuggestions(lifecycleOf(segment), segment.sourceName, "webhook", side);
+            if (found.length) return found;
+            if (segmentKind === "other") return [`segment_${side === "enter" ? "entered" : "exited"}:${segment.sourceName}`];
+            return side === "exit" ? purchaseExitSuggestions(segment.membership?.signals ?? suggestionFor(segment.sourceName)?.signals ?? []) : [];
+          };
           const sourceEventSuggestions = (side: "enter" | "exit"): Partial<Record<EventSource, string[]>> => ({
             web: segmentKind === "other" ? eventSuggestions(lifecycleOf(segment), segment.sourceName, "web", side) : [],
             mobile: segmentKind === "other" ? eventSuggestions(lifecycleOf(segment), segment.sourceName, "mobile", side) : [],
-            webhook: eventSuggestions(lifecycleOf(segment), segment.sourceName, "webhook", side),
+            webhook: webhookSuggestions(side),
           });
           const received = eventCatalog;
           const purchaseReceived = { web: [], mobile: [], webhook: eventCatalog.webhook };
@@ -1550,13 +1586,14 @@ export default function WebhookMapping({
                 </Box>
                 <Chip
                   size="small"
-                  label={type === "predefined" ? tr("Predefined", "Vordefiniert") : type === "custom" ? tr("Custom", "Eigenes") : tr("Not associated", "Nicht zugeordnet")}
+                  label={type === "predefined" ? tr("Default", "Standard") : type === "custom" ? tr("Custom", "Eigenes") : tr("Not associated", "Nicht zugeordnet")}
                   color={type === "predefined" ? "success" : type === "custom" ? "secondary" : "default"}
                 />
               </Stack>
               {segmentKind === "other" ? (
                 <Box sx={segmentCellSx}>
                   <SourceEventsEditor
+                    receivedReady={receivedEvents.isSuccess && !sample.isLoading}
                     segmentName={segment.sourceName}
                     membership={segment.membership}
                     received={received}
@@ -1565,11 +1602,13 @@ export default function WebhookMapping({
                     exitSuggestionsBySource={sourceEventSuggestions("exit")}
                     disabled={!canEdit || busy}
                     onChange={(membership) => updateSegment(segment.sourceName, { membership })}
+                onPrefill={(patch) => prefillSegment(segment.sourceName, patch)}
                   />
                 </Box>
               ) : (
               <Box sx={segmentCellSx}>
               <MembershipEditor
+                receivedReady={receivedEvents.isSuccess && !sample.isLoading}
                 segmentName={segment.sourceName}
                 membership={segment.membership}
                 segmentType="purchase"
@@ -1584,11 +1623,13 @@ export default function WebhookMapping({
                 exitSuggestionsBySource={sourceEventSuggestions("exit")}
                 disabled={!canEdit || busy}
                 onChange={(membership) => updateSegment(segment.sourceName, { membership })}
+                onPrefill={(patch) => prefillSegment(segment.sourceName, patch)}
               />
               </Box>
               )}
               <FormControlLabel
-                sx={{ ...mappingSwitchLabelSx, minWidth: 0, gridColumn: { xs: 2, lg: "auto" }, gridRow: { xs: 1, lg: "auto" }, justifySelf: { xs: "end", lg: "center" }, alignSelf: "center", px: { lg: 1 }, "& .MuiFormControlLabel-label": { display: { lg: "none" } } }}
+                // lg+: its own line under the membership rules, on the right.
+                sx={{ ...mappingSwitchLabelSx, minWidth: 0, gridColumn: { xs: 2, lg: 4 }, gridRow: { xs: 1, lg: 2 }, justifySelf: "end", alignSelf: "center", px: { lg: 1.5 }, pb: { lg: 1.5 }, mt: { lg: -0.5 } }}
                 control={
                   <Switch
                     size="small"

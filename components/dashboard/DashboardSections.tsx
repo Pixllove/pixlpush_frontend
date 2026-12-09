@@ -110,6 +110,7 @@ import AudienceGroupCreateDialog from "./AudienceGroupCreateDialog";
 import LifecycleSegmentCreateDialog from "./LifecycleSegmentCreateDialog";
 import UserImportDialog from "./UserImportDialog";
 import DeleteConfirmDialog from "./DeleteConfirmDialog";
+import { SEGMENT_PURPOSES } from "@/lib/lifecycle-purposes";
 import SegmentSettingsPanel from "./SegmentSettingsPanel";
 import { Toast } from "@/components/auth/AuthFeedback";
 import SearchField from "./SearchField";
@@ -789,9 +790,23 @@ function SourceBadges({ sources }: { sources?: UserSource[] }) {
   );
 }
 
+// Default segments stay hidden until they matter: active, mapped to a webhook segment, or set up by the user.
+// ponytail: "set up" = edited after creation (updatedAt > createdAt); a stored flag would be exact.
+function segmentInUse(segment: LifecycleSegment) {
+  if (!segment.preset) return true;
+  if (segment.status === "active") return true;
+  const mapped = segment.rules?.mappedEvents;
+  if (Array.isArray(mapped) && mapped.length > 0) return true;
+  return new Date(segment.updatedAt).getTime() - new Date(segment.createdAt).getTime() > 60_000;
+}
+
 export function UsersSection() {
   const { language } = useTranslation();
   const german = language === "de";
+  // Same rule as Webhook mapping: Default = one of PixlPush's built-in lifecycle segments
+  // (preset, or a webhook segment associated with one by name); everything else is Custom.
+  const isDefaultSegment = (row: LifecycleSegment) =>
+    Boolean(row.preset) || SEGMENT_PURPOSES.some((item) => item.key !== "other" && item.label === row.name);
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get("tab");
@@ -957,7 +972,7 @@ export function UsersSection() {
       label: german ? "Lifecycle-Segmente" : "Lifecycle segments",
       icon: InsightsRounded,
       count: segmentsQuery.data
-        ? segmentsQuery.data.length.toLocaleString()
+        ? segmentsQuery.data.filter(segmentInUse).length.toLocaleString()
         : "—",
     },
     {
@@ -1110,7 +1125,7 @@ export function UsersSection() {
         ) : null,
     },
   ];
-  const segments = (segmentsQuery.data ?? []).filter((segment) =>
+  const segments = (segmentsQuery.data ?? []).filter(segmentInUse).filter((segment) =>
     `${segment.name} ${segment.description ?? ""}`
       .toLowerCase()
       .includes(segmentSearch.toLowerCase()),
@@ -1143,7 +1158,7 @@ export function UsersSection() {
                 <Typography fontSize="var(--fs-12)" fontWeight={500}>
                   {row.name}
                 </Typography>
-                <Chip label={row.preset ? (german ? "STANDARD" : "DEFAULT") : (german ? "BENUTZERDEFINIERT" : "CUSTOM")} size="small" />
+                <Chip label={isDefaultSegment(row) ? (german ? "STANDARD" : "DEFAULT") : (german ? "BENUTZERDEFINIERT" : "CUSTOM")} size="small" />
               </Stack>
               <Typography color="text.secondary" fontSize="var(--fs-12)">
                 {row.description ||
@@ -1157,35 +1172,17 @@ export function UsersSection() {
     {
       key: "updatedAt",
       label: german ? "Status" : "Status",
-      render: (row) => row.status ? (
-        <Stack gap={0.3}>
+      render: (row) => {
+        // Default segments get their status from the server; own segments are active once they have members.
+        const active = row.status ? row.status === "active" : (row.userCount ?? 0) > 0;
+        return (
           <Chip
             size="small"
-            label={row.status === "active" ? (german ? "Aktiv" : "Active") : (german ? "Inaktiv" : "Inactive")}
-            color={row.status === "active" ? "success" : "default"}
-            sx={{ alignSelf: "flex-start" }}
+            label={active ? (german ? "Aktiv" : "Active") : (german ? "Inaktiv" : "Inactive")}
+            color={active ? "success" : "default"}
           />
-          <Typography color="text.secondary" fontSize="var(--fs-12)">
-            {row.status === "active"
-              ? (german ? "Erhält Ereignisse: " : "Receiving: ") + (row.requiredEvents ?? []).join(", ")
-              : (german ? "Wartet auf eines von: " : "Waiting for one of: ") + (row.missingEvents ?? []).join(", ") +
-                ` (${(row.sources ?? []).map((s) => (s === "sdk" ? "SDK" : "Webhook")).join(german ? " oder " : " or ")})`}
-          </Typography>
-          {row.status === "active" && (row.matchingUsers ?? 0) > (row.userCount ?? 0) ? (
-            <Typography color="text.secondary" fontSize="var(--fs-12)">
-              {german
-                ? `${row.matchingUsers!.toLocaleString()} passen, ${(row.matchingUsers! - (row.userCount ?? 0)).toLocaleString()} davon in Ihren eigenen Segmenten (die haben Vorrang)`
-                : `${row.matchingUsers!.toLocaleString()} match, ${(row.matchingUsers! - (row.userCount ?? 0)).toLocaleString()} of them held by your own segments (those come first)`}
-            </Typography>
-          ) : null}
-        </Stack>
-      ) : (
-        <Typography color="#168c5b" fontSize="var(--fs-12)" fontWeight={500}>
-          {row.updatedAt
-            ? `${german ? "Aktualisiert" : "Updated"} ${formatUserDateTime(row.updatedAt)}`
-            : (german ? "Automatisch aktualisiert" : "Updated automatically")}
-        </Typography>
-      ),
+        );
+      },
     },
     {
       key: "share",
