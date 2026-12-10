@@ -359,6 +359,23 @@ function existingSegmentMatch(name: string, segments: SyncExternalSegment[]) {
 }
 
 /** Step 3 of the Webhook page. `activity` and `journeys` add the one-off tools under 3.1 and 3.3. */
+/** The webhook sample and per-source event catalog; also prefetched by the Webhook page so they load in parallel. */
+export const webhookSampleQuery = (projectId: string) => ({
+  queryKey: ["projects", projectId, "webhook-sample"],
+  queryFn: () => dataSyncApi.serverSample(projectId),
+  staleTime: 5 * 60_000,
+  retry: false,
+});
+export const receivedEventsQuery = (projectId: string) => ({
+  queryKey: ["projects", projectId, "event-catalog", "by-source"],
+  queryFn: async () => {
+    const [web, mobile, server] = await Promise.all((["web", "mobile", "server"] as const).map((platform) => eventsApi.listCatalog(projectId, platform)));
+    const names = (list: { events: { name: string }[] }) => list.events.map((event) => event.name);
+    return { web: names(web!), mobile: names(mobile!), webhook: names(server!) } as Record<EventSource, string[]>;
+  },
+  staleTime: 5 * 60_000,
+});
+
 export default function WebhookMapping({
   projectId,
   sourceId,
@@ -382,22 +399,9 @@ export default function WebhookMapping({
     queryKey: mappingKey,
     queryFn: () => dataSyncApi.mappings(projectId, sourceId),
   });
-  const sample = useQuery({
-    queryKey: ["projects", projectId, "webhook-sample"],
-    queryFn: () => dataSyncApi.serverSample(projectId),
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
+  const sample = useQuery(webhookSampleQuery(projectId));
   // Events received per source, for the Web SDK / App SDK / Webhook event fields.
-  const receivedEvents = useQuery({
-    queryKey: ["projects", projectId, "event-catalog", "by-source"],
-    queryFn: async () => {
-      const [web, mobile, server] = await Promise.all((["web", "mobile", "server"] as const).map((platform) => eventsApi.listCatalog(projectId, platform)));
-      const names = (list: { events: { name: string }[] }) => list.events.map((event) => event.name);
-      return { web: names(web!), mobile: names(mobile!), webhook: names(server!) } as Record<EventSource, string[]>;
-    },
-    staleTime: 5 * 60_000,
-  });
+  const receivedEvents = useQuery(receivedEventsQuery(projectId));
   const knownSegments = useQuery({
     queryKey: ["projects", projectId, "data-sync", "segments"],
     queryFn: () => dataSyncApi.segments(projectId),
@@ -500,6 +504,15 @@ export default function WebhookMapping({
     setEvents(nextEvents);
     const currentSegments = current.segments ?? [];
     setSegments(currentSegments);
+    // A saved side with a source but no events was emptied on purpose: keep it empty after reload.
+    setClearedSides(new Set(currentSegments.flatMap((segment) => {
+      const m = segment.membership;
+      if (!m) return [];
+      return [
+        ...(m.entrySource && !m.signals.length ? [`${segment.sourceName}:enter`] : []),
+        ...(m.exitSource && !(m.exitSignals ?? []).length ? [`${segment.sourceName}:exit`] : []),
+      ];
+    })));
     setMembershipDrafts(Object.fromEntries(currentSegments.flatMap((segment) => {
       if (!segment.membership) return [];
       const type = segment.segmentType ?? (segment.membership.products.length ? "purchase" : "other");

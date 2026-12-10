@@ -4,7 +4,7 @@ import { formatUserDateTime } from "@/lib/timezone";
 
 import { useEffect, useState, type ReactNode } from "react";
 import NextLink from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowForwardRounded,
   ArrowBackRounded,
@@ -44,7 +44,7 @@ import { useIntegration } from "@/hooks/projects/use-project-settings";
 import { dataSyncApi, integrationsApi } from "@/lib/projects/api";
 import { integrationStatus } from "./registry";
 import WebhookDeveloperGuide from "./WebhookDeveloperGuide";
-import WebhookMapping, { webhookSwitchSx } from "./WebhookMapping";
+import WebhookMapping, { receivedEventsQuery, webhookSampleQuery, webhookSwitchSx } from "./WebhookMapping";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
 
 const errorText = (error: unknown) =>
@@ -195,6 +195,13 @@ export default function WebhookIntegration() {
   const { active } = useActiveProject();
   const { account } = useCurrentUser();
   const projectId = active?.id;
+  // Start the slow segment data (customer feed sample, event catalog) now, not after the page's own requests.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!projectId) return;
+    void queryClient.prefetchQuery(webhookSampleQuery(projectId));
+    void queryClient.prefetchQuery(receivedEventsQuery(projectId));
+  }, [projectId, queryClient]);
   // TEMPORARY: every project member can use the webhook (matches the backend for now).
   const canEdit = Boolean(active);
   const canControl = Boolean(active);
@@ -272,8 +279,15 @@ export default function WebhookIntegration() {
   const sources = useQuery({
     queryKey: ["projects", projectId, "data-sync", "sources"],
     queryFn: () => dataSyncApi.sources(projectId!),
-    enabled: Boolean(projectId && connected),
+    // Fetched alongside the integration status (not after it), so the mapping can start sooner.
+    enabled: Boolean(projectId),
   });
+  const webhookSourceId = sources.data?.find((item) => item.name === "Webhook" && item.environment === "production")?.id;
+  useEffect(() => {
+    if (!projectId || !webhookSourceId) return;
+    void queryClient.prefetchQuery({ queryKey: ["projects", projectId, "data-sync", webhookSourceId, "mappings"], queryFn: () => dataSyncApi.mappings(projectId, webhookSourceId) });
+    void queryClient.prefetchQuery({ queryKey: ["projects", projectId, "data-sync", "segments"], queryFn: () => dataSyncApi.segments(projectId) });
+  }, [projectId, webhookSourceId, queryClient]);
   const source =
     connected &&
     sources.data?.find(
