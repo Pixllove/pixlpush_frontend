@@ -139,7 +139,8 @@ export function integrationStatus(
   if (!settings?.connected) return null;
   if (settings.status === "error")
     return { label: "Needs attention", tone: "warning" };
-  if (!settings.syncEnabled) return { label: "Paused", tone: "neutral" };
+  // Webhook: the toggle only pauses the history import; real-time pushes keep flowing.
+  if (!settings.syncEnabled && settings.provider !== "webhook") return { label: "Paused", tone: "neutral" };
   return { label: "Connected", tone: "success" };
 }
 
