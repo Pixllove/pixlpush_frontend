@@ -21,8 +21,8 @@ export const suggestedEvents: [name: string, when: string, journey: string][] = 
   ["subscription_started", "A paid subscription begins (properties: plan, billing_period).", "Enters the Active subscription segment; ends trial and checkout drop-off journeys."],
   ["subscription_canceled", "A subscription is cancelled while access remains.", "Enters the Cancelled subscription segment; starts a win-back journey."],
   ["subscription_expired", "A subscription ends.", "Enters the Expired subscription segment; subscription_started is its goal."],
-  ["account_paused", "The user pauses their account.", "Enters the Paused account segment."],
-  ["account_resumed", "The user reactivates a paused account.", "Ends the Paused account segment."],
+  ["account_paused", "The user pauses their account. Also send accountStatus: \"paused\" with identify() or updateUser().", "Sets the account status to paused and enters the Paused account segment."],
+  ["account_resumed", "The user reactivates a paused account. Also send accountStatus: \"active\".", "Sets the account status back to active and ends the Paused account segment."],
 ];
 
 /** The order the default Lifecycle segments expect, the same for every SDK (docs and AI prompts). */
@@ -33,6 +33,16 @@ export const registrationFlow: string[] = [
   "Do not track registration_started before identify(): it would belong to an anonymous profile and the user would stay in User identified. Do not pass a custom source option on these events.",
 ];
 
+/** How PixlPush places a user in one Lifecycle segment, the same for every SDK (docs and AI prompts). */
+export const segmentRules: string[] = [
+  "A user is in one Lifecycle segment at a time. Every event moves its user right away.",
+  "Purchase rules win first (current subscription or purchase state). Then account status: accountStatus \"paused\" puts the user in Paused account until it is \"active\" again.",
+  "Otherwise the newest entry event wins, whichever source sent it (app SDK, website SDK or webhook).",
+  "A new project starts with 4 default segments on: User identified, Registration started, Registration completed and Paywall drop-off. Any other default segment switches on the first time PixlPush receives one of its entry events.",
+  "Pausing: track account_paused and send accountStatus \"paused\"; resuming: track account_resumed and send accountStatus \"active\". Either one alone also works, but send both.",
+];
+export const segmentRulesText = segmentRules.map((line) => `- ${line}`).join("\n");
+
 /** The same list as plain text, for the AI setup prompts. */
 export const suggestedEventsText = suggestedEvents.map(([name, when, journey]) => `- ${name}: ${when} ${journey}`).join("\n");
 
@@ -42,6 +52,9 @@ export function SuggestedEvents({ automatic }: { automatic: string }) {
       <Body>Journeys start when a user sends an event, branch on events they send, and end when they send a goal event. Track these where they apply to your product, and you can build the common journeys without another release.</Body>
       <Callout tone="note" title="Registration flow: User identified → Registration started → Registration completed">
         <List items={registrationFlow} />
+      </Callout>
+      <Callout tone="note" title="How a user's Lifecycle segment is chosen">
+        <List items={segmentRules} />
       </Callout>
       <DataTable headers={["Event", "Send it when", "What it unlocks"]} rows={suggestedEvents} />
       <List items={[

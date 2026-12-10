@@ -8,7 +8,7 @@
 // tests/docs-ai-prompts.test.ts fails when a docs platform has no prompt.
 
 import { platforms } from "./registry";
-import { registrationFlow } from "./SuggestedEvents";
+import { registrationFlow, segmentRulesText } from "./SuggestedEvents";
 import * as reactNative from "./react-native/content";
 import * as web from "./web/content";
 import * as flutter from "./flutter/content";
@@ -75,9 +75,14 @@ The default Lifecycle segments follow this order. Wire it exactly, wherever this
 ${registrationFlow.map((line, i) => `${i + 1}. ${line}`).join("\n")}
 </registration_flow>
 
+<segment_rules>
+${segmentRulesText}
+</segment_rules>
+
 <user_profile>
 Before writing identify(), read this project's user model and the sign-in, sign-up and profile API responses. Pass every user detail the profile needs, not just the id:
 - Map the app's fields to identify()'s own fields first: email, name, userType (plan, tier or role, e.g. free / premium / VIP), accountStatus, country, region, timezone, preferredLanguage, emailConsent.
+- accountStatus and userType come from THIS app's own data, never from a guess: find how the user model, the profile/session API response and the backend store account state (e.g. a status enum, isActive, pausedAt/pausedStatus, deactivated, banned, deletedAt) and plan or tier (e.g. plan, subscription, role, isPremium). Map them to accountStatus "active", "paused", "blocked" or "deleted", and userType to the app's own tier names. Send the new accountStatus with identify() or updateUser() wherever the app pauses, resumes, blocks or deletes an account, together with account_paused / account_resumed when the app has those actions.
 - Put other useful non-sensitive attributes in properties (snake_case, flat values), e.g. profile_completed, is_verified, signed_up_at.
 - Users who sign in with a phone number or a social login without an email: leave email and emailConsent out. Never send an empty string, a placeholder or a made-up address (e.g. <phone>@app.com); PixlPush emails only users with a real address. Send emailConsent only when the user has an email and actually chose. Record how they signed in as a property, e.g. login_method: "phone" | "email" | "google" | "apple", not the phone number itself.
 - Never send passwords, tokens, precise location, health, religion, sexual orientation or other sensitive data.
