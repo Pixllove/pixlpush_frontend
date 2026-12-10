@@ -1071,7 +1071,7 @@ export function UsersSection() {
             {row.externalUserId || row.id}
           </Typography>
           <Typography color="text.secondary" fontSize="var(--fs-12)">
-            {row.name || (german ? "Identifizierter Nutzer" : "Identified user")}
+            {row.name || (row.externalUserId ? (german ? "Identifizierter Nutzer" : "Identified user") : (german ? "Anonymer Nutzer" : "Anonymous user"))}
           </Typography>
         </Box>
       ),
