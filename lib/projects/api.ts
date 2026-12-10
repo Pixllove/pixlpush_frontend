@@ -1041,6 +1041,7 @@ export const lifecycleSegmentsApi = {
       name?: string;
       description?: string;
       rules?: SegmentRulesInput;
+      enabled?: boolean;
     },
   ) =>
     authRequest<LifecycleSegment>(

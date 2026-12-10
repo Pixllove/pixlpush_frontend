@@ -389,6 +389,8 @@ export interface LifecycleSegment {
   preset?: string | null;
   /** Presets only: active once PixlPush has received one of requiredEvents. */
   status?: "active" | "inactive";
+  /** Off = not evaluated; its users leave it. New projects start with the 4 default segments on. */
+  enabled?: boolean;
   requiredEvents?: string[];
   exitEvents?: string[];
   missingEvents?: string[];

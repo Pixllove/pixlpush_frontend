@@ -112,9 +112,7 @@ export default function SegmentSettingsPanel({ segment, german, onClose }: { seg
       <Stack gap={2.25}>
         <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
           <Chip size="small" label={origin} />
-          {segment?.status ? (
-            <Chip size="small" color={segment.status === "active" ? "success" : "default"} label={segment.status === "active" ? t("Active", "Aktiv") : t("Inactive", "Inaktiv")} />
-          ) : null}
+          <Chip size="small" label={segment?.enabled === false ? t("Disabled", "Deaktiviert") : t("Enabled", "Aktiviert")} />
         </Stack>
         {segment?.description ? <Typography fontSize="var(--fs-12)" color="text.secondary">{segment.description}</Typography> : null}
 

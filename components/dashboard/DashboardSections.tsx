@@ -69,6 +69,7 @@ import {
   MenuItem,
   Select,
   Stack,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -791,14 +792,13 @@ function SourceBadges({ sources }: { sources?: UserSource[] }) {
   );
 }
 
-// Default segments stay hidden until they matter: active, mapped to a webhook segment, or set up by the user.
-// ponytail: "set up" = edited after creation (updatedAt > createdAt); a stored flag would be exact.
+// The 4 default segments every project starts with (on); other predefined segments appear once switched on
+// (Create segment → a default, or a Webhook segment association) or mapped to a webhook segment.
+const DEFAULT_PRESETS = new Set(["user_identified", "registration_started", "registration_completed", "paywall_drop_off"]);
 function segmentInUse(segment: LifecycleSegment) {
-  if (!segment.preset) return true;
-  if (segment.status === "active") return true;
+  if (!segment.preset || DEFAULT_PRESETS.has(segment.preset) || segment.enabled !== false) return true;
   const mapped = segment.rules?.mappedEvents;
-  if (Array.isArray(mapped) && mapped.length > 0) return true;
-  return new Date(segment.updatedAt).getTime() - new Date(segment.createdAt).getTime() > 60_000;
+  return Array.isArray(mapped) && mapped.length > 0;
 }
 
 export function UsersSection() {
@@ -887,6 +887,15 @@ export function UsersSection() {
       queryClient.invalidateQueries({ queryKey: ["projects", "users"] });
     },
     onError: (cause, segmentId) => trackNamedWebsiteEvent("lifecycle_segment_delete_failed", { segment_id: segmentId, error_category: analyticsErrorCategory(cause) }),
+  });
+  // On/off: a switched-off segment is skipped by the re-sort, so its users move out.
+  const toggleSegment = useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
+      lifecycleSegmentsApi.update(active!.id, id, { enabled }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["projects", "lifecycle-segments", active?.id] });
+      queryClient.invalidateQueries({ queryKey: ["projects", "users"] });
+    },
   });
   const deleteGroup = useMutation({
     mutationFn: (groupId: string) =>
@@ -1176,18 +1185,17 @@ export function UsersSection() {
     },
     {
       key: "updatedAt",
-      label: german ? "Status" : "Status",
-      render: (row) => {
-        // Default segments get their status from the server; own segments are active once they have members.
-        const active = row.status ? row.status === "active" : (row.userCount ?? 0) > 0;
-        return (
-          <Chip
-            size="small"
-            label={active ? (german ? "Aktiv" : "Active") : (german ? "Inaktiv" : "Inactive")}
-            color={active ? "success" : "default"}
-          />
-        );
-      },
+      label: german ? "Aktiviert" : "Enabled",
+      render: (row) => (
+        <Switch
+          size="small"
+          checked={row.enabled !== false}
+          disabled={toggleSegment.isPending && toggleSegment.variables?.id === row.id}
+          inputProps={{ "aria-label": `${german ? "Aktivieren" : "Enable"} ${row.name}` }}
+          onClick={(event) => event.stopPropagation()}
+          onChange={(_event, enabled) => toggleSegment.mutate({ id: row.id, enabled })}
+        />
+      ),
     },
     {
       key: "share",
