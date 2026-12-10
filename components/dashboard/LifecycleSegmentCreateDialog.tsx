@@ -456,12 +456,16 @@ export default function LifecycleSegmentCreateDialog({
                         ),
                 }}
               >
-                {SEGMENT_PURPOSES.filter((item) => item.key !== "other").map((item) => (
-                  <MenuItem key={item.key} value={item.key} sx={{ gap: 1 }}>
-                    {item.label}
-                    <Chip size="small" variant="outlined" label="Default" sx={{ height: 20, fontSize: 11, color: "text.secondary", "& .MuiChip-label": { px: 0.75 } }} />
-                  </MenuItem>
-                ))}
+                {SEGMENT_PURPOSES.filter((item) => item.key !== "other").map((item) => {
+                  // Already in the project's list (switched on): pick it there, not here.
+                  const added = segmentRows.data?.some((row) => row.preset === item.key && row.enabled !== false) ?? false;
+                  return (
+                    <MenuItem key={item.key} value={item.key} disabled={added} sx={{ gap: 1 }}>
+                      {item.label}
+                      <Chip size="small" variant="outlined" label={added ? "Added" : "Default"} sx={{ height: 20, fontSize: 11, color: "text.secondary", "& .MuiChip-label": { px: 0.75 } }} />
+                    </MenuItem>
+                  );
+                })}
                 <Divider />
                 <MenuItem value={CUSTOM_CHOICE} sx={{ color: "primary.main", fontWeight: 500, bgcolor: "#faf7ff" }}>
                   + Create custom segment
