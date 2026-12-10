@@ -797,7 +797,10 @@ function SourceBadges({ sources }: { sources?: UserSource[] }) {
 // The 4 default segments every project starts with (on); other predefined segments appear once switched on
 // (Create segment → a default, or a Webhook segment association) or mapped to a webhook segment.
 const DEFAULT_PRESETS = new Set(["user_identified", "registration_started", "registration_completed", "paywall_drop_off"]);
+// A segment that follows the webhook (server/product rules) is controlled by its Webhook mapping row: shown only while on.
 function segmentInUse(segment: LifecycleSegment) {
+  const followsWebhook = segment.rules?.source === "server" || segment.rules?.source === "product";
+  if (!segment.preset && followsWebhook) return segment.enabled !== false;
   if (!segment.preset || DEFAULT_PRESETS.has(segment.preset) || segment.enabled !== false) return true;
   const mapped = segment.rules?.mappedEvents;
   return Array.isArray(mapped) && mapped.length > 0;
