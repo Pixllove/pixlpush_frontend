@@ -161,8 +161,9 @@ export default function WebhookSyncStatus({
           >
             {phase === "error" ? (de ? "Jetzt erneut versuchen" : "Retry now") : c.syncEnabled && live ? (de ? "Abgleich läuft…" : "Syncing…") : (de ? "Jetzt abgleichen" : "Sync now")}
           </Button>
-          {/* Stop = the same pause as the switch below: the cursor is kept, Sync now resumes there. */}
-          {c.syncEnabled && live && !c.historyImported && (
+          {/* Stop = the same pause as the switch below: the cursor is kept, Sync now resumes there. Shown for any
+              running pass: the first import and every Sync now catch-up. */}
+          {c.syncEnabled && live && (
             <Button size="small" variant="outlined" color="error" disabled={!canEdit || togglePending} onClick={() => onToggle(false)}>
               {togglePending ? (de ? "Wird gestoppt…" : "Stopping…") : (de ? "Abgleich stoppen" : "Stop sync")}
             </Button>
