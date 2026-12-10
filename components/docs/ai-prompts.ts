@@ -75,6 +75,14 @@ The default Lifecycle segments follow this order. Wire it exactly, wherever this
 ${registrationFlow.map((line, i) => `${i + 1}. ${line}`).join("\n")}
 </registration_flow>
 
+<user_profile>
+Before writing identify(), read this project's user model and the sign-in, sign-up and profile API responses. Pass every user detail the profile needs, not just the id:
+- Map the app's fields to identify()'s own fields first: email, name, userType (plan, tier or role, e.g. free / premium / VIP), accountStatus, country, region, timezone, preferredLanguage, emailConsent.
+- Put other useful non-sensitive attributes in properties (snake_case, flat values), e.g. profile_completed, is_verified, signed_up_at.
+- Never send passwords, tokens, precise location, health, religion, sexual orientation or other sensitive data.
+- Call identify() again whenever these fields change: after registration completes, after a profile update and after a plan change, so PixlPush never keeps a stale user type.
+</user_profile>
+
 <duplicate_safety>
 - Read the SDK behavior and project code before wiring events, lifecycle tracking, push receipt, notification display or notification opens. The SDK may already own these paths.
 - Keep one SDK initialization and one handler for each SDK-managed callback. Do not manually recreate or forward behavior the SDK handles automatically, because that can duplicate events or notifications.
