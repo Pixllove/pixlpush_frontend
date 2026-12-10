@@ -4,9 +4,9 @@ import { Body, Callout, DataTable, List, Section } from "./DocsPrimitives";
 // Names are only suggestions: PixlPush accepts any snake_case name, but journeys work best when the
 // event that starts a journey has a matching event that ends it.
 export const suggestedEvents: [name: string, when: string, journey: string][] = [
-  ["registration_started", "The user starts sign-up or registration.", "Enters the Registration started segment: nudge users who do not finish."],
+  ["registration_started", "Right after identify(), when the signed-in user starts sign-up (their profile is not finished yet). Never before identify(), never on app start, never for a returning user who already finished.", "Moves the user from User identified to Registration started: nudge users who do not finish."],
   ["signed_up", "An account is created.", "Starts a welcome / onboarding journey; ends the Registration started segment."],
-  ["registration_completed", "Sign-up or registration finishes.", "Enters the Registration completed segment; ends the Registration started segment."],
+  ["registration_completed", "The last sign-up step succeeds (profile complete).", "Moves the user to Registration completed; ends the Registration started segment."],
   ["onboarding_completed", "The user finishes your setup flow.", "Goal of the onboarding journey: users who send it leave."],
   ["feature_used", "A key feature is used (property: feature).", "Branch an Events step: nudge users who never tried it."],
   ["begin_checkout", "The user starts the checkout flow (properties: plan, placement).", "Enters the Paywall drop-off segment; starts an abandoned checkout journey."],
@@ -25,6 +25,14 @@ export const suggestedEvents: [name: string, when: string, journey: string][] = 
   ["account_resumed", "The user reactivates a paused account.", "Ends the Paused account segment."],
 ];
 
+/** The order the default Lifecycle segments expect, the same for every SDK (docs and AI prompts). */
+export const registrationFlow: string[] = [
+  "SDK starts: call identify() as soon as the user is known (after login/sign-up, and on app start for a restored session). PixlPush records user_identified, so the user is in User identified.",
+  "Sign-up begins: right after that identify(), if the user still has to finish registration, track registration_started. The user moves to Registration started.",
+  "Sign-up finishes: when the last registration step succeeds, track registration_completed (signed_up too, if an account was created). The user moves to Registration completed.",
+  "Do not track registration_started before identify(): it would belong to an anonymous profile and the user would stay in User identified. Do not pass a custom source option on these events.",
+];
+
 /** The same list as plain text, for the AI setup prompts. */
 export const suggestedEventsText = suggestedEvents.map(([name, when, journey]) => `- ${name}: ${when} ${journey}`).join("\n");
 
@@ -32,6 +40,9 @@ export function SuggestedEvents({ automatic }: { automatic: string }) {
   return (
     <Section id="suggested" title="Suggested events for journeys">
       <Body>Journeys start when a user sends an event, branch on events they send, and end when they send a goal event. Track these where they apply to your product, and you can build the common journeys without another release.</Body>
+      <Callout tone="note" title="Registration flow: User identified → Registration started → Registration completed">
+        <List items={registrationFlow} />
+      </Callout>
       <DataTable headers={["Event", "Send it when", "What it unlocks"]} rows={suggestedEvents} />
       <List items={[
         "Track both ends of a journey: the event that starts it and the goal that ends it. Without the goal, people who already bought keep getting reminders.",

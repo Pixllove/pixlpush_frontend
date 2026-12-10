@@ -8,6 +8,7 @@
 // tests/docs-ai-prompts.test.ts fails when a docs platform has no prompt.
 
 import { platforms } from "./registry";
+import { registrationFlow } from "./SuggestedEvents";
 import * as reactNative from "./react-native/content";
 import * as web from "./web/content";
 import * as flutter from "./flutter/content";
@@ -68,6 +69,11 @@ Methods:
 ${stack.ref.methods.map((line) => `- ${line}`).join("\n")}
 ${stack.ref.options.length ? `Options: ${stack.ref.options.join(", ")}` : ""}
 </api_reference>
+
+<registration_flow>
+The default Lifecycle segments follow this order. Wire it exactly, wherever this stack learns about sign-in and sign-up:
+${registrationFlow.map((line, i) => `${i + 1}. ${line}`).join("\n")}
+</registration_flow>
 
 <duplicate_safety>
 - Read the SDK behavior and project code before wiring events, lifecycle tracking, push receipt, notification display or notification opens. The SDK may already own these paths.
