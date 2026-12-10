@@ -457,8 +457,9 @@ export default function LifecycleSegmentCreateDialog({
                 }}
               >
                 {SEGMENT_PURPOSES.filter((item) => item.key !== "other").map((item) => {
-                  // Already in the project's list (switched on): pick it there, not here.
-                  const added = segmentRows.data?.some((row) => row.preset === item.key && row.enabled !== false) ?? false;
+                  // Already in the project's list (switched on): pick it there, not here. A default mapped in the
+                  // Webhook mapping comes back with preset null, so its name identifies it too.
+                  const added = segmentRows.data?.some((row) => (row.preset === item.key || row.name === item.label) && row.enabled !== false) ?? false;
                   return (
                     <MenuItem key={item.key} value={item.key} disabled={added} sx={{ gap: 1 }}>
                       {item.label}
