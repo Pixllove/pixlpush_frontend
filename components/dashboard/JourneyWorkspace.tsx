@@ -169,7 +169,7 @@ export default function JourneyWorkspace() {
         limit: LIMIT,
       }),
     enabled: Boolean(projectId),
-    // Kept only so the tab counts do not blink to zero while the next list loads; its rows are never shown.
+    // Keeps the counts and rows on screen while the next tab, search or page loads.
     placeholderData: (previous) => previous,
   });
   // True while the rows on hand belong to another tab, search or page.
@@ -178,7 +178,8 @@ export default function JourneyWorkspace() {
     list.isPending || list.isPlaceholderData || search.trim() !== term;
   const counts = list.data?.counts ?? {};
   const rows = useMemo(() => {
-    const mapped = (list.isPlaceholderData ? [] : (list.data?.items ?? [])).map(
+    // The previous tab/page stays visible (dimmed, with a progress bar) until the new rows arrive.
+    const mapped = (list.data?.items ?? []).map(
       toRow,
     );
     return sort === "name"

@@ -4,6 +4,12 @@ import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { isPermanentAuthError } from '@/lib/auth/client';
 
+const isRetryable = (error: unknown) => {
+  if (isPermanentAuthError(error)) return false;
+  const status = (error as { status?: number })?.status;
+  return status === undefined || status === 0 || status === 408 || status === 429 || status >= 500;
+};
+
 export function QueryProvider({ children }: { children: React.ReactNode }) {
   // Created in state so each browser session gets exactly one client, and it is
   // never shared across requests during SSR.
@@ -12,12 +18,17 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            // Retrying a 401 just delays the redirect to login.
-            retry: (failureCount, error) => !isPermanentAuthError(error) && failureCount < 2,
-            // Auth state must not go stale silently: re-check when the user
-            // returns to the tab, so a revoked or expired session surfaces.
-            refetchOnWindowFocus: true,
-            staleTime: 30_000,
+            // Only failures that can succeed on a second try are retried: network errors, 408, 429 and 5xx,
+            // with exponential backoff (1 s, 2 s; React Query's default delay). A 4xx answer is final.
+            retry: (failureCount, error) => failureCount < 2 && isRetryable(error),
+            // Data is fresh for 5 minutes: leaving a page and coming back shows the cache at once and asks
+            // the server again only after that. Anything an action changes is invalidated by that action.
+            staleTime: 5 * 60_000,
+            // Visited pages stay in memory for 30 minutes, so going back never starts from a spinner.
+            gcTime: 30 * 60_000,
+            // Switching browser tabs does not refetch every list; the session check opts in itself
+            // (hooks/auth/use-current-user.ts), so a revoked session still surfaces on return.
+            refetchOnWindowFocus: false,
           },
           mutations: { retry: false },
         },

@@ -1,5 +1,7 @@
 "use client";
 
+import { TableProgress, pagingBodySx } from "./TablePaging";
+import { sameProject } from "@/lib/query";
 import EmailPreviewDialog from "./EmailPreviewDialog";
 import CloseEmailEditor, {
   EDITOR_DIRTY_KEY,
@@ -723,6 +725,8 @@ export default function EmailWorkspace() {
   }, [notice]);
   const templatesQuery = useQuery({
     queryKey: ["email", "templates", activeProject?.id, appliedQuery],
+    // New search: the current rows stay (dimmed) until the results arrive.
+    placeholderData: sameProject(activeProject?.id),
     queryFn: () =>
       emailApi.templates.list(activeProject!.id, {
         page: 1,
@@ -734,6 +738,8 @@ export default function EmailWorkspace() {
   });
   const draftsQuery = useQuery({
     queryKey: ["email", "campaigns", activeProject?.id, "draft", appliedQuery],
+    // New search: the current rows stay (dimmed) until the results arrive.
+    placeholderData: sameProject(activeProject?.id),
     queryFn: () =>
       emailApi.campaigns.list(activeProject!.id, {
         tab: "draft",
@@ -745,6 +751,8 @@ export default function EmailWorkspace() {
   });
   const sentQuery = useQuery({
     queryKey: ["email", "campaigns", activeProject?.id, "sent", appliedQuery],
+    // New search: the current rows stay (dimmed) until the results arrive.
+    placeholderData: sameProject(activeProject?.id),
     queryFn: () =>
       emailApi.campaigns.list(activeProject!.id, {
         tab: "sent",
@@ -835,6 +843,8 @@ export default function EmailWorkspace() {
   const isListLoading =
     activeListQuery.isPending ||
     (activeListQuery.isFetching && !activeListQuery.data);
+  // Rows on screen while a search or refresh loads: kept dimmed under the progress bar.
+  const isListRefreshing = !isListLoading && activeListQuery.isFetching;
   useEffect(() => {
     if (!highlightedId || !visible.some((item) => item.id === highlightedId))
       return;
@@ -1211,7 +1221,8 @@ export default function EmailWorkspace() {
             </Select>
           </Stack>
         </Stack>
-        <Box className="reusable-table-wrap">
+        <Box className="reusable-table-wrap" sx={{ position: "relative" }}>
+          <TableProgress show={isListRefreshing} />
           <Table size="small" className="users-table email-shared-table">
             <TableHead>
               <TableRow>
@@ -1226,7 +1237,7 @@ export default function EmailWorkspace() {
                 <TableCell align="right" />
               </TableRow>
             </TableHead>
-            <TableBody>
+            <TableBody sx={pagingBodySx(isListRefreshing)}>
               {isListLoading
                 ? Array.from({ length: placeholders.current }, (_, index) => (
                     <TableRow

@@ -103,6 +103,7 @@ import type {
 } from "@/lib/projects/api";
 import { useActiveProject } from "@/hooks/projects/use-active-project";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { sameProject } from "@/lib/query";
 import ReusableDataTable, { DataTableColumn } from "./ReusableDataTable";
 import PushComposer from "./PushComposer";
 import JourneyWorkspace from "./JourneyWorkspace";
@@ -838,6 +839,8 @@ export function UsersSection() {
   const projectName = active?.name ?? "this project";
   const project = projectContext(selectedProject);
   const usersQuery = useQuery({
+    // Next page, search or filter: keep the current rows (dimmed) until the new ones arrive.
+    placeholderData: sameProject(active?.id),
     queryKey: [
       "projects",
       "users",
@@ -1858,6 +1861,8 @@ function EmailDataSection() {
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const templatesQuery = useQuery({
+    // Next page, search or filter: keep the current rows (dimmed) until the new ones arrive.
+    placeholderData: sameProject(active?.id),
     queryKey: ["email", "templates", active?.id, page, appliedSearch],
     queryFn: () =>
       emailApi.templates.list(active!.id, {
@@ -1869,6 +1874,8 @@ function EmailDataSection() {
     enabled: Boolean(active?.id),
   });
   const draftsQuery = useQuery({
+    // Next page, search or filter: keep the current rows (dimmed) until the new ones arrive.
+    placeholderData: sameProject(active?.id),
     queryKey: ["email", "campaigns", active?.id, "draft", page, appliedSearch],
     queryFn: () =>
       emailApi.campaigns.list(active!.id, {
@@ -1880,6 +1887,8 @@ function EmailDataSection() {
     enabled: Boolean(active?.id),
   });
   const sentQuery = useQuery({
+    // Next page, search or filter: keep the current rows (dimmed) until the new ones arrive.
+    placeholderData: sameProject(active?.id),
     queryKey: ["email", "campaigns", active?.id, "sent", page, appliedSearch],
     queryFn: () =>
       emailApi.campaigns.list(active!.id, {
@@ -2139,7 +2148,7 @@ function EmailDataSection() {
           showMenu={false}
           loading={
             activeQuery.isPending ||
-            (activeQuery.isFetching && !activeQuery.data) ||
+            activeQuery.isFetching ||
             search.trim() !== appliedSearch
           }
           page={page}
@@ -2437,6 +2446,8 @@ function PushSection() {
     return () => window.clearTimeout(timer);
   }, [highlightedId, tab]);
   const templatesQuery = useQuery({
+    // Next page, search or filter: keep the current rows (dimmed) until the new ones arrive.
+    placeholderData: sameProject(active?.id),
     queryKey: ["push", "templates", active?.id, page, appliedSearch],
     queryFn: () =>
       pushApi.templates.list(active!.id, {
@@ -2448,6 +2459,8 @@ function PushSection() {
     enabled: Boolean(active?.id),
   });
   const draftsQuery = useQuery({
+    // Next page, search or filter: keep the current rows (dimmed) until the new ones arrive.
+    placeholderData: sameProject(active?.id),
     queryKey: ["push", "campaigns", active?.id, "draft", page, appliedSearch],
     queryFn: () =>
       pushApi.campaigns.list(active!.id, {
@@ -2459,6 +2472,8 @@ function PushSection() {
     enabled: Boolean(active?.id),
   });
   const sentQuery = useQuery({
+    // Next page, search or filter: keep the current rows (dimmed) until the new ones arrive.
+    placeholderData: sameProject(active?.id),
     queryKey: ["push", "campaigns", active?.id, "sent", page, appliedSearch],
     queryFn: () =>
       pushApi.campaigns.list(active!.id, {
@@ -2974,7 +2989,7 @@ function PushSection() {
           highlightedRowId={highlightedId}
           loading={
             activeQuery.isPending ||
-            (activeQuery.isFetching && !activeQuery.data) ||
+            activeQuery.isFetching ||
             search.trim() !== appliedSearch
           }
           hasPreviousPage={page > 1}

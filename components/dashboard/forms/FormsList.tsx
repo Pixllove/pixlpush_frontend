@@ -1,5 +1,7 @@
 'use client';
 
+import { TableProgress, pagingBodySx } from '../TablePaging';
+import { sameProject } from '@/lib/query';
 import { useState } from 'react';
 import Link from 'next/link';
 import { AddRounded, ContentCopyRounded, DeleteOutlineRounded, DynamicFormOutlined, EditOutlined, MoreVertRounded, VisibilityOutlined } from '@mui/icons-material';
@@ -7,7 +9,7 @@ import {
   Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, Divider, IconButton, ListItemIcon, ListItemText, Menu, MenuItem,
   Chip, Paper, Skeleton, Stack, Switch, TextField, Tooltip, Typography,
 } from '@mui/material';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import DeleteConfirmDialog from '@/components/dashboard/DeleteConfirmDialog';
 import EmptyState, { listEmpty } from '@/components/dashboard/EmptyState';
 import SearchField from '@/components/dashboard/SearchField';
@@ -36,7 +38,9 @@ export default function FormsList() {
   const [page, setPage] = useState(0);
   const [notice, notify] = useNotice();
   const params = { type: kind, search: querySearch || undefined, sort, page: page + 1, limit: PAGE_SIZE };
-  const forms = useQuery({ queryKey: formsKeys.list(projectId ?? '', params), queryFn: () => listForms(projectId!, params), enabled: Boolean(projectId), placeholderData: keepPreviousData });
+  const forms = useQuery({ queryKey: formsKeys.list(projectId ?? '', params), queryFn: () => listForms(projectId!, params), enabled: Boolean(projectId), placeholderData: sameProject(projectId) });
+  // Next page, search or sort: the current forms stay (dimmed) under a progress bar until the new ones arrive.
+  const refreshing = forms.isFetching && !forms.isPending;
   const shown = forms.data?.items ?? [];
   const total = forms.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -99,8 +103,11 @@ export default function FormsList() {
             })} />
           </Box>
         ) : (
-          <Box component="ul" className="pp-forms-rows" aria-label={ft('Forms')}>
+          <Box sx={{ position: 'relative' }}>
+          <TableProgress show={refreshing} />
+          <Box component="ul" className="pp-forms-rows" aria-label={ft('Forms')} aria-busy={refreshing} sx={pagingBodySx(refreshing)}>
             {shown.map((form) => <FormRow key={form.id} form={form} projectId={projectId!} notify={notify} selected={selected.has(form.id)} onSelect={() => toggle(form.id)} onChanged={() => void client.invalidateQueries({ queryKey: formsKeys.all })} />)}
+          </Box>
           </Box>
         )}
 
@@ -108,8 +115,8 @@ export default function FormsList() {
           <Stack direction="row" justifyContent="space-between" alignItems="center" className="pp-forms-footer">
             <Typography color="text.secondary" fontSize="var(--fs-13)">{page * PAGE_SIZE + 1}–{Math.min(total, (page + 1) * PAGE_SIZE)} of {total}</Typography>
             <Stack direction="row" gap={1}>
-              <Button size="small" variant="outlined" disabled={page === 0} onClick={() => { setPage(page - 1); setSelected(new Set()); }}>{ft('Previous')}</Button>
-              <Button size="small" variant="outlined" disabled={page >= pages - 1} onClick={() => { setPage(page + 1); setSelected(new Set()); }}>{ft('Next')}</Button>
+              <Button size="small" variant="outlined" disabled={refreshing || page === 0} onClick={() => { setPage(page - 1); setSelected(new Set()); }}>{ft('Previous')}</Button>
+              <Button size="small" variant="outlined" disabled={refreshing || page >= pages - 1} onClick={() => { setPage(page + 1); setSelected(new Set()); }}>{ft('Next')}</Button>
             </Stack>
           </Stack>
         )}

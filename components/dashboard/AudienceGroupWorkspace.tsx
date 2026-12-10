@@ -1,5 +1,6 @@
 "use client";
 
+import { TableProgress, pagingBodySx } from "./TablePaging";
 import { Fragment, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -658,7 +659,8 @@ export default function AudienceGroupWorkspace({
             )}
           </Typography>
         </Stack>
-        <Box sx={{ overflowX: "auto", mt: 1.5 }}>
+        <Box sx={{ overflowX: "auto", mt: 1.5, position: "relative" }}>
+          <TableProgress show={membersQuery.isFetching && !membersQuery.isLoading} />
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -673,7 +675,7 @@ export default function AudienceGroupWorkspace({
                 ))}
               </TableRow>
             </TableHead>
-            <TableBody>
+            <TableBody sx={pagingBodySx(membersQuery.isFetching && !membersQuery.isLoading)}>
               {membersQuery.isLoading
                 ? Array.from({ length: 4 }, (_, index) => (
                     <TableRow key={`member-skeleton-${index}`}>

@@ -1,5 +1,7 @@
 "use client";
 
+import { TableProgress, pagingBodySx } from "./TablePaging";
+import { sameProject } from "@/lib/query";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -84,6 +86,8 @@ export default function LifecycleSegmentWorkspace({
     enabled: Boolean(active?.id),
   });
   const membersQuery = useQuery({
+    // Next page: the current members stay (dimmed) until the new ones arrive.
+    placeholderData: sameProject(active?.id, segmentId),
     queryKey: [
       "projects",
       "lifecycle-segments",
@@ -248,7 +252,8 @@ export default function LifecycleSegmentWorkspace({
             )}
           />
         </Stack>
-        <Box sx={{ overflowX: "auto", mt: 1.5 }}>
+        <Box sx={{ overflowX: "auto", mt: 1.5, position: "relative" }}>
+          <TableProgress show={membersQuery.isFetching && !membersQuery.isLoading} />
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -265,7 +270,7 @@ export default function LifecycleSegmentWorkspace({
                 ))}
               </TableRow>
             </TableHead>
-            <TableBody>
+            <TableBody sx={pagingBodySx(membersQuery.isFetching && !membersQuery.isLoading)}>
               {membersQuery.isLoading
                 ? Array.from({ length: 6 }, (_, index) => (
                     <TableRow key={`segment-member-skeleton-${index}`}>
