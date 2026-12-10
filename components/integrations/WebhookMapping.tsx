@@ -241,7 +241,7 @@ export const webhookSwitchSx = {
     backgroundColor: "#D8D2E1",
   },
 } as const;
-const mappingSwitchLabelSx = {
+export const mappingSwitchLabelSx = {
   m: 0,
   gap: 0.75,
   alignItems: "center",

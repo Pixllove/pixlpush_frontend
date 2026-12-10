@@ -58,6 +58,7 @@ import {
   Chip,
   CircularProgress,
   Divider,
+  FormControlLabel,
   Dialog,
   DialogActions,
   DialogContent,
@@ -104,6 +105,7 @@ import type {
 } from "@/lib/projects/api";
 import { useActiveProject } from "@/hooks/projects/use-active-project";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { mappingSwitchLabelSx, webhookSwitchSx } from "@/components/integrations/WebhookMapping";
 import { sameProject } from "@/lib/query";
 import ReusableDataTable, { DataTableColumn } from "./ReusableDataTable";
 import PushComposer from "./PushComposer";
@@ -1187,13 +1189,18 @@ export function UsersSection() {
       key: "updatedAt",
       label: german ? "Aktiviert" : "Enabled",
       render: (row) => (
-        <Switch
-          size="small"
-          checked={row.enabled !== false}
-          disabled={toggleSegment.isPending && toggleSegment.variables?.id === row.id}
-          inputProps={{ "aria-label": `${german ? "Aktivieren" : "Enable"} ${row.name}` }}
+        <FormControlLabel
+          sx={mappingSwitchLabelSx}
           onClick={(event) => event.stopPropagation()}
-          onChange={(_event, enabled) => toggleSegment.mutate({ id: row.id, enabled })}
+          control={
+            <Switch
+              sx={webhookSwitchSx}
+              checked={row.enabled !== false}
+              disabled={toggleSegment.isPending && toggleSegment.variables?.id === row.id}
+              onChange={(_event, enabled) => toggleSegment.mutate({ id: row.id, enabled })}
+            />
+          }
+          label={row.enabled !== false ? (german ? "Aktiviert" : "Enabled") : (german ? "Deaktiviert" : "Disabled")}
         />
       ),
     },
