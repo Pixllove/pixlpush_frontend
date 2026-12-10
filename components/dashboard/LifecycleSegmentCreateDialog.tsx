@@ -458,10 +458,13 @@ export default function LifecycleSegmentCreateDialog({
                         ),
                 }}
               >
-                {SEGMENT_PURPOSES.filter((item) => item.key !== "other").map((item) => {
+                {SEGMENT_PURPOSES.filter((item) => item.key !== "other")
                   // Already in the project's list (switched on): pick it there, not here. A default mapped in the
                   // Webhook mapping comes back with preset null, so its name identifies it too.
-                  const added = segmentRows.data?.some((row) => (row.preset === item.key || row.name === item.label) && row.enabled !== false) ?? false;
+                  .map((item) => ({ item, added: segmentRows.data?.some((row) => (row.preset === item.key || row.name === item.label) && row.enabled !== false) ?? false }))
+                  // Added ones first, then the rest; each group keeps its usual order.
+                  .sort((a, b) => Number(b.added) - Number(a.added))
+                  .map(({ item, added }) => {
                   return (
                     <MenuItem key={item.key} value={item.key} disabled={added} sx={{ gap: 1 }}>
                       {item.label}
