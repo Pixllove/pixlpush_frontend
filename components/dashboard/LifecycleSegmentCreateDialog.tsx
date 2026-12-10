@@ -103,9 +103,11 @@ function RecommendedTag() {
 
 /** Entry/exit rule: icon and copy · data source · events with suggestions (stacks on narrow screens). */
 function RuleRow({
-  side, source, sources, onSourceChange, value, onChange, options, suggestions, disabled,
+  side, alone, source, sources, onSourceChange, value, onChange, options, suggestions, disabled,
 }: {
   side: "entry" | "exit";
+  /** No exit side shown: the entry row is just "Event". */
+  alone?: boolean;
   source: RuleSource | undefined;
   /** Sources this segment may use; the rest are shown disabled. */
   sources: RuleSource[];
@@ -123,7 +125,7 @@ function RuleRow({
       <Stack direction="row" gap={1.5} sx={{ minWidth: 0, borderRight: { md: "1px solid" }, borderColor: { md: "divider" }, pr: { md: 2 }, alignSelf: "stretch" }}>
         <Box sx={{ width: 44, height: 44, flexShrink: 0, borderRadius: 2, display: "grid", placeItems: "center", bgcolor: "#ece3fb", color: "primary.main" }}><Icon /></Box>
         <Box sx={{ minWidth: 0 }}>
-          <Typography fontWeight={600}>{side === "entry" ? "Entry event" : "Exit event"}</Typography>
+          <Typography fontWeight={600}>{side === "entry" ? (alone ? "Event" : "Entry event") : "Exit event"}</Typography>
           <Typography color="text.secondary" fontSize="var(--fs-12)">
             {side === "entry" ? "Events that add users to the segment." : "Events that remove users from the segment."}
           </Typography>
@@ -529,6 +531,7 @@ export default function LifecycleSegmentCreateDialog({
                   {(exitShown ? (["entry", "exit"] as const) : (["entry"] as const)).map((side) => (
                     <RuleRow
                       key={side}
+                      alone={!exitShown}
                       side={side}
                       source={ruleSource}
                       sources={ruleSources}
@@ -546,7 +549,7 @@ export default function LifecycleSegmentCreateDialog({
                 </Stack>
                 <Stack direction="row" gap={1} alignItems="center" sx={{ mt: 2.5, px: 1.5, py: 1, borderRadius: 1.5, bgcolor: "#f6f1ff" }}>
                   <InfoOutlined sx={{ fontSize: 18, color: "primary.main" }} />
-                  <Typography fontSize="var(--fs-12)">{exitShown ? "Entry events add users to the segment, and exit events remove users from it." : "Entry events add users to the segment."}</Typography>
+                  <Typography fontSize="var(--fs-12)">{exitShown ? "Entry events add users to the segment, and exit events remove users from it." : "Events add users to the segment."}</Typography>
                 </Stack>
               </Box>
             )}
