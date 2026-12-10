@@ -5540,11 +5540,15 @@ a {
   color: #168c5b;
   background: #dff8ec;
 }
+.journey-status.scheduled {
+  color: #2563c9;
+  background: #e6f0ff;
+}
 .journey-status.paused {
   color: #8b6470;
   background: #f3e9ed;
 }
-.journey-status.stopped {
+.journey-status.archived {
   color: #6b6378;
   background: #eeebf2;
 }
@@ -12516,8 +12520,7 @@ html[data-email-editor] body::before {
   color: #c2410c !important;
   background: #ffedd5 !important;
 }
-.journey-status-chip.archived,
-.journey-status-chip.stopped {
+.journey-status-chip.archived {
   color: #6b6378 !important;
   background: #eeebf2 !important;
 }
@@ -17313,8 +17316,7 @@ html:has(.dashboard-app)::-webkit-scrollbar {
 }
 .paused-chip,
 .neutral-chip,
-.journey-status-chip.archived,
-.journey-status-chip.stopped {
+.journey-status-chip.archived {
   color: var(--pp-text-2) !important;
   background: var(--pp-subtle) !important;
 }

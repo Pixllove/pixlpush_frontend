@@ -685,12 +685,12 @@ export const journeysApi = {
   /** A running journey accepts name changes only (409 JOURNEY_ACTIVE for trigger, audience or steps). */
   update: (projectId: string, journeyId: string, input: Partial<JourneyInput>) =>
     authRequest<Journey>(at(projectId, journeyPath(journeyId)), input, BASE, "PATCH"),
-  /** Soft-deletes any journey; active journeys are stopped before hiding. */
+  /** Permanently hides a draft or archived journey from the workspace. */
   remove: (projectId: string, journeyId: string) =>
     authRequest<void>(at(projectId, journeyPath(journeyId)), {}, BASE, "DELETE"),
-  /** activate (draft → live), pause, resume, archive (stops for good), duplicate (new draft copy). */
-  action: (projectId: string, journeyId: string, action: "activate" | "pause" | "resume" | "archive" | "duplicate", options?: { cancelQueued?: boolean }) =>
-    authRequest<Journey>(at(projectId, journeyPath(journeyId, `/${action}`)), options ?? {}, BASE, "POST"),
+  /** activate, pause, resume, archive, unarchive (restores as draft), or duplicate. */
+  action: (projectId: string, journeyId: string, action: "activate" | "pause" | "resume" | "archive" | "unarchive" | "duplicate") =>
+    authRequest<Journey>(at(projectId, journeyPath(journeyId, `/${action}`)), {}, BASE, "POST"),
   /** Keep one variant of an A/B test step; the test and its other variants are removed (works while running). */
   applyAbWinner: (projectId: string, journeyId: string, testKey: string, variantKey: string) =>
     authRequest<Journey>(at(projectId, journeyPath(journeyId, `/ab-tests/${encodeURIComponent(testKey)}/apply`)), { variantKey }, BASE, "POST"),

@@ -1,5 +1,5 @@
 import type { ApiError } from "@/types/auth";
-import type { Journey, JourneyInput, JourneyStep } from "@/types/project";
+import type { Journey, JourneyDisplayStatus, JourneyInput, JourneyStep } from "@/types/project";
 
 /**
  * The journey builder draws a root list of blocks plus Yes/No branches under each condition. The API stores
@@ -39,7 +39,17 @@ export function abResults(variants: Block[]) {
 }
 /** What the settings panel of each block holds, keyed by block id. */
 export type BlockSettings = Record<string, Record<string, string>>;
-export type BuilderStatus = "Draft" | "Running" | "Paused" | "Stopped";
+export type BuilderStatus = "Draft" | "Running" | "Scheduled" | "Paused" | "Archived";
+
+export const builderStatus = (displayStatus: JourneyDisplayStatus): BuilderStatus => {
+  switch (displayStatus) {
+    case "running": return "Running";
+    case "scheduled": return "Scheduled";
+    case "draft": return "Draft";
+    case "paused": return "Paused";
+    case "archived": return "Archived";
+  }
+};
 
 export interface BuilderState {
   name: string;
@@ -346,14 +356,7 @@ export function fromJourney(journey: Journey): BuilderState & { status: BuilderS
   const audience = journey.audience ?? {};
   return {
     name: journey.name,
-    status:
-      journey.status === "active"
-        ? "Running"
-        : journey.status === "draft"
-          ? "Draft"
-          : journey.status === "archived"
-            ? "Stopped"
-            : "Paused",
+    status: builderStatus(journey.displayStatus),
     entranceConfig: { allUsers: Boolean(audience.allUsers), lifecycle: audience.lifecycleSegmentIds?.[0] ?? "", audience: audience.audienceGroupIds?.[0] ?? "", ...(journey.trigger === "event" && journey.entryEvent ? { event: journey.entryEvent } : {}) },
     blocks,
     branches,
@@ -365,9 +368,8 @@ export function fromJourney(journey: Journey): BuilderState & { status: BuilderS
 const ERRORS: Record<string, string> = {
   INSUFFICIENT_ROLE: "You do not have permission to change journeys in this project.",
   JOURNEY_ACTIVE: "Pause the journey before changing its trigger, audience or steps.",
-  JOURNEY_ARCHIVED: "This journey was stopped and can no longer be edited.",
-  JOURNEY_STOPPED: "This journey was stopped and can no longer be edited.",
-  JOURNEY_NOT_DELETABLE: "Stop the journey before deleting it.",
+  JOURNEY_ARCHIVED: "This journey is archived. Unarchive it to restore it as a draft before editing.",
+  JOURNEY_NOT_DELETABLE: "Only draft or archived journeys can be deleted.",
   JOURNEY_CHANGED: "The journey changed meanwhile. Reload and try again.",
   NETWORK_ERROR: "Cannot reach the server. Check your connection.",
 };

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   AddRounded,
   ArrowBackRounded,
+  ArchiveRounded,
   CalendarMonthRounded,
   CallSplitRounded,
   CloseRounded,
@@ -21,8 +22,8 @@ import {
   SaveRounded,
   SearchRounded,
   SettingsRounded,
-  StopCircleRounded,
   TimerRounded,
+  UnarchiveRounded,
 } from "@mui/icons-material";
 import {
   Box,
@@ -70,6 +71,7 @@ import {
   MESSAGE_BLOCKS,
   abMaxVariants,
   abResults,
+  builderStatus,
   conditionOptions,
   mergeJourneyEventOptions,
   normalizeConditionRule,
@@ -270,7 +272,7 @@ export default function JourneyBuilder() {
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [addTarget]);
-  const [stopOpen, setStopOpen] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [toast, setToast] = useState("");
   const [branches, setBranches] = useState<Branches>({});
   const emailTemplateIds = Array.from(
@@ -410,9 +412,9 @@ export default function JourneyBuilder() {
       setBusy(false);
     }
   };
-  /** Creates the draft on the first save, updates it afterwards. A running journey only takes a new name. */
+  /** Creates the draft on the first save, updates it afterwards. Active journeys only take a new name. */
   const save = async () => {
-    if (status === "Running" && journeyId) {
+    if ((status === "Running" || status === "Scheduled") && journeyId) {
       await journeysApi.update(projectId!, journeyId, {
         name: name.trim() || "New Journey",
       });
@@ -443,32 +445,41 @@ export default function JourneyBuilder() {
   const setLive = () =>
     run("activate", async () => {
       const id = await save();
-      await journeysApi.action(projectId!, id, "activate");
-      setStatus("Running");
+      const activated = await journeysApi.action(projectId!, id, "activate");
+      setStatus(activated.displayStatus ? builderStatus(activated.displayStatus) : "Running");
       notify(jt("Journey is now live"));
     });
   const pause = () =>
     run("pause", async () => {
-      await journeysApi.action(projectId!, journeyId!, "pause");
-      setStatus("Paused");
+      const paused = await journeysApi.action(projectId!, journeyId!, "pause");
+      setStatus(paused.displayStatus ? builderStatus(paused.displayStatus) : "Paused");
       notify(jt("Journey paused"));
     });
   const resume = () =>
     run("resume", async () => {
-      await journeysApi.action(projectId!, journeyId!, "resume");
-      setStatus("Running");
+      const resumed = await journeysApi.action(projectId!, journeyId!, "resume");
+      setStatus(resumed.displayStatus ? builderStatus(resumed.displayStatus) : "Running");
       notify(jt("Journey resumed"));
     });
-  /** Stop a live journey; delete hides drafts or already stopped journeys. */
-  const stopOrDelete = () =>
-    run(status === "Running" || status === "Paused" ? "stop_journey" : "delete_journey", async () => {
-      setStopOpen(false);
-      if (journeyId) {
-        if (status === "Running" || status === "Paused")
-          await journeysApi.action(projectId!, journeyId, "archive");
-        else
-          await journeysApi.remove(projectId!, journeyId);
-      }
+  const archive = () =>
+    run("archive", async () => {
+      if (!journeyId) return;
+      await journeysApi.action(projectId!, journeyId, "archive");
+      setArchiveOpen(false);
+      router.push("/dashboard/journeys");
+    });
+  const unarchive = () =>
+    run("unarchive", async () => {
+      if (!journeyId) return;
+      await journeysApi.action(projectId!, journeyId, "unarchive");
+      setStatus("Draft");
+      setArchiveOpen(false);
+      notify(jt("Journey unarchived as a draft"));
+    });
+  const deleteJourney = () =>
+    run("delete_journey", async () => {
+      setArchiveOpen(false);
+      if (journeyId) await journeysApi.remove(projectId!, journeyId);
       router.push("/dashboard/journeys");
     });
   const setSetting = (blockId: string, key: string, value: string) =>
@@ -677,7 +688,7 @@ export default function JourneyBuilder() {
             <Button
               startIcon={<SaveRounded />}
               variant="contained"
-              disabled={busy || status === "Stopped"}
+              disabled={busy || status === "Archived"}
               onClick={saveDraft}
             >
               {jt("Save draft")}
@@ -693,7 +704,7 @@ export default function JourneyBuilder() {
                 {jt("Save & set live")}
               </Button>
             )}
-            {status === "Running" && (
+            {(status === "Running" || status === "Scheduled") && (
               <>
                 <Button
                   startIcon={<PauseCircleOutlineRounded />}
@@ -704,12 +715,13 @@ export default function JourneyBuilder() {
                   {jt("Pause")}
                 </Button>
                 <Button
-                  startIcon={<StopCircleRounded />}
-                  color="error"
+                  startIcon={<ArchiveRounded />}
+                  color="inherit"
                   variant="contained"
-                  onClick={() => setStopOpen(true)}
+                  disabled={busy}
+                  onClick={() => setArchiveOpen(true)}
                 >
-                  {jt("Stop journey")}
+                  {jt("Archive journey")}
                 </Button>
               </>
             )}{" "}
@@ -725,24 +737,38 @@ export default function JourneyBuilder() {
                   {jt("Resume")}
                 </Button>
                 <Button
-                  startIcon={<StopCircleRounded />}
-                  color="error"
+                  startIcon={<ArchiveRounded />}
+                  color="inherit"
                   variant="contained"
                   disabled={busy}
-                  onClick={() => setStopOpen(true)}
+                  onClick={() => setArchiveOpen(true)}
                 >
-                  {jt("Stop journey")}
+                  {jt("Archive journey")}
                 </Button>
               </>
             )}
-            <Button
-              startIcon={<DeleteOutlineRounded />}
-              color="error"
-              variant="outlined"
-              onClick={() => setStopOpen(true)}
-            >
-              {jt("Delete")}
-            </Button>
+            {status === "Archived" && (
+              <Button
+                startIcon={<UnarchiveRounded />}
+                color="primary"
+                variant="contained"
+                disabled={busy}
+                onClick={unarchive}
+              >
+                {jt("Unarchive journey")}
+              </Button>
+            )}
+            {(status === "Draft" || status === "Archived") && (
+              <Button
+                startIcon={<DeleteOutlineRounded />}
+                color="error"
+                variant="outlined"
+                disabled={busy}
+                onClick={() => setArchiveOpen(true)}
+              >
+                {jt("Delete")}
+              </Button>
+            )}
           </Stack>
         </Stack>
       </Box>
@@ -869,40 +895,40 @@ export default function JourneyBuilder() {
         />
       )}
       <Dialog
-        open={stopOpen}
+        open={archiveOpen}
         onClose={() => {
-          setStopOpen(false);
-          trackEditorAction("journey", "stop_or_delete", "cancelled");
+          setArchiveOpen(false);
+          trackEditorAction("journey", "archive_or_delete", "cancelled");
         }}
         maxWidth="xs"
         fullWidth
       >
         <DialogTitle>
-          {status === "Running" || status === "Paused" ? jt("Stop this journey?") : jt("Delete this journey?")}
+          {status === "Draft" || status === "Archived" ? jt("Delete this journey?") : jt("Archive this journey?")}
         </DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
-            {status === "Running" || status === "Paused"
-              ? jt("This stops the journey for everyone. Its details and history remain available to platform admins.")
-              : jt("This journey will be hidden from your workspace. Platform admins will retain its details and history.")}
+            {status === "Draft" || status === "Archived"
+              ? (german ? "Diese Journey wird aus deinem Arbeitsbereich gelöscht. Dieser Vorgang kann nicht rückgängig gemacht werden." : "This journey will be deleted from your workspace. This cannot be undone.")
+              : jt("This journey will be archived and removed from active automations. You can unarchive it later and it will return as a draft.")}
           </Typography>
         </DialogContent>
         <DialogActions>
           <Button
             onClick={() => {
-              setStopOpen(false);
-              trackEditorAction("journey", "stop_or_delete", "cancelled");
+              setArchiveOpen(false);
+              trackEditorAction("journey", "archive_or_delete", "cancelled");
             }}
           >
             {jt("Cancel")}
           </Button>
           <Button
-            color="error"
+            color={status === "Draft" || status === "Archived" ? "error" : "primary"}
             variant="contained"
             disabled={busy}
-            onClick={stopOrDelete}
+            onClick={status === "Draft" || status === "Archived" ? deleteJourney : archive}
           >
-            {status === "Running" || status === "Paused" ? jt("Stop journey") : jt("Delete journey")}
+            {status === "Draft" || status === "Archived" ? jt("Delete journey") : jt("Archive journey")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1318,7 +1344,7 @@ const JOURNEY_STATUS: Record<string, [string, string]> = {
   active: ["In progress", "green"],
   completed: ["Finished", "blue"],
   exited: ["Left early", "orange"],
-  failed: ["Stopped", "red"],
+  failed: ["Failed", "red"],
 };
 const MESSAGE_STATUS: Record<string, [string, string]> = {
   sent: ["Received", "green"],

@@ -135,6 +135,21 @@ describe('builder ↔ API mapping', () => {
     expect(back.conditionValues.cond1).toEqual(['Mobile push notification was not clicked']);
     expect(back.blocks[1]!.stats).toEqual({ sent: 4 });
   });
+
+  it('preserves the scheduled display status inside the builder', () => {
+    const input = toJourneyInput(state());
+    const back = fromJourney({
+      ...input,
+      id: 'scheduled-journey',
+      status: 'active',
+      displayStatus: 'scheduled',
+      messageType: 'mixed',
+      createdAt: '',
+      activatedAt: '',
+      steps: input.steps.map((step) => ({ ...step, stats: {} })),
+    } as Journey);
+    expect(back.status).toBe('Scheduled');
+  });
 });
 
 const item = (over: Partial<JourneyListItem>): JourneyListItem => ({
@@ -159,7 +174,7 @@ describe('journey list', () => {
     await waitFor(() => expect(api.list).toHaveBeenLastCalledWith('p1', expect.objectContaining({ status: 'draft', page: 1 })));
   });
 
-  it('pauses, duplicates, opens and deletes through the API', async () => {
+  it('pauses, duplicates, opens and archives through the API', async () => {
     wrap(<JourneyWorkspace />);
     const row = (await screen.findByText('Onboarding')).closest('tr')!;
     await userEvent.click(within(row).getByRole('checkbox'));
@@ -169,14 +184,30 @@ describe('journey list', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit Onboarding' }));
     expect(router.push).toHaveBeenCalledWith('/dashboard/journeys/builder?id=j1');
 
-    // a running journey is stopped first, then deleted; nothing happens before the confirmation
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete Onboarding' }));
-    expect(api.remove).not.toHaveBeenCalled();
+    // Active journeys can be archived, but the old stop/delete path is not exposed.
+    expect(screen.queryByRole('button', { name: 'Stop Onboarding' })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Archive Onboarding' }));
     const dialog = await screen.findByRole('dialog');
-    await userEvent.click(within(dialog).getAllByRole('button').at(-1)!);
-    await waitFor(() => expect(api.remove).toHaveBeenCalledWith('p1', 'j1'));
-    // The delete endpoint archives live journeys and cancels queued work atomically.
-    expect(api.action).not.toHaveBeenCalledWith('p1', 'j1', 'archive');
+    expect(within(dialog).getByText('Archive “Onboarding”?')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Archive journey' }));
+    await waitFor(() => expect(api.action).toHaveBeenCalledWith('p1', 'j1', 'archive'));
+    expect(api.remove).not.toHaveBeenCalled();
+  });
+
+  it('unarchives an archived journey from the Archived tab', async () => {
+    api.list.mockResolvedValue({
+      items: [item({ id: 'j3', name: 'Archived winback', status: 'archived', displayStatus: 'archived', activatedAt: null })],
+      total: 1,
+      page: 1,
+      limit: 25,
+      counts: { all: 1, running: 0, draft: 0, paused: 0, scheduled: 0, archived: 1 },
+    });
+    wrap(<JourneyWorkspace />);
+    await userEvent.click(await screen.findByRole('tab', { name: /^Archived/ }));
+    const row = (await screen.findByText('Archived winback')).closest('tr')!;
+    expect(within(row).getByText('Archived')).toBeInTheDocument();
+    await userEvent.click(within(row).getByRole('button', { name: 'Unarchive Archived winback' }));
+    await waitFor(() => expect(api.action).toHaveBeenCalledWith('p1', 'j3', 'unarchive'));
   });
 });
 
@@ -231,6 +262,20 @@ describe('journey builder', () => {
     expect(await screen.findByText('Your plan allows 1 active journey(s).')).toBeInTheDocument();
     expect(screen.getByText('Draft')).toBeInTheDocument();
   });
+
+  it('unarchives from inside the builder and returns to Draft', async () => {
+    search = 'id=j1';
+    const input = toJourneyInput(state());
+    api.get.mockResolvedValue({ ...input, id: 'j1', status: 'archived', displayStatus: 'archived', messageType: 'mixed', createdAt: '', activatedAt: null } as Journey);
+    api.action.mockResolvedValue({ ...input, id: 'j1', status: 'draft', displayStatus: 'draft' } as Journey);
+    wrap(<JourneyBuilder />);
+    expect(await screen.findByText('Archived')).toBeInTheDocument();
+    expect(screen.queryByText('Stop journey')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Unarchive journey' }));
+    await waitFor(() => expect(api.action).toHaveBeenCalledWith('p1', 'j1', 'unarchive'));
+    expect(screen.getByText('Draft')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save & set live' })).toBeInTheDocument();
+  });
 });
 
 describe('A/B test block', () => {
@@ -244,7 +289,8 @@ describe('A/B test block', () => {
   });
   const saved = (s: BuilderState, stats: Record<string, object> = {}, status: Journey['status'] = 'active') => {
     const input = toJourneyInput(s);
-    return { ...input, id: 'j1', status, displayStatus: 'running', messageType: 'push', createdAt: '', activatedAt: '', steps: input.steps.map((step) => ({ ...step, stats: stats[step.key] })) } as Journey;
+    const displayStatus = status === 'active' ? 'running' : status;
+    return { ...input, id: 'j1', status, displayStatus, messageType: 'push', createdAt: '', activatedAt: '', steps: input.steps.map((step) => ({ ...step, stats: stats[step.key] })) } as Journey;
   };
 
   it('saves the test and its variants, every variant continuing to the step after the test', () => {

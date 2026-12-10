@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowForwardRounded,
+  ArchiveRounded,
   AutoGraphRounded,
   ContentCopyRounded,
   DeleteOutlineRounded,
@@ -14,7 +15,7 @@ import {
   PlayCircleOutlineRounded,
   RocketLaunchRounded,
   SendRounded,
-  StopCircleRounded,
+  UnarchiveRounded,
 } from "@mui/icons-material";
 import {
   Box,
@@ -48,7 +49,7 @@ import { analyticsErrorCategory, trackNamedWebsiteEvent } from "@/lib/analytics/
 import { useTranslation } from "@/components/i18n/LanguageProvider";
 import { journeyText } from "./journeyI18n";
 
-type JourneyStatus = "Running" | "Draft" | "Paused" | "Scheduled" | "Stopped";
+type JourneyStatus = "Running" | "Draft" | "Paused" | "Scheduled" | "Archived";
 type JourneyRow = {
   id: string;
   name: string;
@@ -67,7 +68,7 @@ const statusLabel: Record<JourneyDisplayStatus, JourneyRow["status"]> = {
   scheduled: "Scheduled",
   draft: "Draft",
   paused: "Paused",
-  stopped: "Stopped",
+  archived: "Archived",
 };
 const when = (value: string | null) => formatUserDateTime(value);
 const toRow = (journey: JourneyListItem): JourneyRow => ({
@@ -86,9 +87,7 @@ const toRow = (journey: JourneyListItem): JourneyRow => ({
   completed: journey.completed.toLocaleString("en-US"),
   created: when(journey.createdAt),
   live: when(journey.activatedAt),
-  paused:
-    journey.displayStatus !== "running" &&
-    journey.displayStatus !== "scheduled",
+  paused: journey.displayStatus === "paused",
   createdAt: journey.createdAt,
 });
 
@@ -144,7 +143,7 @@ export default function JourneyWorkspace() {
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<JourneyRow | null>(null);
-  const [toEmergencyStop, setToEmergencyStop] = useState<JourneyRow | null>(null);
+  const [toArchive, setToArchive] = useState<JourneyRow | null>(null);
   const [notice, setNotice] = useState<{
     message: string;
     severity: "success" | "error";
@@ -235,7 +234,18 @@ export default function JourneyWorkspace() {
     row.status === "Running" ||
     row.status === "Scheduled" ||
     row.status === "Paused";
-  /** A running or paused journey is stopped before it can be hidden. */
+  const archive = (row: JourneyRow) =>
+    act(
+      `archive-${row.id}`,
+      () => journeysApi.action(projectId!, row.id, "archive"),
+      jt("Journey archived"),
+    );
+  const unarchive = (row: JourneyRow) =>
+    act(
+      `unarchive-${row.id}`,
+      () => journeysApi.action(projectId!, row.id, "unarchive"),
+      jt("Journey unarchived as a draft"),
+    );
   const remove = (row: JourneyRow) =>
     act(
       `delete-${row.id}`,
@@ -308,15 +318,21 @@ export default function JourneyWorkspace() {
     {
       key: "paused",
       label: jt("Pause / resume"),
-      render: (row) => (
+      render: (row) => {
+        const toggleLabel = row.status === "Paused"
+          ? "Resume"
+          : row.status === "Running" || row.status === "Scheduled"
+            ? "Pause"
+            : "—";
+        return (
         <Stack direction="row" alignItems="center" gap={0.3}>
           <Switch
             disableRipple
             className="journey-switch"
             inputProps={{
-              "aria-label": `${jt(row.paused ? "Resume" : "Pause")} ${row.name}`,
+              "aria-label": `${jt(toggleLabel)} ${row.name}`,
             }}
-            checked={!row.paused}
+            checked={row.status === "Running" || row.status === "Scheduled"}
             disabled={!canToggle(row) || Boolean(busy)}
             onChange={() =>
               act(
@@ -325,9 +341,9 @@ export default function JourneyWorkspace() {
                   journeysApi.action(
                     projectId!,
                     row.id,
-                    row.paused ? "resume" : "pause",
+                    row.status === "Paused" ? "resume" : "pause",
                   ),
-                jt(row.paused ? "Journey resumed" : "Journey paused"),
+                jt(row.status === "Paused" ? "Journey resumed" : "Journey paused"),
               )
             }
           />
@@ -336,10 +352,11 @@ export default function JourneyWorkspace() {
             color={canToggle(row) ? "#4775de" : "#a59bb2"}
             fontWeight={500}
           >
-            {jt(row.paused ? "Resume" : "Pause")}
+            {jt(toggleLabel)}
           </Typography>
         </Stack>
-      ),
+        );
+      },
     },
     { key: "started", label: jt("Started"), align: "right" },
     { key: "completed", label: jt("Completed"), align: "right" },
@@ -394,24 +411,37 @@ export default function JourneyWorkspace() {
           >
             <ContentCopyRounded fontSize="small" />
           </IconButton>
-          {/* A draft has never run: nothing to stop. */}
-          {row.status !== "Draft" && <IconButton
-            size="small"
-            aria-label={`${jt("Emergency stop")} ${row.name}`}
-            disabled={Boolean(busy) || !canToggle(row)}
-            onClick={() => { trackNamedWebsiteEvent("journey_emergency_stop_dialog_opened", { journey_id: row.id }); setToEmergencyStop(row); }}
-          >
-            <StopCircleRounded fontSize="small" />
-          </IconButton>}
-          <IconButton
-            size="small"
-            className="delete-action"
-            aria-label={`${jt("Delete")} ${row.name}`}
-            disabled={Boolean(busy)}
-            onClick={() => { trackNamedWebsiteEvent("journey_delete_started", { journey_id: row.id }); setToDelete(row); }}
-          >
-            <DeleteOutlineRounded fontSize="small" />
-          </IconButton>
+          {canToggle(row) && (
+            <IconButton
+              size="small"
+              aria-label={`${jt("Archive")} ${row.name}`}
+              disabled={Boolean(busy)}
+              onClick={() => { trackNamedWebsiteEvent("journey_archive_dialog_opened", { journey_id: row.id }); setToArchive(row); }}
+            >
+              <ArchiveRounded fontSize="small" />
+            </IconButton>
+          )}
+          {row.status === "Archived" && (
+            <IconButton
+              size="small"
+              aria-label={`${jt("Unarchive")} ${row.name}`}
+              disabled={Boolean(busy)}
+              onClick={() => void unarchive(row)}
+            >
+              <UnarchiveRounded fontSize="small" />
+            </IconButton>
+          )}
+          {(row.status === "Draft" || row.status === "Archived") && (
+            <IconButton
+              size="small"
+              className="delete-action"
+              aria-label={`${jt("Delete")} ${row.name}`}
+              disabled={Boolean(busy)}
+              onClick={() => { trackNamedWebsiteEvent("journey_delete_started", { journey_id: row.id }); setToDelete(row); }}
+            >
+              <DeleteOutlineRounded fontSize="small" />
+            </IconButton>
+          )}
         </Stack>
       ),
     },
@@ -491,7 +521,7 @@ export default function JourneyWorkspace() {
         }}
         ariaLabel={jt("Journey status views")}
         options={(
-          ["All", "Running", "Draft", "Paused", "Scheduled", "Stopped"] as const
+          ["All", "Running", "Draft", "Paused", "Scheduled", "Archived"] as const
         ).map((item) => ({
           value: item,
           label: jt(item),
@@ -576,29 +606,23 @@ export default function JourneyWorkspace() {
           void remove(row);
         }}
         title={german ? `„${toDelete?.name ?? ""}“ löschen?` : `Delete "${toDelete?.name ?? ""}"?`}
-        description={
-          toDelete &&
-          toDelete.status !== "Draft" &&
-          toDelete.status !== "Stopped"
-            ? german ? "Diese Journey wird gestoppt und in deinem Arbeitsbereich ausgeblendet. Plattformadministratoren behalten ihre Details und ihren Verlauf." : "This journey will be stopped and hidden from your workspace. Platform admins will retain its details and history."
-            : german ? "Diese Journey wird in deinem Arbeitsbereich ausgeblendet. Plattformadministratoren behalten ihre Details und ihren Verlauf." : "This journey will be hidden from your workspace. Platform admins will retain its details and history."
-        }
+        description={german ? "Diese Journey wird aus deinem Arbeitsbereich gelöscht. Dieser Vorgang kann nicht rückgängig gemacht werden." : "This journey will be deleted from your workspace. This cannot be undone."}
       />
-      <Dialog open={Boolean(toEmergencyStop)} onClose={() => !busy && setToEmergencyStop(null)} maxWidth="xs" fullWidth>
-          <DialogTitle>{german ? `„${toEmergencyStop?.name}“ stoppen und ausstehende Nachrichten abbrechen?` : `Stop “${toEmergencyStop?.name}” and cancel queued messages?`}</DialogTitle>
+      <Dialog open={Boolean(toArchive)} onClose={() => !busy && setToArchive(null)} maxWidth="xs" fullWidth>
+          <DialogTitle>{german ? `„${toArchive?.name}“ archivieren?` : `Archive “${toArchive?.name}”?`}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
-            {german ? "Die Journey wird pausiert und noch ausstehende Nachrichten werden abgebrochen. Eine bereits gesendete Nachricht kann nicht zurückgerufen werden. Die Journey bleibt pausiert, bis sie jemand fortsetzt." : "The journey will be paused and messages that are still queued will be canceled. A message already being sent cannot be recalled. The journey will stay paused until someone resumes it."}
+            {jt("This journey will be archived and removed from active automations. You can unarchive it later and it will return as a draft.")}
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => { if (toEmergencyStop) trackNamedWebsiteEvent("journey_emergency_stop_cancelled", { journey_id: toEmergencyStop.id }); setToEmergencyStop(null); }} disabled={Boolean(busy)}>{jt("Cancel")}</Button>
-          <Button color="error" variant="contained" disabled={Boolean(busy)} onClick={() => {
-            const row = toEmergencyStop!;
-            trackNamedWebsiteEvent("journey_emergency_stop_submitted", { journey_id: row.id });
-            setToEmergencyStop(null);
-            void act(`emergency-stop-${row.id}`, () => journeysApi.action(projectId!, row.id, "pause", { cancelQueued: true }), jt("Journey paused and queued messages canceled"));
-          }}>{jt("Emergency stop")}</Button>
+          <Button onClick={() => { if (toArchive) trackNamedWebsiteEvent("journey_archive_cancelled", { journey_id: toArchive.id }); setToArchive(null); }} disabled={Boolean(busy)}>{jt("Cancel")}</Button>
+          <Button color="primary" variant="contained" disabled={Boolean(busy)} onClick={() => {
+            const row = toArchive!;
+            trackNamedWebsiteEvent("journey_archive_submitted", { journey_id: row.id });
+            setToArchive(null);
+            void archive(row);
+          }}>{jt("Archive journey")}</Button>
         </DialogActions>
       </Dialog>
       <Toast
