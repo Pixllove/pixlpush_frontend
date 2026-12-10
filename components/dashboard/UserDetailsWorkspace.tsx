@@ -272,7 +272,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
               <DetailItem
                 icon={EmailRounded}
                 label={userText(german, "Email status", "E-Mail-Status")}
-                value={display(localizeKnownValue(user?.emailStatus, german), german)}
+                value={user?.email ? display(localizeKnownValue(user?.emailStatus, german), german) : userText(german, "No email", "Keine E-Mail")}
               />
               <DetailItem
                 icon={CalendarTodayRounded}

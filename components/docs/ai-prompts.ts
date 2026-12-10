@@ -79,6 +79,7 @@ ${registrationFlow.map((line, i) => `${i + 1}. ${line}`).join("\n")}
 Before writing identify(), read this project's user model and the sign-in, sign-up and profile API responses. Pass every user detail the profile needs, not just the id:
 - Map the app's fields to identify()'s own fields first: email, name, userType (plan, tier or role, e.g. free / premium / VIP), accountStatus, country, region, timezone, preferredLanguage, emailConsent.
 - Put other useful non-sensitive attributes in properties (snake_case, flat values), e.g. profile_completed, is_verified, signed_up_at.
+- Users who sign in with a phone number or a social login without an email: leave email and emailConsent out. Never send an empty string, a placeholder or a made-up address (e.g. <phone>@app.com); PixlPush emails only users with a real address. Send emailConsent only when the user has an email and actually chose. Record how they signed in as a property, e.g. login_method: "phone" | "email" | "google" | "apple", not the phone number itself.
 - Never send passwords, tokens, precise location, health, religion, sexual orientation or other sensitive data.
 - Call identify() again whenever these fields change: after registration completes, after a profile update and after a plan change, so PixlPush never keeps a stale user type.
 </user_profile>
