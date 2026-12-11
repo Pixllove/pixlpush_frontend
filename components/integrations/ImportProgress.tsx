@@ -11,10 +11,6 @@ const blink = keyframes`
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
 `;
-const sweep = keyframes`
-  0% { background-position: -150% 0; }
-  100% { background-position: 250% 0; }
-`;
 const ring = keyframes`
   0% { box-shadow: 0 0 0 0 rgba(91, 33, 182, 0.45); }
   70% { box-shadow: 0 0 0 8px rgba(91, 33, 182, 0); }
@@ -88,7 +84,6 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
   const usersPerMinute = rateIsFresh ? progress.usersPerMinute : null;
   const historyPercent = rereading && progress.phaseTotal ? Math.min(100, ((progress.phaseProcessed ?? 0) / progress.phaseTotal) * 100) : null;
   const historyUsersPerMin = rereading && historyPercent != null && total && eta && eta > 0 ? Math.round((total * (100 - historyPercent)) / 100 / (eta / 60)) : null;
-  const usersInApp = Math.min(projectUsers ?? processed, total ?? Infinity);
   const runningFor = status === "running" && syncStartedAt ? (Date.now() - Date.parse(syncStartedAt)) / 1000 : null;
   const historyUsersPerMinute = rateIsFresh ? progress.usersPerMinute : null;
   const currentUsers = projectUsers ?? (rereading ? null : processed);
@@ -129,15 +124,15 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
 
       {/* x of N users: N is counted on the customer's server */}
       <Stack direction="row" alignItems="baseline" gap={1} flexWrap="wrap">
-        <Typography fontWeight={800} fontSize="var(--fs-24)" color="#5b21b6" sx={{ fontVariantNumeric: "tabular-nums" }}>{n(kept != null ? Math.min(kept, total!) : rereading ? usersInApp : processed)}</Typography>
+        <Typography fontWeight={800} fontSize="var(--fs-24)" color="#5b21b6" sx={{ fontVariantNumeric: "tabular-nums" }}>{n(kept != null ? Math.min(kept, total!) : processed)}</Typography>
         <Typography fontWeight={600} fontSize="var(--fs-16)">
           {rereading
-            ? total != null ? `${de ? "von" : "of"} ${n(total)} ${de ? "Nutzern abgeglichen" : "users synced"}` : de ? "Nutzer abgeglichen" : "users synced"
+            ? total != null ? `${de ? "von" : "of"} ${n(total)} ${de ? "Nutzern mit Journeys und Segmenten abgeglichen" : "users synced with their journeys and segments"}` : de ? "Nutzer mit Journeys und Segmenten abgeglichen" : "users synced with their journeys and segments"
             : kept != null ? `${de ? "von" : "of"} ${n(total!)} ${de ? "Nutzern deines Servers sind in PixlPush" : "users from your server are in PixlPush"}` : total != null ? `${de ? "von" : "of"} ${n(total)} ${de ? "Nutzern importiert" : "users imported"}` : de ? "Nutzer importiert" : "users imported"}
         </Typography>
         {percent != null && (
           <Box sx={{ ml: "auto", px: 1, py: 0.25, borderRadius: 999, bgcolor: "rgba(91,33,182,0.1)", color: "#5b21b6", fontWeight: 700, fontSize: "var(--fs-13)" }}>
-            {(rereading && total ? Math.min(100, (usersInApp / total) * 100) : displayPercent!).toFixed(1)}% {de ? "fertig" : "complete"}
+            {(historyPercent ?? displayPercent!).toFixed(1)}% {de ? "fertig" : "complete"}
           </Box>
         )}
       </Stack>
@@ -151,26 +146,12 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
           {de ? `${n(dropped)} gelöscht oder übersprungen (z. B. auf deinem Server gelöscht). Nichts fehlt.` : `${n(dropped)} deleted or skipped (for example deleted on your server). Nothing is missing.`}
         </Typography>
       )}
-      {rereading && (
-        <Stack direction="row" alignItems="baseline" gap={1} sx={{ mt: 1.5 }}>
-          <Typography fontWeight={600} fontSize="var(--fs-15)">{de ? "Journey- und Segmentverlauf wird ergänzt" : "Adding their journey and segment history"}</Typography>
-          {historyPercent != null && <Typography fontWeight={700} color="#5b21b6" sx={{ ml: "auto" }}>{historyPercent.toFixed(1)}%</Typography>}
-        </Stack>
-      )}
       {(rereading || percent != null) && (
         <Box sx={{ position: "relative", mt: 1 }}>
-          <LinearProgress variant="determinate" value={rereading ? historyPercent ?? (total ? Math.min(100, (usersInApp / total) * 100) : 0) : percent!} aria-label={de ? "Importfortschritt" : "Import progress"}
+          <LinearProgress variant="determinate" value={historyPercent ?? percent ?? 0} aria-label={de ? "Importfortschritt" : "Import progress"}
             sx={{ height: 10, borderRadius: 5, bgcolor: "rgba(91,33,182,0.12)", "& .MuiLinearProgress-bar": {
               borderRadius: 5,
               bgcolor: done ? "#059669" : "#5b21b6",
-              // Shimmer runs inside the filled part only, so the bar keeps its real length.
-              ...(!done && status === "running" ? {
-                backgroundImage: "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.35) 50%, transparent 100%)",
-                backgroundSize: "40% 100%",
-                backgroundRepeat: "no-repeat",
-                animation: `${sweep} 1.8s linear infinite`,
-                "@media (prefers-reduced-motion: reduce)": { animation: "none" },
-              } : {}),
             } }} />
         </Box>
       )}
@@ -212,12 +193,12 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
               · {de ? "Läuft seit" : "Running for"} {roughDuration(runningFor, de).replace(/^(about|ca\.) /, "")}
             </Typography>
           )}
-          {status === "running" && rereading && historyUsersPerMin ? (
+          {status === "running" && historyUsersPerMin ? (
             <Typography variant="body2" fontWeight={600} color="#5b21b6" sx={{ ml: { sm: "auto" } }}>
               ~{n(historyUsersPerMin)} {de ? "Nutzer pro Minute" : "users per minute"}
             </Typography>
           ) : null}
-          {status === "running" && !rereading && usersPerMinute ? (
+          {status === "running" && !historyUsersPerMin && usersPerMinute ? (
             <Typography variant="body2" fontWeight={600} color="#5b21b6" sx={{ ml: { sm: "auto" } }}>
               {n(Math.round(usersPerMinute))} {de ? "Nutzer pro Minute" : "users per minute"}
             </Typography>
