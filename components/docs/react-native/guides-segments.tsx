@@ -92,12 +92,12 @@ export function onPurchaseConfirmed(purchase: { transactionId: string; plan: str
     </Step>
 
     <Step id="segments" number={2} title="Create the segment">
-      <Body>Open <b>Users → Lifecycle Segments → Create a lifecycle segment</b>, choose <b>Paywall drop-off</b>, then choose Mobile App or Website. Select <code>begin_checkout</code> under entry events and <code>purchase_completed</code>, <code>subscription_started</code>, and/or <code>trial_started</code> under exit events. Recommendations stay inactive until selected. Any selected entry event adds the user; any selected exit event removes them.</Body>
+      <Body>Open <b>Users → Lifecycle Segments → Create a lifecycle segment</b>, choose <b>Paywall drop-off</b>, then choose Mobile App or Website. Select <code>begin_checkout</code> under entry events and <code>purchase_completed</code>, <code>subscription_started</code>, and/or <code>trial_started</code> under exit events (a purchase or a trial start ends the drop-off). Recommended events are suggestions until you select them. Any selected entry event adds the user; any selected exit event removes them.</Body>
       <DataTable code={false} headers={["User did", "Lifecycle state"]} rows={[
         ["Viewed the paywall", "Enters Paywall drop-off"],
         ["Bought later", "Leaves Paywall drop-off automatically"],
       ]} />
-      <Callout tone="note" title="Choose the events your app sends">PixlPush shows events it has received from the selected SDK as observed. If no matching events have arrived yet, you can select the inactive recommendations and continue; users will match when those events arrive.</Callout>
+      <Callout tone="note" title="Choose the events your app sends">PixlPush shows events it has received from the selected SDK as observed. If no matching events have arrived yet, you can select the recommended events and continue; users will match when those events arrive.</Callout>
     </Step>
 
     <Step id="verify" number={3} title="Verify">

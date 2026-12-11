@@ -9,20 +9,20 @@ export const suggestedEvents: [name: string, when: string, journey: string][] = 
   ["registration_completed", "The last sign-up step succeeds (profile complete).", "Moves the user to Registration completed; ends the Registration started segment."],
   ["onboarding_completed", "The user finishes your setup flow.", "Goal of the onboarding journey: users who send it leave."],
   ["feature_used", "A key feature is used (property: feature).", "Branch an Events step: nudge users who never tried it."],
-  ["begin_checkout", "The user starts the checkout flow (properties: plan, placement).", "Enters the Paywall drop-off segment; starts an abandoned checkout journey."],
+  ["begin_checkout", "The user starts the checkout flow (properties: plan, placement).", "Entry event of Paywall drop-off; starts an abandoned checkout journey. trial_started or a purchase (purchase_completed, subscription_started, or the webhook purchase event) is its exit event."],
   ["cart_item_added", "An item is added to the cart.", "Starts an abandoned-cart journey."],
-  ["purchase_completed", "Payment is confirmed (properties: amount, currency, plan).", "Ends checkout and paywall drop-off journeys; starts a post-purchase journey."],
+  ["purchase_completed", "Payment is confirmed (properties: amount, currency, plan).", "Exit event of Paywall drop-off; ends checkout journeys; starts a post-purchase journey."],
   ["checkout_completed", "Website: checkout finishes.", "Ends the Paywall drop-off segment on the web."],
   ["restore_purchases_completed", "App: the user restores earlier purchases.", "Ends the Paywall drop-off segment in the app."],
-  ["trial_started", "A free trial begins (properties: plan, trial_days).", "Enters the Trial segment; can end a checkout drop-off journey."],
+  ["trial_started", "A free trial begins (properties: plan, trial_days).", "Enters the Trial segment; exit event of Paywall drop-off."],
   ["trial_canceled", "The user cancels a running trial.", "Moves users from Trial to Trial cancelled."],
   ["trial_converted", "A trial turns into a paid subscription.", "Ends the Trial segments."],
   ["trial_expired", "A trial ends without converting.", "Ends the Trial segments; starts a win-back journey."],
-  ["subscription_started", "A paid subscription begins (properties: plan, billing_period).", "Enters the Active subscription segment; ends trial and checkout drop-off journeys."],
+  ["subscription_started", "A paid subscription begins (properties: plan, billing_period).", "Enters the Active subscription segment; exit event of Paywall drop-off; ends trial journeys."],
   ["subscription_canceled", "A subscription is cancelled while access remains.", "Enters the Cancelled subscription segment; starts a win-back journey."],
   ["subscription_expired", "A subscription ends.", "Enters the Expired subscription segment; subscription_started is its goal."],
-  ["account_paused", "The user pauses their account. Also send accountStatus: \"paused\" with identify() or updateUser().", "Sets the account status to paused and enters the Paused account segment."],
-  ["account_resumed", "The user reactivates a paused account. Also send accountStatus: \"active\".", "Sets the account status back to active and ends the Paused account segment."],
+  ["account_paused", "The user pauses their account. Also send accountStatus: \"paused\" with identify() or updateUser().", "Sets the account status to paused; entry event of Paused account."],
+  ["account_resumed", "The user reactivates a paused account. Also send accountStatus: \"active\".", "Sets the account status back to active; exit event of Paused account. The user is then in no segment until a newer entry event."],
 ];
 
 /** The order the default Lifecycle segments expect, the same for every SDK (docs and AI prompts). */
@@ -38,8 +38,10 @@ export const segmentRules: string[] = [
   "A user is in one Lifecycle segment at a time. Every event moves its user right away.",
   "Purchase rules win first (current subscription or purchase state). Then account status: accountStatus \"paused\" puts the user in Paused account until it is \"active\" again.",
   "Otherwise the newest entry event wins, whichever source sent it (app SDK, website SDK or webhook).",
+  "Entry and exit events: Purchase segments, Paywall drop-off and Paused account have both. A newer exit event removes the user. Paywall drop-off: begin_checkout enters; trial_started or a purchase (purchase_completed, subscription_started, or the webhook purchase event) exits. Paused account: account_paused enters; account_resumed exits. Other segments have only entry events.",
   "A new project starts with 4 default segments on: User identified, Registration started, Registration completed and Paywall drop-off. Any other default segment switches on the first time PixlPush receives one of its entry events.",
   "Pausing: track account_paused and send accountStatus \"paused\"; resuming: track account_resumed and send accountStatus \"active\". Either one alone also works, but send both.",
+  "After account_resumed the user is in no Lifecycle segment until a newer entry event arrives; events from before the resume never place them again. Purchase rules still apply.",
 ];
 export const segmentRulesText = segmentRules.map((line) => `- ${line}`).join("\n");
 

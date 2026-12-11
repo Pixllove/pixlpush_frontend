@@ -188,7 +188,6 @@ export function membershipIssues(membership?: Membership, selectedType?: Segment
   const issues: string[] = [];
   if (segmentType === "purchase" && !membership.products.length) issues.push("Choose at least one product.");
   // Entry and exit events are optional; a source is only needed for chosen events.
-  if (segmentType === "other" && membership.userTypes.length) issues.push("User type only applies to purchase rules.");
   if (segmentType === "purchase") {
     const unknown = [...membership.signals, ...(membership.exitSignals ?? [])].filter((signal) => !SIGNAL.has(signal));
     if (unknown.length) issues.push(`Unknown event or state: ${unknown.join(", ")}.`);
@@ -349,8 +348,6 @@ export function MembershipEventField({
           options={options}
           disabled={disabled || !source}
           placeholder={source ? (de ? "Ereignisse auswählen" : "Choose events") : (de ? "Zuerst eine Quelle auswählen" : "Choose a source first")}
-          // "segment_entered:VIP" is received when the server sends segment_entered (the name is a field).
-          inactive={receivedReady ? (event) => !sourceEvents.includes(event) && !sourceEvents.includes(event.split(":")[0]) : undefined}
           onChange={onValuesChange}
         />
       </Box>
@@ -380,9 +377,12 @@ export function SourceEventsEditor({
   onChange,
   receivedReady,
   recommendedSource,
+  showExit = false,
 }: {
   receivedReady?: boolean;
   recommendedSource?: EventSource;
+  /** Exit event field: only Other rows linked to Paywall drop-off or Paused account. */
+  showExit?: boolean;
   segmentName: string;
   membership: Membership | undefined;
   received: Record<EventSource, string[]>;
@@ -394,6 +394,7 @@ export function SourceEventsEditor({
   disabled?: boolean;
   onChange: (membership: Membership | undefined) => void;
 }) {
+  const de = useTranslation().language === "de";
   const recommended = recommendedSource ?? RECOMMENDED_SOURCE;
   const fallback = sourceOptions.includes(recommended) ? recommended : undefined;
   const entrySource = membership?.entrySource ?? membership?.eventSource ?? fallback;
@@ -411,7 +412,7 @@ export function SourceEventsEditor({
       <MembershipEventField
         receivedReady={receivedReady}
         segmentName={segmentName}
-        label="Entry event"
+        label={de ? "Eintrittsereignis" : "Entry event"}
         side="entry"
         source={entrySource}
         values={membership?.signals ?? []}
@@ -424,11 +425,11 @@ export function SourceEventsEditor({
         onSourceChange={(entrySource) => update({ entrySource, eventSource: undefined, signals: [] })}
         onValuesChange={(signals) => update({ signals, entrySource, eventSource: undefined })}
       />
-      {/* Exit event hidden for Other segments: members follow the entry event (and the webhook segment_exited).
+      {showExit && (
       <MembershipEventField
       receivedReady={receivedReady}
       segmentName={segmentName}
-      label="Exit event"
+      label={de ? "Austrittsereignis" : "Exit event"}
       side="exit"
       source={exitSource}
       values={membership?.exitSignals ?? []}
@@ -441,7 +442,7 @@ export function SourceEventsEditor({
       onSourceChange={(exitSource) => update({ exitSource, exitSignals: [] })}
       onValuesChange={(exitSignals) => update({ exitSignals, exitSource })}
       />
-      */}
+      )}
     </Stack>
   );
 }
@@ -474,12 +475,9 @@ function ChipField({
   describe,
   showLabel = true,
   labelNode,
-  inactive,
   onChange,
 }: {
   labelNode?: React.ReactNode;
-  /** Events the source has not sent yet: shown greyed and dashed. */
-  inactive?: (option: string) => boolean;
   /** Optional hint after an option, e.g. "Monthly" or "One-time". */
   describe?: (option: string) => string | null | undefined;
   showLabel?: boolean;
@@ -527,7 +525,6 @@ function ChipField({
               <Checkbox size="small" checked={selected} sx={{ p: 0.5, mr: 1 }} />
               <Box component="span" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{option}</Box>
               {hint ? <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>{hint}</Typography> : null}
-              {inactive?.(option) && <Chip size="small" variant="outlined" label="Inactive" sx={{ ml: "auto", pl: 0, flexShrink: 0, height: 18, fontSize: 10, color: "text.secondary", "& .MuiChip-label": { px: 0.75 } }} />}
             </li>
           );
         }}
@@ -538,9 +535,9 @@ function ChipField({
               <Chip
                 key={key}
                 size="small"
-                label={inactive?.(item) ? `${item} · inactive` : item}
-                title={inactive?.(item) ? `${item}: not received from this source yet` : item}
-                sx={inactive?.(item) ? { ...chipSx, bgcolor: "transparent", color: "text.secondary", border: "1px dashed", borderColor: "divider" } : chipSx}
+                label={item}
+                title={item}
+                sx={chipSx}
                 {...props}
               />
             );
@@ -582,7 +579,6 @@ export function MembershipEditor({
   sourceOptions,
   observedSignals = [],
   productPeriods = {},
-  userTypes = [],
   suggestion,
   entrySuggestions = [],
   exitSuggestions = [],
@@ -605,7 +601,6 @@ export function MembershipEditor({
   /** Subscription events seen in the sample; listed first. */
   observedSignals?: string[];
   /** user_type values seen in the sample. */
-  userTypes?: string[];
   /** Proposed from the sample; applied only when the customer clicks "Use suggestion". */
   suggestion?: (Membership & { note: string }) | null;
   entrySuggestions?: string[];
@@ -633,7 +628,7 @@ export function MembershipEditor({
           products: usable.products,
           signals: usable.signals,
           exitSignals: usable.exitSignals ?? [],
-          userTypes: usable.userTypes,
+          userTypes: [],
           entrySource: "webhook" as const,
           exitSource: "webhook" as const,
         }
@@ -657,8 +652,8 @@ export function MembershipEditor({
           title={
             de ? (
               <Box component="ul" sx={{ m: 0, pl: 2 }}>
-                <li><b>Eintritt und Verbleib</b> solange ein {rule.products.join(" oder ")} Abonnement den Status {states.map((s) => STATE_LABEL_DE[s] ?? s).join(", ")}{rule.userTypes.length ? ` und der Benutzertyp ${rule.userTypes.join(" oder ")} ist` : ""} hat.</li>
-                <li><b>Austritt</b> bei jedem anderen Status dieses Produkts oder wenn der Benutzertyp nicht mehr übereinstimmt.</li>
+                <li><b>Eintritt und Verbleib</b> solange ein {rule.products.join(" oder ")} Abonnement den Status {states.map((s) => STATE_LABEL_DE[s] ?? s).join(", ")} hat.</li>
+                <li><b>Austritt</b> bei jedem anderen Status dieses Produkts.</li>
                 <li>Andere Produkte ändern dieses Segment nie.</li>
               </Box>
             ) : (
@@ -667,13 +662,10 @@ export function MembershipEditor({
                 <b>Enters and stays</b> while a {rule.products.join(" or ")}{" "}
                 {de ? "Abonnement hat den Status " : "subscription is "}
                 {states.map((s) => (de ? STATE_LABEL_DE : STATE_LABEL)[s] ?? s).join(", ")}
-                {rule.userTypes.length
-                  ? de ? ` und der Benutzertyp ${rule.userTypes.join(" oder ")} ist` : ` and user type is ${rule.userTypes.join(" or ")}`
-                  : ""}
                 .
               </li>
               <li>
-                <b>{de ? "Austritt" : "Exits"}</b>{de ? " bei jedem anderen Status dieses Produkts oder wenn der Benutzertyp nicht mehr übereinstimmt." : " on any other state for that product, or when the user type no longer matches."}
+                <b>{de ? "Austritt" : "Exits"}</b>{de ? " bei jedem anderen Status dieses Produkts." : " on any other state for that product."}
               </li>
               <li>{de ? "Andere Produkte ändern dieses Segment nie." : "Other products never change this segment."}</li>
             </Box>
@@ -731,16 +723,6 @@ export function MembershipEditor({
         onSourceChange={(exitSource) => update({ ...rule, exitSource, exitSignals: [] })}
         onValuesChange={(exitSignals) => update({ ...rule, exitSignals })}
       />
-      {segmentType === "purchase" && <ChipField
-        label={de ? "Benutzertyp" : "User type"}
-        labelNode={<Box component="span" sx={{ display: "flex", flexDirection: "column", whiteSpace: "nowrap" }}>{de ? "Benutzertyp" : "User type"}<Typography component="span" sx={{ fontSize: 12, fontWeight: 400, color: "text.secondary" }}>(optional)</Typography></Box>}
-        value={rule.userTypes}
-        options={userTypes}
-        freeSolo
-        disabled={disabled}
-        placeholder={de ? "Beliebig" : "Any"}
-        onChange={(next) => update({ ...rule, userTypes: next })}
-      />}
     </Stack>
   );
 }

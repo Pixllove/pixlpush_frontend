@@ -50,6 +50,7 @@ import {
 import {
   SEGMENT_PURPOSES,
   type SegmentSource,
+  hasExitEvent,
 } from "@/lib/lifecycle-purposes";
 import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
 
@@ -322,7 +323,7 @@ export default function LifecycleSegmentCreateDialog({
   );
   // Only Purchase segments (custom Purchase, or the subscription and trial defaults) show an exit event.
   // A hidden default keeps its configured exit events; a custom Other segment saves none.
-  const exitShown = customType === "purchase" || /^(subscription|trial)_/.test(purpose?.key ?? "");
+  const exitShown = hasExitEvent(purpose?.key, customType === "purchase");
   const exit = exitShown || purpose ? exitDraft : [];
   // Membership rules card: one data source for the whole segment (saved as server or SDK rules).
   const ruleSource: RuleSource | undefined = isWebhook ? "webhook" : source === "sdk" ? selectedSdk : undefined;

@@ -10,12 +10,18 @@ const sourceField = (side: string) => screen.getByLabelText(`Explorers ${side} s
 const received = { web: ["page_viewed"], mobile: ["playlist_created", "purchase", "subscription_started"], webhook: ["account_deleted"] };
 const sources = ["web", "mobile", "webhook"] as const;
 
-function Harness({ onChange = () => {}, entrySuggestionsBySource = {} }: { onChange?: (membership: unknown) => void; entrySuggestionsBySource?: Record<string, string[]> }) {
+function Harness({ onChange = () => {}, entrySuggestionsBySource = {}, showExit = false }: { onChange?: (membership: unknown) => void; entrySuggestionsBySource?: Record<string, string[]>; showExit?: boolean }) {
   const [membership, setMembership] = useState<any>();
-  return <SourceEventsEditor segmentName="Explorers" membership={membership} received={received} sourceOptions={[...sources]} entrySuggestionsBySource={entrySuggestionsBySource} onChange={(next) => { setMembership(next); onChange(next); }} />;
+  return <SourceEventsEditor segmentName="Explorers" membership={membership} received={received} sourceOptions={[...sources]} entrySuggestionsBySource={entrySuggestionsBySource} showExit={showExit} onChange={(next) => { setMembership(next); onChange(next); }} />;
 }
 
 describe("segment event source mappings", () => {
+  it("Paywall drop-off / Paused account Other rows show the exit field", () => {
+    render(<Harness showExit />);
+    expect(screen.getByRole("combobox", { name: "Entry event events" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Exit event events" })).toBeTruthy();
+  });
+
   it("lists only the chosen source's events plus its suggestions", async () => {
     render(<Harness entrySuggestionsBySource={{ mobile: ["registration_started"] }} />);
     fireEvent.mouseDown(sourceField("Entry event"));
@@ -24,8 +30,6 @@ describe("segment event source mappings", () => {
     const list = screen.getByRole("listbox");
     for (const name of ["playlist_created", "purchase", "registration_started"]) expect(within(list).getByText(name)).toBeTruthy();
     expect(within(list).queryByText("account_deleted")).toBeNull();
-    // App SDK has not sent the suggestion yet, so it is marked inactive.
-    expect(within(list).getAllByText("Inactive")).toHaveLength(1);
   });
 
   it("stores the entry source and events; Other rows show no exit field", async () => {

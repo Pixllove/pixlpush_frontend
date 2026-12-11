@@ -3,6 +3,7 @@ import { Box, Button, Chip, Divider, Stack, Typography } from "@mui/material";
 import type { ReactNode } from "react";
 import SidePanel from "./SidePanel";
 import type { LifecycleSegment } from "@/types/project";
+import { hasExitEvent } from "@/lib/lifecycle-purposes";
 
 type Rules = {
   source?: string;
@@ -36,14 +37,34 @@ function RecommendedTag({ label }: { label: string }) {
   return <Chip size="small" label={label} sx={{ height: 18, fontSize: 10, fontWeight: 500, bgcolor: "rgba(124, 58, 237, 0.12)", color: "primary.main", "& .MuiChip-label": { px: 0.75 } }} />;
 }
 
-function EventRule({ side, title, detail, source, recommended, items, empty }: {
+const SOURCE_LABEL: Record<string, string> = { web: "Web SDK", mobile: "App SDK", webhook: "Webhook" };
+
+/**
+ * Groups saved rule events by where they come from, like the webhook mapping row: "mapped:<source>:<event>"
+ * belongs to that source (shown without the prefix); any other name belongs to the rule's own source.
+ */
+export function eventsBySource(items: string[] | undefined, plainSource: string): { source: string; items: string[] }[] {
+  const groups = new Map<string, string[]>();
+  for (const item of items ?? []) {
+    const m = /^mapped:(web|mobile|webhook):(.+)$/.exec(item);
+    // Server rules read plain names from the webhook only; SDK events count only through their mapped:<source>: key.
+    const source = m ? SOURCE_LABEL[m[1]] : plainSource;
+    const name = m ? m[2] : item;
+    const list = groups.get(source) ?? [];
+    if (!list.includes(name)) list.push(name);
+    groups.set(source, list);
+  }
+  return groups.size ? [...groups].map(([source, list]) => ({ source, items: list })) : [{ source: plainSource, items: [] }];
+}
+
+function EventRule({ side, title, detail, groups, recommended, empty, labels }: {
   side: "entry" | "exit";
   title: string;
   detail: string;
-  source: string;
+  groups: { source: string; items: string[] }[];
   recommended?: string;
-  items?: string[];
   empty: string;
+  labels: { source: string; event: string };
 }) {
   const Icon = side === "entry" ? PersonAddAltOutlined : PersonRemoveOutlined;
   return (
@@ -55,19 +76,21 @@ function EventRule({ side, title, detail, source, recommended, items, empty }: {
           <Typography fontSize="var(--fs-12)" color="text.secondary">{detail}</Typography>
         </Box>
       </Stack>
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "minmax(190px, 0.7fr) minmax(0, 1.3fr)" }, gap: 1.25 }}>
-        <Box sx={{ minWidth: 0 }}>
-          {caption("Data source")}
-          <ValueBox items={[]} empty="">
-            <Typography fontSize="var(--fs-13)">{source}</Typography>
-            {recommended ? <RecommendedTag label={recommended} /> : null}
-          </ValueBox>
+      {groups.map(({ source, items }) => (
+        <Box key={source} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "minmax(190px, 0.7fr) minmax(0, 1.3fr)" }, gap: 1.25 }}>
+          <Box sx={{ minWidth: 0 }}>
+            {caption(labels.source)}
+            <ValueBox items={[]} empty="">
+              <Typography fontSize="var(--fs-13)">{source}</Typography>
+              {recommended && source === "Webhook" ? <RecommendedTag label={recommended} /> : null}
+            </ValueBox>
+          </Box>
+          <Box sx={{ minWidth: 0 }}>
+            {caption(labels.event)}
+            <ValueBox items={items} empty={empty} />
+          </Box>
         </Box>
-        <Box sx={{ minWidth: 0 }}>
-          {caption("Event")}
-          <ValueBox items={items} empty={empty} />
-        </Box>
-      </Box>
+      ))}
     </Stack>
   );
 }
@@ -94,7 +117,11 @@ export default function SegmentSettingsPanel({ segment, german, onClose }: { seg
         : rules.source === "preset"
           ? t("Webhook or SDK", "Webhook oder SDK")
           : "SDK";
-  const recommended = source === "Webhook" ? t("Recommended", "Empfohlen") : undefined;
+  // Exit event: Purchase, plus Paywall drop-off / Paused account (also when a webhook row is linked by name).
+  const showExit = hasExitEvent(segment?.preset ?? segment?.name, purchase);
+  // "Recommended" only where the webhook is the recommended source: Purchase rules.
+  const recommended = purchase ? t("Recommended", "Empfohlen") : undefined;
+  const labels = { source: t("Data source", "Datenquelle"), event: t("Event", "Ereignis") };
   const enter = purchase ? rules.signals ?? rules.enter : rules.enter ?? rules.conditions?.map((c) => c.event);
   const entryDetail = t("Events that add users to the segment.", "Ereignisse, die Nutzer zum Segment hinzufügen.");
   const exitDetail = t("Events that remove users from the segment.", "Ereignisse, die Nutzer aus dem Segment entfernen.");
@@ -132,30 +159,23 @@ export default function SegmentSettingsPanel({ segment, german, onClose }: { seg
                 <ValueBox items={rules.products} empty={none} />
               </Box>
             )}
-            <EventRule side="entry" title={t("Entry event", "Eintrittsereignis")} detail={entryDetail} source={source} recommended={recommended} items={enter} empty={none} />
-            {/* Exit event shown for Purchase segments only, like the webhook mapping. */}
-            {purchase && (
+            <EventRule side="entry" title={t("Entry event", "Eintrittsereignis")} detail={entryDetail} groups={eventsBySource(enter, source)} recommended={recommended} labels={labels} empty={none} />
+            {showExit && (
               <EventRule
                 side="exit"
                 title={t("Exit event", "Austrittsereignis")}
                 detail={exitDetail}
-                source={source}
+                groups={eventsBySource(rules.exit, source)}
                 recommended={recommended}
-                items={rules.exit}
+                labels={labels}
                 empty={purchase ? t("Any other subscription state", "Jeder andere Abo-Zustand") : none}
               />
-            )}
-            {purchase && (
-              <Box>
-                {caption(`${t("User type", "Nutzertyp")} ${t("(optional)", "(optional)")}`)}
-                <ValueBox items={rules.userTypes} empty={t("Any user type", "Jeder Nutzertyp")} />
-              </Box>
             )}
           </Stack>
           <Stack direction="row" gap={1} alignItems="center" sx={{ mt: 2, px: 1.5, py: 1, borderRadius: 1.5, bgcolor: "#f6f1ff" }}>
             <InfoOutlined sx={{ fontSize: 18, color: "primary.main" }} />
             <Typography fontSize="var(--fs-12)">
-              {purchase
+              {showExit
                 ? t("Entry events add users to the segment, and exit events remove users from it. The most recent of these events decides.", "Eintrittsereignisse fügen Nutzer hinzu, Austrittsereignisse entfernen sie. Das jeweils neueste Ereignis entscheidet.")
                 : t("Entry events add users to the segment.", "Eintrittsereignisse fügen Nutzer zum Segment hinzu.")}
             </Typography>

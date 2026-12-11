@@ -53,6 +53,7 @@ import {
   entryExitChoices,
   matchPredefined,
   predefinedAssociationsToPublish,
+  hasExitEvent,
 } from "@/lib/lifecycle-purposes";
 import EventMappingDialog from "./EventMappingDialog";
 import { analyticsErrorCategory, trackWebsiteEvent } from "@/lib/analytics/events";
@@ -510,7 +511,9 @@ export default function WebhookMapping({
       if (!m) return [];
       return [
         ...(m.entrySource && !m.signals.length ? [`${segment.sourceName}:enter`] : []),
-        ...(m.exitSource && !(m.exitSignals ?? []).length ? [`${segment.sourceName}:exit`] : []),
+        // Other rows had no exit field until Paywall drop-off / Paused account got one: an empty saved exit there
+        // was never emptied by the customer, so it is prefilled (the backend also falls back to the default exits).
+        ...(m.exitSource && !(m.exitSignals ?? []).length && (segment.segmentType ?? (m.products.length ? "purchase" : "other")) === "purchase" ? [`${segment.sourceName}:exit`] : []),
       ];
     })));
     setMembershipDrafts(Object.fromEntries(currentSegments.flatMap((segment) => {
@@ -704,7 +707,7 @@ export default function WebhookMapping({
           products: suggested.products,
           signals: suggested.signals,
           exitSignals: suggested.exitSignals ?? [],
-          userTypes: suggested.userTypes,
+          userTypes: [],
           entrySource: defaultSource,
           exitSource: defaultSource,
         }
@@ -916,8 +919,8 @@ export default function WebhookMapping({
     const savedEntry = sentOnly(base.signals, entrySource);
     const savedExit = sentOnly(base.exitSignals ?? [], exitSource);
     const signals = savedEntry.length || clearedSides.has(`${segment.sourceName}:enter`) ? savedEntry : sideSuggestions(filled, kind, entrySource, "enter", []);
-    // Other rows have no Exit event field: nothing hidden is filled in.
-    const exitSignals = kind === "other" ? savedExit : savedExit.length || clearedSides.has(`${segment.sourceName}:exit`) ? savedExit : sideSuggestions(filled, kind, exitSource, "exit", signals);
+    // Other rows show an Exit event only for Paywall drop-off / Paused account: nothing hidden is filled in.
+    const exitSignals = kind === "other" && !hasExitEvent(filled.lifecycle) ? savedExit : savedExit.length || clearedSides.has(`${segment.sourceName}:exit`) ? savedExit : sideSuggestions(filled, kind, exitSource, "exit", signals);
     if (!m && !signals.length && !exitSignals.length) return filled;
     return { ...filled, segmentType: kind, membership: { ...base, signals, exitSignals, entrySource, exitSource, eventSource: undefined } };
   };
@@ -932,7 +935,7 @@ export default function WebhookMapping({
     if (!suggestion?.products.length || !suggestion.signals.length) return segment;
     // A lifecycle segment shared with another row keeps following server events.
     if (allSegments.some((other) => other.sourceName !== segment.sourceName && other.enabled !== false && lifecycleOf(other) === segment.lifecycle)) return segment;
-    return { ...segment, membership: { products: suggestion.products, signals: suggestion.signals, userTypes: suggestion.userTypes } };
+    return { ...segment, membership: { products: suggestion.products, signals: suggestion.signals, userTypes: [] } };
   };
   // Saved rows whose empty sides are filled with suggestions still need publishing (rows only seen, not saved, stay off).
   const unsaved = dirty || segmentDataReady && segments.some((segment) => {
@@ -1544,7 +1547,7 @@ export default function WebhookMapping({
           {tr("Segments", "Segmente")}
         </Typography>
         <Typography variant="caption" color="text.secondary">
-          {tr("Every segment your server sends is listed here, turned off. Turn one on, choose a predefined PixlPush lifecycle segment or create a custom one, and set its membership rules: the product, the events or data, and the user type that put users in and take them out. Rules are prefilled from your webhook data; review them, then publish.", "Jedes von deinem Server gesendete Segment wird hier zunächst deaktiviert aufgelistet. Aktiviere ein Segment, wähle ein vordefiniertes PixlPush-Lifecycle-Segment oder erstelle ein eigenes und lege die Mitgliedschaftsregeln fest: Produkt, Ereignisse oder Daten sowie der Benutzertyp, durch die Benutzer aufgenommen oder entfernt werden. Die Regeln werden aus deinen Webhook-Daten vorausgefüllt. Prüfe sie und veröffentliche sie anschließend.")}
+          {tr("Every segment your server sends is listed here, turned off. Turn one on, choose a predefined PixlPush lifecycle segment or create a custom one, and set its membership rules: the product (Purchase only) and the entry and exit events that put users in and take them out. Rules are prefilled from your webhook data; review them, then publish.", "Jedes von deinem Server gesendete Segment wird hier zunächst deaktiviert aufgelistet. Aktiviere ein Segment, wähle ein vordefiniertes PixlPush-Lifecycle-Segment oder erstelle ein eigenes und lege die Mitgliedschaftsregeln fest: das Produkt (nur bei Kauf) sowie die Eintritts- und Austrittsereignisse, durch die Benutzer aufgenommen oder entfernt werden. Die Regeln werden aus deinen Webhook-Daten vorausgefüllt. Prüfe sie und veröffentliche sie anschließend.")}
         </Typography>
         <Box sx={{ mt: 1, border: { lg: "1px solid" }, borderColor: { lg: "divider" }, borderRadius: { lg: 3 }, overflow: { lg: "hidden" } }}>
         {!segmentDataReady && (
@@ -1666,6 +1669,7 @@ export default function WebhookMapping({
                     received={received}
                     sourceOptions={eventSourceOptions}
                     recommendedSource={otherSource}
+                    showExit={hasExitEvent(lifecycleOf(segment))}
                     entrySuggestionsBySource={sourceEventSuggestions("enter")}
                     exitSuggestionsBySource={sourceEventSuggestions("exit")}
                     disabled={!canEdit || busy}
@@ -1684,7 +1688,6 @@ export default function WebhookMapping({
                 sourceOptions={purchaseSources}
                 observedSignals={sample.data?.billingEvents ?? []}
                 productPeriods={sample.data?.productPeriods ?? {}}
-                userTypes={sample.data?.userTypes ?? []}
                 suggestion={suggestionFor(segment.sourceName)}
                 entrySuggestionsBySource={sourceEventSuggestions("enter")}
                 exitSuggestionsBySource={sourceEventSuggestions("exit")}

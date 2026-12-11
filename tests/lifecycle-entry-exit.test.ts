@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entryExitChoices } from "@/lib/lifecycle-purposes";
+import { entryExitChoices, hasExitEvent, SEGMENT_PURPOSES } from "@/lib/lifecycle-purposes";
 
 const states = (list: { name: string; state: string }[]) => Object.fromEntries(list.map((c) => [c.name, c.state]));
 
@@ -38,5 +38,31 @@ describe("entry and exit choices when creating a lifecycle segment", () => {
     const { entry, exit } = entryExitChoices(undefined, "mobile", undefined, ["playlist_created", "playlist_deleted"]);
     expect(entry.map((c) => c.state)).toEqual(["received", "received"]);
     expect(exit.map((c) => c.name)).toEqual(["playlist_created", "playlist_deleted"]);
+  });
+});
+
+describe("which segments show an exit event", () => {
+  it("Purchase, subscription/trial defaults, Paywall drop-off and Paused account do; other Other segments don't", () => {
+    expect(hasExitEvent(undefined, true)).toBe(true);
+    for (const key of ["subscription_active", "trial_cancelled", "paywall_drop_off", "account_paused", "Paywall drop-off", "Paused account"]) expect(hasExitEvent(key)).toBe(true);
+    for (const key of ["registration_started", "registration_completed", "user_identified", "My custom", undefined]) expect(hasExitEvent(key)).toBe(false);
+  });
+  it("Paywall drop-off webhook exit events are trial started or purchase", () => {
+    expect(SEGMENT_PURPOSES.find((p) => p.key === "paywall_drop_off")!.server!.exit).toEqual(expect.arrayContaining(["trial_started", "purchase"]));
+  });
+});
+
+import { eventsBySource } from "@/components/dashboard/SegmentSettingsPanel";
+describe("segment settings shows each event under its real source", () => {
+  it("splits mapped SDK events from webhook and default events", () => {
+    const groups = eventsBySource(["begin_checkout", "segment_entered:Paywall Drop Off", "mapped:mobile:begin_checkout", "mapped:mobile:paywall_closed", "mapped:web:checkout_started"], "Webhook");
+    expect(groups).toEqual([
+      { source: "Webhook", items: ["begin_checkout", "segment_entered:Paywall Drop Off"] },
+      { source: "App SDK", items: ["begin_checkout", "paywall_closed"] },
+      { source: "Web SDK", items: ["checkout_started"] },
+    ]);
+  });
+  it("keeps one empty row when there are no events", () => {
+    expect(eventsBySource([], "Webhook")).toEqual([{ source: "Webhook", items: [] }]);
   });
 });
