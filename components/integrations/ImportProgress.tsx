@@ -72,18 +72,19 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
   const percent = total ? Math.min(100, (processed / total) * 100) : done ? 100 : null;
   const displayPercent = percent == null ? null : !done && total != null && processed < total ? Math.min(99.9, Number(percent.toFixed(1))) : Number(percent.toFixed(1));
   const step = stepOf(progress.phase);
+  const n = (v: number) => v.toLocaleString(de ? "de-DE" : "en-US");
+  // A re-import can be processing journey rows even when the current batch adds
+  // no new unique users. This is coverage, not a completion position.
+  const rereading = !usersOnly && !done && (projectUsers ?? 0) > processed;
   // The backend keeps the last useful sample while it processes duplicate or
   // already-covered history records. Do not present that old rate/ETA as live.
   const sampledAt = progress.sampledAt ? Date.parse(progress.sampledAt) : Number.NaN;
   const sampleAge = Date.now() - sampledAt;
   const rateIsFresh = Number.isFinite(sampledAt) && sampleAge >= 0 && sampleAge < 2 * 60_000;
-  const eta = rateIsFresh ? progress.estimatedSecondsRemaining : null;
-  const usersPerMinute = rateIsFresh ? progress.usersPerMinute : null;
+  const eta = rateIsFresh && !rereading ? progress.estimatedSecondsRemaining : null;
+  const usersPerMinute = rateIsFresh && !rereading ? progress.usersPerMinute : null;
   const finishAt = status === "running" && eta != null && eta > 0 ? new Date(Date.now() + eta * 1_000) : null;
   const usersDone = step > 1 || done;
-  const n = (v: number) => v.toLocaleString(de ? "de-DE" : "en-US");
-  // A re-import: the users are already here; the feed is reading them again to update them.
-  const rereading = !usersOnly && !done && (projectUsers ?? 0) > processed;
   // Done: show the users actually kept. The server's total also counts users it deleted or that were skipped.
   const kept = done && !rereading && total != null && projectUsers != null ? projectUsers : null;
   const dropped = kept != null ? Math.max(0, total! - kept) : 0;
@@ -98,7 +99,7 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
     : status === "error" ? (de ? "Import angehalten · Aufmerksamkeit erforderlich" : "Import stopped · attention required")
     : status === "waiting" ? (de ? "Import wartet auf den nächsten Abgleich" : "Import waiting for the next sync")
     : usersOnly ? (de ? "Nutzer werden abgeglichen" : "Syncing users")
-    : rereading ? (de ? "Journey-Daten werden ergänzt" : "Adding journey data")
+    : rereading ? (de ? "Journey- und Segmentverlauf wird importiert" : "Importing journey and segment history")
     : de ? "Erstimport läuft" : "First import in progress";
 
   return (
@@ -111,7 +112,7 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
         {!done && !rereading && !usersOnly && progress.phaseLabel && <Typography variant="body2" color="text.secondary" sx={{ ml: 0.5 }}>· {progress.phaseLabel}</Typography>}
       </Stack>
 
-      {/* Re-import: the users are already imported; only their journey and segment data is being added. */}
+      {/* The profile import and unique journey-history coverage are separate counts. */}
       {rereading && (
         <Box sx={{ mb: 1.5, p: 1.25, borderRadius: 1.5, bgcolor: "rgba(5,150,105,0.08)", border: "1px solid rgba(5,150,105,0.25)" }}>
           <Stack direction="row" alignItems="baseline" gap={1} flexWrap="wrap">
@@ -128,7 +129,7 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
       )}
       {rereading && (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-          {de ? "Jetzt: für jeden Nutzer seinen Journey-Schritt und seine Segmente aus deinem alten Tool übernehmen, damit die Journey-Zahlen stimmen." : "Now: copying each user's journey step and segments from your old tool, so your journey counts are complete."}
+          {de ? "Jetzt werden Journey-Schritte und Segmentverläufe aus deinem alten Tool importiert. Jeder Nutzer wird nur einmal gezählt, auch wenn mehrere Datensätze verarbeitet werden." : "Now importing journey steps and segment history from your old tool. Each user is counted once, even when multiple records are processed."}
         </Typography>
       )}
 
@@ -136,9 +137,11 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
       <Stack direction="row" alignItems="baseline" gap={1} flexWrap="wrap">
         <Typography fontWeight={800} fontSize="var(--fs-24)" color="#5b21b6" sx={{ fontVariantNumeric: "tabular-nums" }}>{n(kept != null ? Math.min(kept, total!) : processed)}</Typography>
         <Typography fontWeight={600} fontSize="var(--fs-16)">
-          {kept != null ? `${de ? "von" : "of"} ${n(total!)} ${de ? "Nutzern deines Servers sind in PixlPush" : "users from your server are in PixlPush"}` : total != null ? `${de ? "von" : "of"} ${n(total)} ${rereading ? (de ? "Nutzern mit Journey-Daten" : "users have their journey data") : de ? "Nutzern importiert" : "users imported"}` : de ? "Nutzer importiert" : "users imported"}
+          {rereading
+            ? de ? "Nutzer mit Journey- oder Segmentverlauf gefunden" : "users with journey or segment history found"
+            : kept != null ? `${de ? "von" : "of"} ${n(total!)} ${de ? "Nutzern deines Servers sind in PixlPush" : "users from your server are in PixlPush"}` : total != null ? `${de ? "von" : "of"} ${n(total)} ${de ? "Nutzern importiert" : "users imported"}` : de ? "Nutzer importiert" : "users imported"}
         </Typography>
-        {percent != null && (
+        {!rereading && percent != null && (
           <Box sx={{ ml: "auto", px: 1, py: 0.25, borderRadius: 999, bgcolor: "rgba(91,33,182,0.1)", color: "#5b21b6", fontWeight: 700, fontSize: "var(--fs-13)" }}>
             {displayPercent!.toFixed(1)}% {de ? "fertig" : "complete"}
           </Box>
@@ -154,7 +157,7 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
           {de ? `${n(dropped)} gelöscht oder übersprungen (z. B. auf deinem Server gelöscht). Nichts fehlt.` : `${n(dropped)} deleted or skipped (for example deleted on your server). Nothing is missing.`}
         </Typography>
       )}
-      {percent != null && (
+      {!rereading && percent != null && (
         <Box sx={{ position: "relative", mt: 1 }}>
           <LinearProgress variant="determinate" value={percent} aria-label={de ? "Importfortschritt" : "Import progress"}
             sx={{ height: 10, borderRadius: 5, bgcolor: "rgba(91,33,182,0.12)", "& .MuiLinearProgress-bar": { borderRadius: 5, bgcolor: done ? "#059669" : "#5b21b6" } }} />
@@ -174,6 +177,8 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
               ? de ? "Nach einem Fehler angehalten. Erneut versuchen, um fortzufahren." : "Stopped after an error. Retry to continue."
               : status === "waiting"
               ? de ? "Wartet auf den nächsten Abgleich." : "Waiting for the next sync."
+              : rereading
+              ? de ? "Der Import läuft weiter. Mehr Datensätze für bereits gezählte Nutzer erhöhen diese Anzahl nicht." : "Import is still running. More records for users already counted will not increase this number."
               : usersDone && usersOnly
               ? de ? "Nutzer fertig – letzte Änderungen werden übernommen" : "Users done – applying the last changes"
               : usersDone
