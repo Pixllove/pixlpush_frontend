@@ -11,6 +11,10 @@ const blink = keyframes`
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
 `;
+const sweep = keyframes`
+  0% { background-position: -150% 0; }
+  100% { background-position: 250% 0; }
+`;
 const ring = keyframes`
   0% { box-shadow: 0 0 0 0 rgba(91, 33, 182, 0.45); }
   70% { box-shadow: 0 0 0 8px rgba(91, 33, 182, 0); }
@@ -156,7 +160,18 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
       {(rereading || percent != null) && (
         <Box sx={{ position: "relative", mt: 1 }}>
           <LinearProgress variant="determinate" value={rereading ? historyPercent ?? (total ? Math.min(100, (usersInApp / total) * 100) : 0) : percent!} aria-label={de ? "Importfortschritt" : "Import progress"}
-            sx={{ height: 10, borderRadius: 5, bgcolor: "rgba(91,33,182,0.12)", "& .MuiLinearProgress-bar": { borderRadius: 5, bgcolor: done ? "#059669" : "#5b21b6" } }} />
+            sx={{ height: 10, borderRadius: 5, bgcolor: "rgba(91,33,182,0.12)", "& .MuiLinearProgress-bar": {
+              borderRadius: 5,
+              bgcolor: done ? "#059669" : "#5b21b6",
+              // Shimmer runs inside the filled part only, so the bar keeps its real length.
+              ...(!done && status === "running" ? {
+                backgroundImage: "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.35) 50%, transparent 100%)",
+                backgroundSize: "40% 100%",
+                backgroundRepeat: "no-repeat",
+                animation: `${sweep} 1.8s linear infinite`,
+                "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+              } : {}),
+            } }} />
         </Box>
       )}
 
