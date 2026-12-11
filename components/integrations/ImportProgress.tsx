@@ -50,7 +50,7 @@ export function roughDuration(seconds: number, de: boolean) {
  * measured speed, the stage tracker, and when the webhook was connected and the import started.
  * The user total is counted on the customer's server.
  */
-export default function ImportProgress({ progress, projectUsers, connectedAt, syncStartedAt, de, usersOnly = false, journeys }: {
+export default function ImportProgress({ progress, projectUsers, connectedAt, syncStartedAt, de, usersOnly = false, journeys, status }: {
   progress: Progress;
   /** Users already in this project: purchases and earlier syncs create users before their profile event arrives. */
   projectUsers?: number | null;
@@ -61,6 +61,8 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
   usersOnly?: boolean;
   /** Imported journeys: whether the old tool's own counts have arrived. */
   journeys?: Array<{ id: string; name: string; synced: boolean; started: number | null; completed: number | null }>;
+  /** Current connector state; persisted progress can outlive the active sync. */
+  status: "running" | "paused" | "limit" | "waiting" | "error";
 }) {
   const done = progress.phase === "complete";
   const total = progress.sourceUserTotal ?? null;
@@ -68,9 +70,10 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
   const sent = progress.usersProcessed ?? projectUsers ?? 0;
   const processed = total != null ? Math.min(total, sent) : sent;
   const percent = total ? Math.min(100, (processed / total) * 100) : done ? 100 : null;
+  const displayPercent = percent == null ? null : !done && total != null && processed < total ? Math.min(99.9, Number(percent.toFixed(1))) : Number(percent.toFixed(1));
   const step = stepOf(progress.phase);
   const eta = progress.estimatedSecondsRemaining;
-  const finishAt = eta != null && eta > 0 ? new Date(Date.now() + eta * 1_000) : null;
+  const finishAt = status === "running" && eta != null && eta > 0 ? new Date(Date.now() + eta * 1_000) : null;
   const usersDone = step > 1 || done;
   const n = (v: number) => v.toLocaleString(de ? "de-DE" : "en-US");
   // A re-import: the users are already here; the feed is reading them again to update them.
@@ -82,13 +85,22 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
   // Users that joined through the app (SDK) or the real-time webhook, not from the history import.
   const extra = kept != null ? Math.max(0, kept - total!) : 0;
   const pendingJourneys = (journeys ?? []).filter((j) => !j.synced).length;
+  const progressTitle = done
+    ? usersOnly ? (de ? "Nutzer abgeglichen" : "Users synced") : (de ? "Erstimport abgeschlossen" : "First import complete")
+    : status === "paused" ? (de ? "Import pausiert" : "Import paused")
+    : status === "limit" ? (de ? "Import am Tariflimit pausiert" : "Import paused at plan limit")
+    : status === "error" ? (de ? "Import angehalten · Aufmerksamkeit erforderlich" : "Import stopped · attention required")
+    : status === "waiting" ? (de ? "Import wartet auf den nächsten Abgleich" : "Import waiting for the next sync")
+    : usersOnly ? (de ? "Nutzer werden abgeglichen" : "Syncing users")
+    : rereading ? (de ? "Journey-Daten werden ergänzt" : "Adding journey data")
+    : de ? "Erstimport läuft" : "First import in progress";
 
   return (
     <Box sx={{ mt: 1.5, p: { xs: 1.5, sm: 2 }, borderRadius: 2, border: "1px solid", borderColor: "rgba(91,33,182,0.18)", background: "linear-gradient(180deg, rgba(91,33,182,0.05), rgba(91,33,182,0.01))" }}>
       <Stack direction="row" alignItems="center" gap={1} sx={{ mb: 1 }}>
-        <Box sx={{ width: 9, height: 9, borderRadius: "50%", bgcolor: done ? "#059669" : "#6d28d9", animation: done ? undefined : `${ring} 1.6s ease-out infinite` }} />
+        <Box sx={{ width: 9, height: 9, borderRadius: "50%", bgcolor: done ? "#059669" : status === "running" ? "#6d28d9" : "#64748b", animation: !done && status === "running" ? `${ring} 1.6s ease-out infinite` : undefined }} />
         <Typography fontWeight={700} fontSize="var(--fs-15)">
-          {usersOnly ? (done ? (de ? "Nutzer abgeglichen" : "Users synced") : de ? "Nutzer werden abgeglichen" : "Syncing users") : done ? (de ? "Erstimport abgeschlossen" : "First import complete") : rereading ? (de ? "Journey-Daten werden ergänzt" : "Adding journey data") : de ? "Erstimport läuft" : "First import in progress"}
+          {progressTitle}
         </Typography>
         {!done && !rereading && !usersOnly && progress.phaseLabel && <Typography variant="body2" color="text.secondary" sx={{ ml: 0.5 }}>· {progress.phaseLabel}</Typography>}
       </Stack>
@@ -122,7 +134,7 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
         </Typography>
         {percent != null && (
           <Box sx={{ ml: "auto", px: 1, py: 0.25, borderRadius: 999, bgcolor: "rgba(91,33,182,0.1)", color: "#5b21b6", fontWeight: 700, fontSize: "var(--fs-13)" }}>
-            {percent.toFixed(1)}% {de ? "fertig" : "complete"}
+            {displayPercent!.toFixed(1)}% {de ? "fertig" : "complete"}
           </Box>
         )}
       </Stack>
@@ -140,15 +152,23 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
         <Box sx={{ position: "relative", mt: 1 }}>
           <LinearProgress variant="determinate" value={percent} aria-label={de ? "Importfortschritt" : "Import progress"}
             sx={{ height: 10, borderRadius: 5, bgcolor: "rgba(91,33,182,0.12)", "& .MuiLinearProgress-bar": { borderRadius: 5, bgcolor: done ? "#059669" : "#5b21b6" } }} />
-          {!done && <Box aria-hidden sx={{ position: "absolute", inset: 0, borderRadius: 5, pointerEvents: "none", background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent)", backgroundSize: "200px 100%", backgroundRepeat: "no-repeat", animation: `${shimmer} 1.8s linear infinite` }} />}
+          {!done && status === "running" && <Box aria-hidden sx={{ position: "absolute", inset: 0, borderRadius: 5, pointerEvents: "none", background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent)", backgroundSize: "200px 100%", backgroundRepeat: "no-repeat", animation: `${shimmer} 1.8s linear infinite` }} />}
         </Box>
       )}
 
       {/* Time remaining from the measured speed */}
       {!done && (
         <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap" sx={{ mt: 1.25, p: 1, borderRadius: 1.5, bgcolor: "rgba(91,33,182,0.06)" }}>
-          <Typography fontWeight={700} fontSize="var(--fs-15)" sx={{ animation: eta == null ? `${blink} 1.4s ease-in-out infinite` : undefined }}>
-            {usersDone && usersOnly
+          <Typography fontWeight={700} fontSize="var(--fs-15)" sx={{ animation: status === "running" && eta == null ? `${blink} 1.4s ease-in-out infinite` : undefined }}>
+            {status === "paused"
+              ? de ? "Pausiert. Jetzt abgleichen setzt hier fort." : "Paused. Sync now continues from here."
+              : status === "limit"
+              ? de ? "Tariflimit erreicht. Upgrade, um den Import fortzusetzen." : "Plan limit reached. Upgrade to continue importing."
+              : status === "error"
+              ? de ? "Nach einem Fehler angehalten. Erneut versuchen, um fortzufahren." : "Stopped after an error. Retry to continue."
+              : status === "waiting"
+              ? de ? "Wartet auf den nächsten Abgleich." : "Waiting for the next sync."
+              : usersDone && usersOnly
               ? de ? "Nutzer fertig – letzte Änderungen werden übernommen" : "Users done – applying the last changes"
               : usersDone
               ? de ? "Nutzer fertig – Verlauf wird importiert" : "Users done – importing history"
@@ -156,13 +176,13 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
                 ? de ? "Restzeit wird berechnet…" : "Calculating time remaining…"
                 : `${roughDuration(eta, de)} ${de ? "verbleibend" : "remaining"}`}
           </Typography>
-          {!usersDone && eta != null && <Box sx={{ px: 0.75, borderRadius: 999, border: "1px solid", borderColor: "divider", fontSize: "var(--fs-12)", color: "text.secondary" }}>{de ? "Schätzung" : "Approximate"}</Box>}
-          {!usersDone && finishAt && (
+          {status === "running" && !usersDone && eta != null && <Box sx={{ px: 0.75, borderRadius: 999, border: "1px solid", borderColor: "divider", fontSize: "var(--fs-12)", color: "text.secondary" }}>{de ? "Schätzung" : "Approximate"}</Box>}
+          {status === "running" && !usersDone && finishAt && (
             <Typography variant="body2" color="text.secondary">
               {de ? "Fertig ca." : "Done around"} {formatUserDateTime(finishAt)}
             </Typography>
           )}
-          {progress.usersPerMinute ? (
+          {status === "running" && progress.usersPerMinute ? (
             <Typography variant="body2" color="text.secondary" sx={{ ml: { sm: "auto" } }}>
               {n(Math.round(progress.usersPerMinute))} {de ? "Nutzer/Min." : "users/min"}
             </Typography>
@@ -177,7 +197,12 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
             <Typography fontWeight={700}>{pendingJourneys ? "" : "✓ "}{de ? "Journey-Daten" : "Journey data"}: {n(journeys.length - pendingJourneys)} {de ? "von" : "of"} {n(journeys.length)} {de ? "Journeys abgeglichen" : "journeys synced"}</Typography>
             {pendingJourneys > 0 && (
               <Typography variant="body2" color="text.secondary">
-                · {de ? `ca. ${pendingJourneys * 2} Min. verbleibend (Schätzung)` : `about ${pendingJourneys * 2} min remaining (approximate)`}
+                · {status === "running"
+                  ? de ? `ca. ${pendingJourneys * 2} Min. verbleibend (Schätzung)` : `about ${pendingJourneys * 2} min remaining (approximate)`
+                  : status === "paused" ? (de ? "Pausiert" : "Paused")
+                  : status === "limit" ? (de ? "Tariflimit erreicht" : "Plan limit reached")
+                  : status === "error" ? (de ? "Nach einem Fehler angehalten" : "Stopped after an error")
+                  : (de ? "Wartet auf den nächsten Abgleich" : "Waiting for the next sync")}
               </Typography>
             )}
           </Stack>

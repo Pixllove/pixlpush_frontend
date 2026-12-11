@@ -114,6 +114,7 @@ export default function WebhookSyncStatus({
     : phase === "limit" ? (de ? "Bestehende Nutzer bleiben aktuell. Neue Nutzer warten auf dein Tarifupgrade." : "Existing users keep updating. New users wait until you choose a paid plan.")
     : phase === "off" ? (de ? "Gestoppt. „Jetzt abgleichen“ setzt dort fort, wo es aufgehört hat." : "Stopped. Sync now continues from where it stopped.")
     : (de ? "Alle Änderungen von deinem Server sind in PixlPush angekommen." : "All changes from your server are in PixlPush.");
+  const progressStatus = live ? "running" : phase === "off" ? "paused" : phase === "limit" ? "limit" : phase === "error" ? "error" : "waiting";
 
   return (
     <Box
@@ -180,7 +181,7 @@ export default function WebhookSyncStatus({
       {SHOW_SYNC_BAR && live && <LinearProgress sx={{ mt: 1.5, height: 4, borderRadius: 2 }} aria-label={de ? "Abgleich läuft" : "Sync in progress"} />}
 
       {progress?.protocolVersion && (
-        <ImportProgress journeys={c.importedJourneys} usersOnly={c.hasJourneys === false} progress={progress} projectUsers={c.users} connectedAt={c.connectedAt} syncStartedAt={c.syncStartedAt} de={de} />
+        <ImportProgress journeys={c.importedJourneys} usersOnly={c.hasJourneys === false} progress={progress} projectUsers={c.users} connectedAt={c.connectedAt} syncStartedAt={c.syncStartedAt} de={de} status={progressStatus} />
       )}
 
       {/* Numbers since connecting: hidden for now, flip SHOW_METRICS to bring them back. */}
