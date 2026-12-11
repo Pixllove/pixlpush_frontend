@@ -72,7 +72,13 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
   const percent = total ? Math.min(100, (processed / total) * 100) : done ? 100 : null;
   const displayPercent = percent == null ? null : !done && total != null && processed < total ? Math.min(99.9, Number(percent.toFixed(1))) : Number(percent.toFixed(1));
   const step = stepOf(progress.phase);
-  const eta = progress.estimatedSecondsRemaining;
+  // The backend keeps the last useful sample while it processes duplicate or
+  // already-covered history records. Do not present that old rate/ETA as live.
+  const sampledAt = progress.sampledAt ? Date.parse(progress.sampledAt) : Number.NaN;
+  const sampleAge = Date.now() - sampledAt;
+  const rateIsFresh = Number.isFinite(sampledAt) && sampleAge >= 0 && sampleAge < 2 * 60_000;
+  const eta = rateIsFresh ? progress.estimatedSecondsRemaining : null;
+  const usersPerMinute = rateIsFresh ? progress.usersPerMinute : null;
   const finishAt = status === "running" && eta != null && eta > 0 ? new Date(Date.now() + eta * 1_000) : null;
   const usersDone = step > 1 || done;
   const n = (v: number) => v.toLocaleString(de ? "de-DE" : "en-US");
@@ -159,7 +165,7 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
       {/* Time remaining from the measured speed */}
       {!done && (
         <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap" sx={{ mt: 1.25, p: 1, borderRadius: 1.5, bgcolor: "rgba(91,33,182,0.06)" }}>
-          <Typography fontWeight={700} fontSize="var(--fs-15)" sx={{ animation: status === "running" && eta == null ? `${blink} 1.4s ease-in-out infinite` : undefined }}>
+          <Typography fontWeight={700} fontSize="var(--fs-15)" sx={{ animation: status === "running" && eta == null && rateIsFresh ? `${blink} 1.4s ease-in-out infinite` : undefined }}>
             {status === "paused"
               ? de ? "Pausiert. Jetzt abgleichen setzt hier fort." : "Paused. Sync now continues from here."
               : status === "limit"
@@ -173,7 +179,9 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
               : usersDone
               ? de ? "Nutzer fertig – Verlauf wird importiert" : "Users done – importing history"
               : eta == null
-                ? de ? "Restzeit wird berechnet…" : "Calculating time remaining…"
+                ? rateIsFresh
+                  ? de ? "Restzeit wird berechnet…" : "Calculating time remaining…"
+                  : de ? "Verarbeitet weiter. Diese Zahl steigt, wenn neue Nutzer mit Journey-Daten gefunden werden." : "Still processing history. This count increases when new users with journey data are found."
                 : `${roughDuration(eta, de)} ${de ? "verbleibend" : "remaining"}`}
           </Typography>
           {status === "running" && !usersDone && eta != null && <Box sx={{ px: 0.75, borderRadius: 999, border: "1px solid", borderColor: "divider", fontSize: "var(--fs-12)", color: "text.secondary" }}>{de ? "Schätzung" : "Approximate"}</Box>}
@@ -182,9 +190,9 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
               {de ? "Fertig ca." : "Done around"} {formatUserDateTime(finishAt)}
             </Typography>
           )}
-          {status === "running" && progress.usersPerMinute ? (
+          {status === "running" && usersPerMinute ? (
             <Typography variant="body2" color="text.secondary" sx={{ ml: { sm: "auto" } }}>
-              {n(Math.round(progress.usersPerMinute))} {de ? "Nutzer/Min." : "users/min"}
+              {n(Math.round(usersPerMinute))} {de ? "Nutzer/Min." : "users/min"}
             </Typography>
           ) : null}
         </Stack>
