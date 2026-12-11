@@ -78,6 +78,17 @@ describe('form model', () => {
     expect(translated.fields[2].options).toEqual(['Lahore']);
     expect(Object.keys(formTranslationFromDraft({ ...translated, fields: translated.fields.map((field) => field.id === 'name-id' ? { ...field, label: 'Prénom' } : field) }, 'name-id').fields)).toEqual(['email', 'name', 'field_city_id']);
   });
+
+  it('keeps the English source separate from translated editor content', () => {
+    const source = draft();
+    const english = formTranslationFromDraft(source);
+    const german = applyFormTranslation(source, { ...english, blocks: { [source.blocks[0].id]: { text: 'Newsletter abonnieren' } } });
+    const saved = { ...german, translations: { en: english, de: formTranslationFromDraft(german) } };
+    const restored = applyFormTranslation(saved, saved.translations.en);
+
+    expect(restored.blocks[0].text).toBe('Join our newsletter');
+    expect(restored.translations.de.blocks[source.blocks[0].id]?.text).toBe('Newsletter abonnieren');
+  });
 });
 
 describe('validation', () => {
@@ -168,6 +179,32 @@ describe('export', () => {
 });
 
 describe('forms repository', () => {
+  it('restores the English source when a saved editor snapshot is translated', async () => {
+    const originalFetch = globalThis.fetch;
+    const source = draft();
+    const sourceTranslation = formTranslationFromDraft(source);
+    const germanDraft = applyFormTranslation(source, {
+      ...sourceTranslation,
+      blocks: { [source.blocks[0].id]: { text: 'Newsletter abonnieren' } },
+    });
+    const germanTranslation = formTranslationFromDraft(germanDraft);
+    const apiForm = {
+      id: source.id, publicKey: 'pk_123', name: source.name, type: source.kind, status: 'draft', templateKey: source.template,
+      content: { editorState: germanDraft, translations: { en: sourceTranslation, de: germanTranslation }, translationFallback: 'en' },
+      design: {}, settings: {}, behavior: {}, groupIds: source.groups,
+      metrics: { views: 0, subscribers: 0 }, embed: { snippet: null }, createdAt: source.createdAt, updatedAt: source.updatedAt,
+    };
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: apiForm }) } as Response));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const reopened = await getForm(source.id, 'project_1');
+      expect(reopened.blocks[0].text).toBe('Join our newsletter');
+      expect(reopened.translations.de.blocks[source.blocks[0].id]?.text).toBe('Newsletter abonnieren');
+    } finally {
+      vi.stubGlobal('fetch', originalFetch);
+    }
+  });
+
   it('uses the project API for listing, creating, and publishing forms', async () => {
     const originalFetch = globalThis.fetch;
     const initial = draft();

@@ -96,7 +96,12 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
       if (editingLanguageRef.current === 'en') {
         // Keep the source snapshot current while the English version is edited.
         sourceDraftRef.current = next;
-        return next;
+        return {
+          ...next,
+          // Persist the canonical source separately from whichever translated
+          // version is currently visible in the editor.
+          translations: { ...next.translations, en: formTranslationFromDraft(next) },
+        };
       }
       const language = editingLanguageRef.current;
       const sourceNameFieldId = sourceDraftRef.current?.fields.find((field) => field.type === 'text' && /name/i.test(field.label))?.id;
@@ -145,6 +150,14 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
     // Capture the source once so switching between languages never translates
     // an already translated version on top of another translated version.
     if (!sourceDraftRef.current) sourceDraftRef.current = structuredClone(draft);
+    const source = sourceDraftRef.current;
+    if (!draft.translations.en) {
+      dispatch({
+        type: 'update',
+        fn: (current) => ({ ...current, translations: { ...current.translations, en: formTranslationFromDraft(source) } }),
+        key: 'translation:source',
+      });
+    }
     setLeftPanelMode('translation');
   };
   const applyTranslation = (language: string, translation: FormTranslation) => {

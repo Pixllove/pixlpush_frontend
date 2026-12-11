@@ -1,7 +1,7 @@
 import { toWebpFile } from '@/lib/images/to-webp';
 import { authRequest } from '@/lib/auth/client';
 import { audienceGroupsApi } from '@/lib/projects/api';
-import { defaultDraft, formDraftSchema, formRuntimeFieldKey, localZone, makeId, utcToWall, wallToUtc, withFieldsBlock, type FormDraft, type FormKind, type FormStatus, type FormTranslation } from '@/components/dashboard/forms/model';
+import { applyFormTranslation, defaultDraft, formDraftSchema, formRuntimeFieldKey, localZone, makeId, utcToWall, wallToUtc, withFieldsBlock, type FormDraft, type FormKind, type FormStatus, type FormTranslation } from '@/components/dashboard/forms/model';
 
 /** A saved IANA zone if the browser knows it, else the visitor's own. Old forms have none: their times were entered locally. */
 const zoneOf = (zone: unknown) => {
@@ -218,10 +218,20 @@ function fromApi(form: ApiForm): FormDraft {
   return { ...draft, success, heldByPixlPush: Boolean(form.adminLockedAt) };
 }
 
+/**
+ * The editor may currently display a translated version when autosave runs.
+ * Restore the canonical English source before exposing the draft to the
+ * editor; translated copies remain available in `translations`.
+ */
+function restoreEnglishSource(draft: FormDraft): FormDraft {
+  const source = draft.translations.en;
+  return source ? applyFormTranslation(draft, source) : draft;
+}
+
 function readForm(form: ApiForm): FormDraft {
   const snapshot = form.content?.editorState;
   const parsed = formDraftSchema.safeParse(snapshot);
-  if (parsed.success) return formDraftSchema.parse({
+  if (parsed.success) return restoreEnglishSource(formDraftSchema.parse({
     ...parsed.data,
     translations: form.content?.translations ?? parsed.data.translations,
     translationFallback: typeof form.content?.translationFallback === 'string' ? form.content.translationFallback : parsed.data.translationFallback,
@@ -234,7 +244,7 @@ function readForm(form: ApiForm): FormDraft {
     publicKey: form.publicKey, embedSnippet: form.embed?.snippet ?? null,
     groups: form.groupIds ?? [], stats: { views: form.metrics?.views ?? 0, subscribers: form.metrics?.subscribers ?? 0 },
     template: form.templateKey ?? parsed.data.template, createdAt: form.createdAt, updatedAt: form.updatedAt,
-  });
+  }));
   const seed = defaultApiDraft(form);
   const content = form.content ?? {};
   const blocks = Array.isArray(content.blocks) ? content.blocks.flatMap((item) => {
@@ -313,7 +323,7 @@ function readForm(form: ApiForm): FormDraft {
     },
     publicKey: form.publicKey, embedSnippet: form.embed?.snippet ?? null, scriptUrl: form.embed?.scriptUrl,
   });
-  return draft;
+  return restoreEnglishSource(draft);
 }
 
 function defaultApiDraft(form: ApiForm): FormDraft {
@@ -325,14 +335,14 @@ function defaultApiDraft(form: ApiForm): FormDraft {
     : {};
   const translationFallback = typeof form.content?.translationFallback === 'string' ? form.content.translationFallback : seed.translationFallback;
   const popupType = placement === 'top_bar' || placement === 'bottom_bar' ? 'bar' : placement === 'bottom_left' || placement === 'bottom_right' ? 'slidein' : 'lightbox';
-  return {
+  return restoreEnglishSource({
     ...seed,
     id: form.id, status: form.status, template: form.templateKey ?? seed.template,
     design: { ...seed.design, popupType, barPosition: placement === 'bottom_bar' ? 'bottom' : 'top', slidePosition: placement === 'bottom_left' ? 'left' : 'right', layout: String(design.editorLayout ?? (design.layout === 'split' ? 'leftSidebar' : 'plain')) as FormDraft['design']['layout'], display: String(design.display ?? seed.design.display) as FormDraft['design']['display'], align: String(design.align ?? seed.design.align) as FormDraft['design']['align'], width: Number(design.width ?? seed.design.width), background: String(design.backgroundColor ?? seed.design.background), transparent: Boolean(design.transparent ?? seed.design.transparent), backgroundImage: String(design.backgroundImage ?? ''), backgroundFit: String(design.backgroundFit ?? seed.design.backgroundFit) as FormDraft['design']['backgroundFit'], backgroundX: Number(design.backgroundX ?? seed.design.backgroundX), backgroundY: Number(design.backgroundY ?? seed.design.backgroundY), backgroundZoom: Number(design.backgroundZoom ?? seed.design.backgroundZoom), textColor: String(design.textColor ?? seed.design.textColor), headingColor: String(design.headingColor ?? seed.design.headingColor), labelColor: String(design.labelColor ?? seed.design.labelColor), buttonBg: String(design.accentColor ?? seed.design.buttonBg), buttonText: String(design.buttonTextColor ?? seed.design.buttonText), buttonRadius: Number(design.buttonRadius ?? seed.design.buttonRadius), buttonAlign: (['left', 'center', 'right', 'full'].includes(String(design.buttonAlign)) ? design.buttonAlign : 'full') as FormDraft['design']['buttonAlign'], buttonStyle: design.buttonStyle === 'outline' ? 'outline' : 'filled', buttonSize: Number(design.buttonSize ?? 15), sidebarMobile: design.sidebarMobile === true, labelAlign: (design.labelAlign === 'center' || design.labelAlign === 'right' ? design.labelAlign : 'left') as FormDraft['design']['labelAlign'], inputBg: String(design.inputBackgroundColor ?? seed.design.inputBg), inputBorder: String(design.inputBorderColor ?? seed.design.inputBorder), inputRadius: Number(design.inputRadius ?? seed.design.inputRadius), font: String(design.font ?? seed.design.font) as FormDraft['design']['font'], sidebarColor: String(design.sidebarColor ?? seed.design.sidebarColor), sidebarImage: String(design.sidebarImage ?? design.imageUrl ?? ''), sidebarFit: String(design.sidebarFit ?? seed.design.sidebarFit) as FormDraft['design']['sidebarFit'], sidebarX: Number(design.sidebarX ?? seed.design.sidebarX), sidebarY: Number(design.sidebarY ?? seed.design.sidebarY), sidebarWidth: Number(design.sidebarWidth ?? seed.design.sidebarWidth), sidebarZoom: Number(design.sidebarZoom ?? seed.design.sidebarZoom), backdropColor: String(design.backdropColor ?? seed.design.backdropColor), backdropOpacity: Number(design.backdropOpacity ?? seed.design.backdropOpacity), showClose: Boolean(design.showClose ?? seed.design.showClose), closeColor: String(design.closeColor ?? seed.design.closeColor), radius: design.rounded === false ? 0 : seed.design.radius, shadow: design.shadow !== false },
     translations, translationFallback,
     stats: { views: form.metrics?.views ?? 0, subscribers: form.metrics?.subscribers ?? 0 },
     createdAt: form.createdAt || seed.createdAt, updatedAt: form.updatedAt || seed.updatedAt,
-  };
+  });
 }
 
 export async function listForms(projectId: string, params: FormsListParams = {}): Promise<FormsPage> {

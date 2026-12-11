@@ -34,18 +34,19 @@ export default function FormTranslationPanel({
 }) {
   const { german, ft } = useFormText();
   const [currentLanguage, setCurrentLanguage] = useState('en');
-  const [selectedLanguages, setSelectedLanguages] = useState<string[]>(() => Object.keys(draft.translations));
+  const [selectedLanguages, setSelectedLanguages] = useState<string[]>(() => Object.keys(draft.translations).filter((code) => code !== 'en'));
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const translations = draft.translations;
-  const translatedLanguages = useMemo(() => Object.keys(translations), [translations]);
+  // English is the canonical source snapshot, not an AI target language.
+  const translatedLanguages = useMemo(() => Object.keys(translations).filter((code) => code !== 'en'), [translations]);
   const sourceTranslation = useMemo(() => formTranslationFromDraft(sourceDraft), [sourceDraft]);
   const selected = useMemo(() => Array.from(new Set(['en', ...selectedLanguages, ...translatedLanguages])), [selectedLanguages, translatedLanguages]);
   const fallbackOptions = ['en', ...translatedLanguages];
   const fallback = fallbackOptions.includes(draft.translationFallback) ? draft.translationFallback : 'en';
 
   useEffect(() => {
-    setSelectedLanguages((current) => Array.from(new Set([...current, ...Object.keys(draft.translations)])));
+    setSelectedLanguages((current) => Array.from(new Set([...current, ...Object.keys(draft.translations).filter((code) => code !== 'en')])));
   }, [draft.translations]);
 
   const chooseLanguage = (language: string) => {
