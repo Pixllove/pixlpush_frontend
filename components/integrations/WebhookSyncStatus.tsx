@@ -108,8 +108,8 @@ export default function WebhookSyncStatus({
     : c.nextSyncAt && new Date(c.nextSyncAt).getTime() > now ? `${de ? "Nächster Abgleich" : "Next sync"} ${relativeTime(c.nextSyncAt, now, de ? "de" : "en")}`
     : live ? (de ? "Läuft gerade" : "Running now") : (de ? "Nächster Abgleich innerhalb einer Minute" : "Next sync within a minute");
   const detail =
-    phase === "importing" ? (applying > 0 ? (de ? `${applying.toLocaleString()} Ereignisse werden angewendet` : `${applying.toLocaleString()} events being applied`) : (de ? "Nächsten Stapel von deinem Server lesen" : "Reading the next batch from your server"))
-    : phase === "syncing" ? (applying > 0 ? (de ? `${applying.toLocaleString()} Ereignisse werden angewendet` : `Applying ${applying.toLocaleString()} events`) : (de ? "Deinen Server auf Änderungen prüfen" : "Checking your server for changes"))
+    phase === "importing" ? (c.hasJourneys === false ? (de ? "Deine Nutzer werden importiert" : "Importing your users") : (de ? "Deine Daten werden importiert" : "Importing your data"))
+    : phase === "syncing" ? (de ? "Neueste Änderungen werden von deinem Server geholt" : "Getting the latest changes from your server")
     : phase === "error" ? (de ? "Der letzte Lauf ist fehlgeschlagen. Er wird automatisch erneut versucht." : "The last run failed. It retries automatically.")
     : phase === "limit" ? (de ? "Bestehende Nutzer bleiben aktuell. Neue Nutzer warten auf dein Tarifupgrade." : "Existing users keep updating. New users wait until you choose a paid plan.")
     : phase === "off" ? (de ? "Gestoppt. „Jetzt abgleichen“ setzt dort fort, wo es aufgehört hat." : "Stopped. Sync now continues from where it stopped.")
