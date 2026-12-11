@@ -131,8 +131,31 @@ export default function FormTranslationPanel({
           </label>;
         })}
       </Box>
-      <Button fullWidth variant="contained" sx={{ mt: 2 }} onClick={translate} disabled={loading} startIcon={<TranslateRounded />}>
-        {loading ? ft('Translating…') : ft('Translate selected languages')}
+      <Button
+        fullWidth
+        variant="contained"
+        onClick={translate}
+        disabled={loading}
+        sx={{
+          mt: 2,
+          minHeight: 58,
+          px: 1.25,
+          py: 0.75,
+          borderRadius: 1.5,
+          textTransform: 'none',
+          fontSize: 13,
+          fontWeight: 700,
+          lineHeight: 1.2,
+          whiteSpace: 'normal',
+          '&:hover': { boxShadow: '0 6px 16px rgba(96, 32, 190, 0.24)' },
+        }}
+      >
+        <Box sx={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75 }}>
+          <TranslateRounded sx={{ fontSize: 20 }} />
+          <Box component="span" sx={{ maxWidth: 180, textAlign: 'center', whiteSpace: 'normal', overflowWrap: 'break-word' }}>
+            {loading ? ft('Translating…') : ft('Translate selected languages')}
+          </Box>
+        </Box>
       </Button>
       {notice && <Alert severity={notice.tone} sx={{ mt: 1.5 }} onClose={() => setNotice(null)}>{notice.text}</Alert>}
       <Box sx={{ mt: 1.5, p: 1.5, border: '1px solid var(--pp-border)', borderRadius: 2 }}>
