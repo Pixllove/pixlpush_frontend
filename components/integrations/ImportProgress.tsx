@@ -73,9 +73,11 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
   const displayPercent = percent == null ? null : !done && total != null && processed < total ? Math.min(99.9, Number(percent.toFixed(1))) : Number(percent.toFixed(1));
   const step = stepOf(progress.phase);
   const n = (v: number) => v.toLocaleString(de ? "de-DE" : "en-US");
-  // A re-import can be processing journey rows even when the current batch adds
-  // no new unique users. This is coverage, not a completion position.
-  const rereading = !usersOnly && !done && (projectUsers ?? 0) > processed;
+  // Once the feed reaches history (or catch-up), user import and history
+  // coverage are different measures. phaseLabel is included because some feeds
+  // report a combined label such as "Importing users and history".
+  const historyStage = step >= 2 || Boolean(progress.phasesSeen?.includes("history")) || /history|journey|segment/i.test(progress.phaseLabel ?? "");
+  const rereading = !usersOnly && !done && (historyStage || (projectUsers ?? 0) > processed);
   // The backend keeps the last useful sample while it processes duplicate or
   // already-covered history records. Do not present that old rate/ETA as live.
   const sampledAt = progress.sampledAt ? Date.parse(progress.sampledAt) : Number.NaN;
@@ -83,12 +85,20 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
   const rateIsFresh = Number.isFinite(sampledAt) && sampleAge >= 0 && sampleAge < 2 * 60_000;
   const eta = rateIsFresh && !rereading ? progress.estimatedSecondsRemaining : null;
   const usersPerMinute = rateIsFresh && !rereading ? progress.usersPerMinute : null;
+  const historyUsersPerMinute = rateIsFresh ? progress.usersPerMinute : null;
+  const currentUsers = projectUsers ?? (rereading ? null : processed);
+  const displayedCurrentUsers = currentUsers == null ? null : Math.min(currentUsers, total ?? Infinity);
+  const usersRemaining = displayedCurrentUsers != null && total != null ? Math.max(0, total - displayedCurrentUsers) : null;
+  const usersEta = usersRemaining != null && usersRemaining > 0 && historyUsersPerMinute != null && historyUsersPerMinute > 0
+    ? Math.ceil((usersRemaining / historyUsersPerMinute) * 60)
+    : null;
+  const usersFinishAt = status === "running" && usersEta != null ? new Date(Date.now() + usersEta * 1_000) : null;
   const finishAt = status === "running" && eta != null && eta > 0 ? new Date(Date.now() + eta * 1_000) : null;
   const usersDone = step > 1 || done;
   // Done: show the users actually kept. The server's total also counts users it deleted or that were skipped.
   const kept = done && !rereading && total != null && projectUsers != null ? projectUsers : null;
   const dropped = kept != null ? Math.max(0, total! - kept) : 0;
-  const missing = total != null ? Math.max(0, total - (projectUsers ?? 0)) : 0;
+  const missing = total != null && displayedCurrentUsers != null ? Math.max(0, total - displayedCurrentUsers) : 0;
   // Users that joined through the app (SDK) or the real-time webhook, not from the history import.
   const extra = kept != null ? Math.max(0, kept - total!) : 0;
   const pendingJourneys = (journeys ?? []).filter((j) => !j.synced).length;
@@ -113,18 +123,46 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
       </Stack>
 
       {/* The profile import and unique journey-history coverage are separate counts. */}
-      {rereading && (
+      {rereading && total != null && displayedCurrentUsers != null && (
         <Box sx={{ mb: 1.5, p: 1.25, borderRadius: 1.5, bgcolor: "rgba(5,150,105,0.08)", border: "1px solid rgba(5,150,105,0.25)" }}>
           <Stack direction="row" alignItems="baseline" gap={1} flexWrap="wrap">
-            <Typography fontWeight={700} color={missing > 0 ? "#5b21b6" : "#059669"}>{missing > 0 ? "" : "✓ "}{de ? "Nutzer" : "Users"}</Typography>
-            <Typography fontWeight={800} fontSize="var(--fs-20)" sx={{ fontVariantNumeric: "tabular-nums" }}>{n(Math.min(projectUsers ?? 0, total ?? Infinity))}</Typography>
-            <Typography fontWeight={600}>{total != null ? `${de ? "von" : "of"} ${n(total)} ` : ""}{de ? "importiert" : "imported"}</Typography>
+            <Typography fontWeight={700} color={missing > 0 ? "#5b21b6" : "#059669"}>{missing > 0 ? "" : "✓ "}{de ? "Nutzer in PixlPush" : "Users in PixlPush"}</Typography>
+            <Typography fontWeight={800} fontSize="var(--fs-20)" sx={{ fontVariantNumeric: "tabular-nums" }}>{n(displayedCurrentUsers)}</Typography>
+            <Typography fontWeight={600}>{`${de ? "von" : "of"} ${n(total)} ${de ? "Nutzern auf deinem Server" : "source users"}`}</Typography>
+            <Box sx={{ ml: "auto", px: 1, py: 0.25, borderRadius: 999, bgcolor: missing === 0 ? "rgba(5,150,105,0.14)" : "rgba(91,33,182,0.1)", color: missing === 0 ? "#047857" : "#5b21b6", fontWeight: 700, fontSize: "var(--fs-13)" }}>
+              {`${Math.min(100, (displayedCurrentUsers / total) * 100).toFixed(1)}% ${de ? "fertig" : "complete"}`}
+            </Box>
           </Stack>
           <Typography variant="body2" color="text.secondary">
             {missing > 0
-              ? de ? `${n(missing)} neuere Nutzer fehlen noch: Der Import liest die ältesten zuerst und fügt sie gegen Ende hinzu. Nichts wird doppelt angelegt.` : `${n(missing)} newer users still to come: the import reads the oldest users first and adds them near the end. Nobody is added twice.`
-              : de ? "Alle Nutzer sind da. Nichts wird doppelt angelegt." : "All your users are here. Nobody is added twice."}
+              ? de ? `${n(missing)} Nutzer vom Server sind noch nicht in PixlPush. Der Import liest die ältesten zuerst und fügt neuere gegen Ende hinzu. Bestehende Nutzer werden nicht doppelt angelegt.` : `${n(missing)} source users are not in PixlPush yet. The import reads the oldest first and adds newer users near the end. Existing users are not duplicated.`
+              : de ? "Alle Nutzer vom Server sind in PixlPush. Bestehende Nutzer werden nicht doppelt angelegt." : "All source users are in PixlPush. Existing users are not duplicated."}
           </Typography>
+          <LinearProgress
+            variant="determinate"
+            value={total ? Math.min(100, (displayedCurrentUsers / total) * 100) : 100}
+            aria-label={de ? "Nutzer in PixlPush" : "Users in PixlPush"}
+            sx={{ mt: 1, height: 8, borderRadius: 4, bgcolor: "rgba(91,33,182,0.12)", "& .MuiLinearProgress-bar": { borderRadius: 4, bgcolor: missing === 0 ? "#059669" : "#5b21b6" } }}
+          />
+          <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1} flexWrap="wrap" sx={{ mt: 0.5 }}>
+            <Typography variant="body2" color="text.secondary">
+              {missing === 0
+                ? de ? "Alle Quellnutzer sind in PixlPush." : "All source users are in PixlPush."
+                : usersEta != null
+                  ? `${de ? "Noch ca." : "About"} ${roughDuration(usersEta, de)} ${de ? "bis alle Quellnutzer da sind" : "until all source users are in PixlPush"}`
+                  : de ? "Warte auf eine aktuelle Geschwindigkeitsmessung für die Restzeit." : "Waiting for a recent rate sample to estimate the remaining time."}
+            </Typography>
+            {usersFinishAt && (
+              <Typography variant="body2" color="text.secondary">
+                {de ? "Fertig ca." : "Done around"} {formatUserDateTime(usersFinishAt)}
+              </Typography>
+            )}
+            {historyUsersPerMinute != null && historyUsersPerMinute > 0 && missing > 0 && (
+              <Typography variant="body2" color="text.secondary">
+                {n(Math.round(historyUsersPerMinute))} {de ? "Nutzer/Min." : "users/min"}
+              </Typography>
+            )}
+          </Stack>
         </Box>
       )}
       {rereading && (
@@ -138,7 +176,7 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
         <Typography fontWeight={800} fontSize="var(--fs-24)" color="#5b21b6" sx={{ fontVariantNumeric: "tabular-nums" }}>{n(kept != null ? Math.min(kept, total!) : processed)}</Typography>
         <Typography fontWeight={600} fontSize="var(--fs-16)">
           {rereading
-            ? de ? "Nutzer mit Journey- oder Segmentverlauf gefunden" : "users with journey or segment history found"
+            ? de ? "eindeutige Nutzer mit Journey- oder Segmentverlauf bisher gefunden" : "unique users with journey or segment history found so far"
             : kept != null ? `${de ? "von" : "of"} ${n(total!)} ${de ? "Nutzern deines Servers sind in PixlPush" : "users from your server are in PixlPush"}` : total != null ? `${de ? "von" : "of"} ${n(total)} ${de ? "Nutzern importiert" : "users imported"}` : de ? "Nutzer importiert" : "users imported"}
         </Typography>
         {!rereading && percent != null && (
@@ -178,7 +216,7 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
               : status === "waiting"
               ? de ? "Wartet auf den nächsten Abgleich." : "Waiting for the next sync."
               : rereading
-              ? de ? "Der Import läuft weiter. Mehr Datensätze für bereits gezählte Nutzer erhöhen diese Anzahl nicht." : "Import is still running. More records for users already counted will not increase this number."
+              ? de ? "Der Import läuft weiter. Diese Zahl zählt nur Nutzer mit gespeicherten Journey- oder Segmentdaten. Nutzer ohne solche Daten und weitere Datensätze bereits gezählter Nutzer erhöhen sie nicht." : "The history import is still running. This counts only users with saved journey or segment records. Users without history, and more records for users already counted, do not increase it."
               : usersDone && usersOnly
               ? de ? "Nutzer fertig – letzte Änderungen werden übernommen" : "Users done – applying the last changes"
               : usersDone
@@ -206,18 +244,13 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
       {/* Journeys: the old tool's own counts (started, completed, per step sent and clicks), one journey at a time. */}
       {!usersOnly && journeys && journeys.length > 0 && (
         <Box sx={{ mt: 1.5, p: 1.25, borderRadius: 1.5, bgcolor: pendingJourneys ? "rgba(91,33,182,0.06)" : "rgba(5,150,105,0.08)" }}>
-          <Stack direction="row" alignItems="baseline" gap={1} flexWrap="wrap">
-            <Typography fontWeight={700}>{pendingJourneys ? "" : "✓ "}{de ? "Journey-Daten" : "Journey data"}: {n(journeys.length - pendingJourneys)} {de ? "von" : "of"} {n(journeys.length)} {de ? "Journeys abgeglichen" : "journeys synced"}</Typography>
-            {pendingJourneys > 0 && (
-              <Typography variant="body2" color="text.secondary">
-                · {status === "running"
-                  ? de ? `ca. ${pendingJourneys * 2} Min. verbleibend (Schätzung)` : `about ${pendingJourneys * 2} min remaining (approximate)`
-                  : status === "paused" ? (de ? "Pausiert" : "Paused")
-                  : status === "limit" ? (de ? "Tariflimit erreicht" : "Plan limit reached")
-                  : status === "error" ? (de ? "Nach einem Fehler angehalten" : "Stopped after an error")
-                  : (de ? "Wartet auf den nächsten Abgleich" : "Waiting for the next sync")}
-              </Typography>
-            )}
+          <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
+            <Typography fontWeight={700}>{de ? "Journey-Zusammenfassungen" : "Journey summaries"}</Typography>
+            <Box sx={{ px: 1, py: 0.25, borderRadius: 999, bgcolor: pendingJourneys ? "rgba(91,33,182,0.1)" : "rgba(5,150,105,0.14)", color: pendingJourneys ? "#5b21b6" : "#047857", fontWeight: 700, fontSize: "var(--fs-13)" }}>
+              {pendingJourneys
+                ? `${n(journeys.length - pendingJourneys)} ${de ? "von" : "of"} ${n(journeys.length)} ${de ? "synchronisiert" : "synced"}`
+                : `✓ ${de ? "Abgeschlossen" : "Completed"} · ${n(journeys.length)} ${de ? "von" : "of"} ${n(journeys.length)}`}
+            </Box>
           </Stack>
           {journeys.map((j) => (
             <Stack key={j.id} direction={{ xs: "column", sm: "row" }} gap={{ xs: 0, sm: 1 }} sx={{ mt: 0.5, minWidth: 0 }}>
@@ -230,7 +263,7 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
             </Stack>
           ))}
           <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
-            {de ? "Teilnehmer je Schritt, Sendungen und Klicks kommen aus deinem alten Tool und werden mit „Jetzt abgleichen“ aktualisiert." : "Participants per step, sends and clicks come from your old tool and refresh when you press Sync now."}
+            {de ? "Journey-Namen und Start-/Abschlusszahlen sind abgeschlossen. Der Import einzelner Nutzer mit Journey- oder Segmentverlauf läuft separat und wird oben angezeigt." : "Journey names and started/completed totals are complete. Importing individual users' journey or segment history is a separate process shown above."}
           </Typography>
         </Box>
       )}
