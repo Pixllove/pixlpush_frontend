@@ -128,7 +128,7 @@ export default function UserMembershipCard({ projectId, user, german }: { projec
             {!groupChoices.length && <MenuItem value="" disabled>{t(german, "No more groups to add", "Keine weiteren Gruppen")}</MenuItem>}
           </Select>
           <Button variant="contained" size="small" startIcon={<AddRounded />} disabled={!picked || busy} onClick={addToGroup}>
-            {t(german, "Add to group", "Zu Gruppe hinzufügen")}
+            {t(german, "Add person to this group", "Person zu dieser Gruppe hinzufügen")}
           </Button>
         </Stack>
       </Row>
