@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AddRounded, EmailRounded, GroupsRounded, RouteRounded } from "@mui/icons-material";
 import {
   Alert,
-  Autocomplete,
   Box,
   Button,
   Card,
@@ -19,7 +18,6 @@ import {
   MenuItem,
   Select,
   Stack,
-  TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
@@ -27,13 +25,11 @@ import { audienceGroupsApi, lifecycleSegmentsApi, usersApi } from "@/lib/project
 import type { UserProfile } from "@/types/project";
 
 const t = (german: boolean, en: string, de: string) => (german ? de : en);
-type GroupOption = { id?: string; name: string; create?: boolean };
 
 /** Segment, audience groups and email opt-in, changed by hand from the user page. */
 export default function UserMembershipCard({ projectId, user, german }: { projectId: string; user: UserProfile; german: boolean }) {
   const queryClient = useQueryClient();
-  const [groupDialog, setGroupDialog] = useState(false);
-  const [picked, setPicked] = useState<GroupOption | null>(null);
+  const [picked, setPicked] = useState("");
   const [emailConfirm, setEmailConfirm] = useState<"subscribed" | "unsubscribed" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,18 +53,10 @@ export default function UserMembershipCard({ projectId, user, german }: { projec
     mutation.mutate(() => usersApi.setSegment(projectId, user.id, value === "auto" ? { automatic: true } : { segmentId: value === "none" ? null : value }));
 
   const joined = new Set((user.audienceGroups ?? []).map((g) => g.id));
-  // Only groups without conditions take people by hand; the others fill themselves.
-  const groupOptions: GroupOption[] = (groups.data ?? []).filter((g) => g.rules === null && !joined.has(g.id)).map((g) => ({ id: g.id, name: g.name }));
-  const addToGroup = () => {
-    if (!picked) return;
-    const input = picked.id ? { groupId: picked.id } : { name: picked.name };
-    mutation.mutate(() => usersApi.addToGroup(projectId, user.id, input), {
-      onSuccess: () => {
-        setGroupDialog(false);
-        setPicked(null);
-      },
-    });
-  };
+  // Groups with conditions pick their members themselves, so only groups without conditions can be chosen.
+  const groupChoices = (groups.data ?? []).filter((g) => !joined.has(g.id));
+  const addToGroup = () =>
+    mutation.mutate(() => usersApi.addToGroup(projectId, user.id, { groupId: picked }), { onSuccess: () => setPicked("") });
 
   const status = user.emailStatus;
   const confirmEmail = () => {
@@ -120,7 +108,26 @@ export default function UserMembershipCard({ projectId, user, german }: { projec
           {!user.audienceGroups?.length && (
             <Typography fontSize="var(--fs-12)" color="text.secondary">{t(german, "Not in any group yet.", "Noch in keiner Gruppe.")}</Typography>
           )}
-          <Button size="small" startIcon={<AddRounded />} onClick={() => setGroupDialog(true)} disabled={busy}>
+        </Stack>
+        <Stack direction="row" gap={1} alignItems="center" sx={{ mt: 1.2 }} flexWrap="wrap">
+          <Select
+            size="small"
+            displayEmpty
+            value={picked}
+            disabled={busy || groups.isLoading}
+            onChange={(e) => setPicked(String(e.target.value))}
+            sx={{ minWidth: 260 }}
+          >
+            <MenuItem value="" disabled>{t(german, "Select a group", "Gruppe auswählen")}</MenuItem>
+            {groupChoices.map((g) => (
+              <MenuItem key={g.id} value={g.id} disabled={g.rules !== null}>
+                {g.name}
+                {g.rules !== null && ` · ${t(german, "automatic, fills by its rules", "automatisch, über Regeln")}`}
+              </MenuItem>
+            ))}
+            {!groupChoices.length && <MenuItem value="" disabled>{t(german, "No more groups to add", "Keine weiteren Gruppen")}</MenuItem>}
+          </Select>
+          <Button variant="contained" size="small" startIcon={<AddRounded />} disabled={!picked || busy} onClick={addToGroup}>
             {t(german, "Add to group", "Zu Gruppe hinzufügen")}
           </Button>
         </Stack>
@@ -152,40 +159,6 @@ export default function UserMembershipCard({ projectId, user, german }: { projec
           </Stack>
         )}
       </Row>
-
-      <Dialog open={groupDialog} onClose={() => setGroupDialog(false)} fullWidth maxWidth="xs">
-        <DialogTitle>{t(german, "Add to an audience group", "Zu einer Zielgruppe hinzufügen")}</DialogTitle>
-        <DialogContent>
-          <DialogContentText fontSize="var(--fs-13)" sx={{ mb: 2 }}>
-            {t(german, "Pick a group, or type a new name to create one.", "Wähle eine Gruppe oder gib einen neuen Namen ein, um eine zu erstellen.")}
-          </DialogContentText>
-          <Autocomplete<GroupOption, false, false, true>
-            freeSolo
-            autoHighlight
-            options={groupOptions}
-            loading={groups.isLoading}
-            value={picked}
-            onChange={(_, value) => setPicked(typeof value === "string" ? { name: value.trim(), create: true } : value)}
-            getOptionLabel={(o) => (typeof o === "string" ? o : o.create ? t(german, `Create new group “${o.name}”`, `Neue Gruppe „${o.name}“ erstellen`) : o.name)}
-            filterOptions={(options, { inputValue }) => {
-              const q = inputValue.trim();
-              const hits = options.filter((o) => o.name.toLowerCase().includes(q.toLowerCase()));
-              const exists = (groups.data ?? []).some((g) => g.name.toLowerCase() === q.toLowerCase());
-              return q && !exists ? [...hits, { name: q, create: true }] : hits;
-            }}
-            renderInput={(params) => <TextField {...params} autoFocus label={t(german, "Group name", "Gruppenname")} />}
-          />
-          <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 1.5 }}>
-            {t(german, "Groups with conditions are not listed: they add people automatically.", "Gruppen mit Bedingungen werden nicht angezeigt: Sie fügen Personen automatisch hinzu.")}
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setGroupDialog(false)}>{t(german, "Cancel", "Abbrechen")}</Button>
-          <Button variant="contained" disabled={!picked?.name || busy} onClick={addToGroup}>
-            {picked?.create ? t(german, "Create & add", "Erstellen & hinzufügen") : t(german, "Add", "Hinzufügen")}
-          </Button>
-        </DialogActions>
-      </Dialog>
 
       <Dialog open={emailConfirm !== null} onClose={() => setEmailConfirm(null)} maxWidth="xs">
         <DialogTitle>
