@@ -2,6 +2,7 @@ import { toWebpFile } from "@/lib/images/to-webp";
 import { authRequest } from "@/lib/auth/client";
 import type {
   AudienceGroup,
+  AudienceGroupUpdateResult,
   AuditLogFilters,
   AuditLogPage,
   AuditLogQuery,
@@ -1214,7 +1215,7 @@ export const audienceGroupsApi = {
       rules: Record<string, unknown> | null;
     },
   ) =>
-    authRequest<AudienceGroup>(
+    authRequest<AudienceGroupUpdateResult>(
       at(projectId, `/audience-groups/${encodeURIComponent(groupId)}`),
       input,
       BASE,

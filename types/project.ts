@@ -448,8 +448,18 @@ export interface AudienceGroup {
   description: string | null;
   rules: Record<string, unknown> | null;
   memberCount?: number;
+  /** Current audience refresh state, when the backend exposes queued refreshes. */
+  refreshStatus?: 'queued' | 'running' | 'completed' | 'failed';
+  refreshError?: string | null;
+  /** Aggregate engagement for the current audience members. */
+  engagement?: UserEngagement;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AudienceGroupUpdateResult extends AudienceGroup {
+  rulesSaved?: boolean;
+  refreshJobId?: string | null;
 }
 
 export interface AudienceGroupMember {

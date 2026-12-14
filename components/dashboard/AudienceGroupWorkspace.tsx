@@ -20,6 +20,7 @@ import {
   CircularProgress,
   Divider,
   Grid,
+  Alert,
   MenuItem,
   Select,
   Skeleton,
@@ -68,6 +69,7 @@ import {
   trackNamedWebsiteEvent,
 } from "@/lib/analytics/events";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
+import type { ApiError } from "@/types/auth";
 
 const filters = [
   "Email",
@@ -175,21 +177,53 @@ export default function AudienceGroupWorkspace({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { active } = useActiveProject();
+  const [audienceRefreshPending, setAudienceRefreshPending] = useState(false);
   const groupQuery = useQuery({
     queryKey: ["projects", "audience-groups", active?.id, groupId],
     queryFn: () => audienceGroupsApi.get(active!.id, groupId),
     enabled: Boolean(active?.id),
+    refetchInterval: (query) => {
+      const status = query.state.data?.refreshStatus;
+      return audienceRefreshPending || status === "queued" || status === "running"
+        ? 2000
+        : false;
+    },
   });
   const engagementQuery = useQuery({
     queryKey: ["projects", "audience-groups", active?.id, groupId, "engagement"],
     queryFn: () => audienceGroupsApi.engagement(active!.id, groupId),
     enabled: Boolean(active?.id),
+    refetchInterval: () => {
+      const status = groupQuery.data?.refreshStatus;
+      return audienceRefreshPending || status === "queued" || status === "running"
+        ? 2000
+        : false;
+    },
   });
   const membersQuery = useQuery({
     queryKey: ["projects", "audience-groups", active?.id, groupId, "members"],
     queryFn: () => audienceGroupsApi.members(active!.id, groupId),
     enabled: Boolean(active?.id),
+    refetchInterval: () => {
+      const status = groupQuery.data?.refreshStatus;
+      return audienceRefreshPending || status === "queued" || status === "running"
+        ? 2000
+        : false;
+    },
   });
+  useEffect(() => {
+    const status = groupQuery.data?.refreshStatus;
+    if (status === "completed" || status === "failed")
+      setAudienceRefreshPending(false);
+  }, [groupQuery.data?.refreshStatus]);
+  useEffect(() => {
+    if (!audienceRefreshPending) return;
+    const timeout = window.setTimeout(
+      () => setAudienceRefreshPending(false),
+      60_000,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [audienceRefreshPending]);
   const schemaQuery = useQuery({
     queryKey: [
       "projects",
@@ -228,11 +262,19 @@ export default function AudienceGroupWorkspace({
           ? toBackendRules(blocks, schema)
           : null,
       }),
-    onSuccess: () => {
+    onSuccess: (result) => {
       trackNamedWebsiteEvent("audience_group_conditions_save_succeeded", {
         group_id: groupId,
         condition_count: conditionCount,
       });
+      queryClient.setQueryData(
+        ["projects", "audience-groups", active?.id, groupId],
+        (current: typeof result | undefined) =>
+          current ? { ...current, ...result } : result,
+      );
+      setAudienceRefreshPending(
+        result.refreshStatus === "queued" || result.refreshStatus === "running",
+      );
       queryClient.invalidateQueries({
         queryKey: ["projects", "audience-groups", active?.id, groupId],
       });
@@ -243,6 +285,15 @@ export default function AudienceGroupWorkspace({
           active?.id,
           groupId,
           "members",
+        ],
+      });
+      queryClient.invalidateQueries({
+        queryKey: [
+          "projects",
+          "audience-groups",
+          active?.id,
+          groupId,
+          "engagement",
         ],
       });
       queryClient.invalidateQueries({
@@ -345,6 +396,18 @@ export default function AudienceGroupWorkspace({
         ),
     ),
   );
+  const saveError = saveConditions.error as Partial<ApiError> | null;
+  const saveErrorMessage =
+    saveError?.code === "WORKER_RESOURCE_LIMIT"
+      ? text(
+          "The condition was not saved because refreshing this audience group exceeded the server resource limit. Your selected condition is still in the editor; please retry after the audience refresh is fixed.",
+          "Die Bedingung wurde nicht gespeichert, weil die Aktualisierung dieser Zielgruppe das Server-Ressourcenlimit überschritten hat. Deine Auswahl ist weiterhin im Editor vorhanden. Bitte versuche es erneut, sobald die Aktualisierung behoben ist.",
+        )
+      : saveError?.message ||
+        text(
+          "Could not save conditions. Check that at least one valid condition is selected.",
+          "Bedingungen konnten nicht gespeichert werden. Prüfe, ob mindestens eine gültige Bedingung ausgewählt ist.",
+        );
   const updateRule = (
     blockId: number,
     ruleId: number,
@@ -452,6 +515,14 @@ export default function AudienceGroupWorkspace({
       .toLowerCase()
       .includes(query.toLowerCase()),
   );
+  const matchingUserCount = query.trim()
+    ? filteredUsers.length
+    : (groupQuery.data?.memberCount ?? users.length);
+  const refreshInProgress =
+    audienceRefreshPending ||
+    groupQuery.data?.refreshStatus === "queued" ||
+    groupQuery.data?.refreshStatus === "running";
+  const refreshFailed = groupQuery.data?.refreshStatus === "failed";
   const openUser = (userId: string) => {
     trackNamedWebsiteEvent("audience_group_member_opened", {
       group_id: groupId,
@@ -492,6 +563,23 @@ export default function AudienceGroupWorkspace({
             "Erstelle die Zielgruppe mit Filtern für Nutzerdaten, Lifecycle und Interaktion.",
           )}
         </Typography>
+        {refreshInProgress && (
+          <Alert severity="info" sx={{ mt: 1.5 }}>
+            {text(
+              "Updating users and engagement data for this audience…",
+              "Nutzer- und Interaktionsdaten für diese Zielgruppe werden aktualisiert…",
+            )}
+          </Alert>
+        )}
+        {refreshFailed && (
+          <Alert severity="error" sx={{ mt: 1.5 }}>
+            {groupQuery.data?.refreshError ||
+              text(
+                "The conditions were saved, but the audience refresh failed. Users and engagement data may be outdated.",
+                "Die Bedingungen wurden gespeichert, aber die Aktualisierung der Zielgruppe ist fehlgeschlagen. Nutzer- und Interaktionsdaten können veraltet sein.",
+              )}
+          </Alert>
+        )}
         <Stack gap={1.5} sx={{ mt: 2 }}>
           <Box className="condition-groups">
             <Stack
@@ -623,16 +711,16 @@ export default function AudienceGroupWorkspace({
                 fontSize="var(--fs-12)"
                 sx={{ mt: 0.5 }}
               >
-                {text(
-                  "Could not save conditions. Check that at least one valid condition is selected.",
-                  "Bedingungen konnten nicht gespeichert werden. Prüfe, ob mindestens eine gültige Bedingung ausgewählt ist.",
-                )}
+                {saveErrorMessage}
               </Typography>
             )}
           </Box>
         </Stack>
       </Card>
-      <EngagementCard german={german} data={engagementQuery.data} />
+      <EngagementCard
+        german={german}
+        data={engagementQuery.data ?? groupQuery.data?.engagement}
+      />
       <Card className="group-section-card users-in-group">
         <Typography variant="h3">
           {text("Users in this group", "Nutzer in dieser Zielgruppe")}
@@ -657,7 +745,7 @@ export default function AudienceGroupWorkspace({
             fontSize="var(--fs-12)"
             sx={{ alignSelf: "center" }}
           >
-            {filteredUsers.length}{" "}
+            {matchingUserCount}{" "}
             {text(
               "users currently match these conditions.",
               "Nutzer erfüllen derzeit diese Bedingungen.",
@@ -997,8 +1085,6 @@ function ConditionRow({
   );
 }
 
-const count = (n?: number) => (n === undefined ? "…" : n.toLocaleString());
-const percent = (n?: number) => (n === undefined ? "…" : `${n}%`);
 function EngagementCard({
   german,
   data,
@@ -1010,6 +1096,10 @@ function EngagementCard({
   const push = data?.push;
   const text = (english: string, germanText: string) =>
     german ? germanText : english;
+  const count = (value: number | undefined) =>
+    value === undefined ? "—" : value.toLocaleString();
+  const rate = (value: number | undefined) =>
+    value === undefined ? "—" : `${value}%`;
   const metric = (Icon: typeof EmailRounded, label: string, value: string) => (
     <Card className="group-metric">
       <Icon fontSize="small" />
@@ -1031,8 +1121,16 @@ function EngagementCard({
         )}
       </Typography>
       <Grid container spacing={1.2} sx={{ mt: 1 }}>
-        {metric(EmailRounded, text("Emails sent", "Gesendete E-Mails"), count(email?.sent))}
-        {metric(EmailRounded, text("Emails opened", "Geöffnete E-Mails"), count(email?.opened))}
+        {metric(
+          EmailRounded,
+          text("Emails sent", "Gesendete E-Mails"),
+          count(email?.sent),
+        )}
+        {metric(
+          EmailRounded,
+          text("Emails opened", "Geöffnete E-Mails"),
+          count(email?.opened),
+        )}
         {metric(
           GroupsRounded,
           text("Pushes sent", "Gesendete Push-Nachrichten"),
@@ -1051,12 +1149,12 @@ function EngagementCard({
               {text("Email engagement", "E-Mail-Interaktion")}
             </Typography>
             {[
-              `${text("Open rate", "Öffnungsrate")}|${percent(email?.openRate)}`,
-              `${text("Click rate", "Klickrate")}|${percent(email?.clickRate)}`,
-              `${text("Delivery rate", "Zustellrate")}|${percent(email?.deliveryRate)}`,
-              `${text("Bounce rate", "Unzustellbarkeitsrate")}|${percent(email?.bounceRate)}`,
-              `${text("Unsubscribe rate", "Abmelderate")}|${percent(email?.unsubscribeRate)}`,
-              `${text("Spam complaint rate", "Spam-Beschwerderate")}|${percent(email?.complaintRate)}`,
+              `${text("Open rate", "Öffnungsrate")}|${rate(email?.openRate)}`,
+              `${text("Click rate", "Klickrate")}|${rate(email?.clickRate)}`,
+              `${text("Delivery rate", "Zustellrate")}|${rate(email?.deliveryRate)}`,
+              `${text("Bounce rate", "Unzustellbarkeitsrate")}|${rate(email?.bounceRate)}`,
+              `${text("Unsubscribe rate", "Abmelderate")}|${rate(email?.unsubscribeRate)}`,
+              `${text("Spam complaint rate", "Spam-Beschwerderate")}|${rate(email?.complaintRate)}`,
             ].map((row) => (
               <MetricRow key={row} value={row} />
             ))}
@@ -1071,8 +1169,8 @@ function EngagementCard({
               `${text("Sent", "Gesendet")}|${count(push?.sent)}`,
               `${text("Delivered", "Zugestellt")}|${count(push?.delivered)}`,
               `${text("Failed", "Fehlgeschlagen")}|${count(push?.failed)}`,
-              `${text("Click rate", "Klickrate")}|${percent(push?.clickRate)}`,
-              `${text("No token", "Kein Token")}|${percent(push?.noTokenRate)}`,
+              `${text("Click rate", "Klickrate")}|${rate(push?.clickRate)}`,
+              `${text("No token", "Kein Token")}|${rate(push?.noTokenRate)}`,
             ].map((row) => (
               <MetricRow key={row} value={row} />
             ))}
