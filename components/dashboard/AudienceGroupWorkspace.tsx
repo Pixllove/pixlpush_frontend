@@ -193,12 +193,6 @@ export default function AudienceGroupWorkspace({
     queryKey: ["projects", "audience-groups", active?.id, groupId, "engagement"],
     queryFn: () => audienceGroupsApi.engagement(active!.id, groupId),
     enabled: Boolean(active?.id),
-    refetchInterval: () => {
-      const status = groupQuery.data?.refreshStatus;
-      return audienceRefreshPending || status === "queued" || status === "running"
-        ? 2000
-        : false;
-    },
   });
   const membersQuery = useQuery({
     queryKey: ["projects", "audience-groups", active?.id, groupId, "members"],
@@ -215,6 +209,9 @@ export default function AudienceGroupWorkspace({
     const status = groupQuery.data?.refreshStatus;
     if (status === "completed" || status === "failed")
       setAudienceRefreshPending(false);
+    // Engagement adds up every member's messages: read it once the new members are in, not every 2 s.
+    if (status === "completed") void engagementQuery.refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupQuery.data?.refreshStatus]);
   useEffect(() => {
     if (!audienceRefreshPending) return;
