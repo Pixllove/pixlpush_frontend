@@ -274,6 +274,8 @@ export interface EndUser {
   lastActiveAt: string | null;
   createdAt: string;
   lifecycleSegment: { id: string; name: string } | null;
+  /** Segment picked by hand on the user page; automatic sorting leaves it alone. */
+  lifecycleSegmentPinned?: boolean;
   /** Deleted (deleteUser), logged out on every device (reset), or active. */
   status?: EndUserStatus;
   loggedOutAt?: string | null;
@@ -338,7 +340,8 @@ export interface UserProfile extends EndUser {
   installations?: Array<{ installationId: string; platform: string | null; osVersion?: string | null; appVersion?: string | null; deviceModel?: string | null; pushPermission?: string | null; lastActiveAt?: string | null }>;
   pushSubscriptions?: Array<{ id: string; provider: string; active: boolean; permission: string | null; lastSeenAt?: string | null; invalidatedAt?: string | null; installation?: { installationId: string } }>;
   reachable?: boolean;
-  audienceGroups?: Array<{ id: string; name: string }>;
+  /** manual: a group without conditions, so the user can be added and removed by hand. */
+  audienceGroups?: Array<{ id: string; name: string; manual?: boolean }>;
   properties?: Record<string, unknown> | null;
   [key: string]: unknown;
 }

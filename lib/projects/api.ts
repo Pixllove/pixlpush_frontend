@@ -905,6 +905,21 @@ export const usersApi = {
   /** Deletes imported users; the server skips any the SDK or webhook also know. */
   deleteImported: (projectId: string, userIds: string[]) =>
     authRequest<{ deleted: number; skipped: number }>(at(projectId, "/users/delete"), { userIds }, BASE, "POST"),
+  /** Hand-picked lifecycle segment (null = none), or back to automatic sorting. */
+  setSegment: (projectId: string, userId: string, input: { segmentId: string | null } | { automatic: true }) =>
+    authRequest<{ ok: true }>(at(projectId, `/users/${encodeURIComponent(userId)}/segment`), input, BASE, "PUT"),
+  /** Adds the user to a group without conditions (groupId) or to a new group (name). */
+  addToGroup: (projectId: string, userId: string, input: { groupId: string } | { name: string }) =>
+    authRequest<{ groupId: string }>(at(projectId, `/users/${encodeURIComponent(userId)}/audience-groups`), input, BASE, "POST"),
+  removeFromGroup: (projectId: string, userId: string, groupId: string) =>
+    authRequest<{ removed: number }>(
+      at(projectId, `/users/${encodeURIComponent(userId)}/audience-groups/${encodeURIComponent(groupId)}`),
+      {},
+      BASE,
+      "DELETE",
+    ),
+  setEmailStatus: (projectId: string, userId: string, status: "subscribed" | "unsubscribed") =>
+    authRequest<{ emailStatus: string }>(at(projectId, `/users/${encodeURIComponent(userId)}/email-status`), { status }, BASE, "PUT"),
   get: (projectId: string, userId: string) =>
     authRequest<UserProfile>(
       at(projectId, `/users/${encodeURIComponent(userId)}`),

@@ -47,6 +47,7 @@ import { formatUserDateTime } from "@/lib/timezone";
 import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
 import UserStatusChip from "./UserStatusChip";
+import UserMembershipCard from "./UserMembershipCard";
 
 const formatDate = (value?: string | null) => formatUserDateTime(value);
 const userText = (german: boolean, english: string, germanText: string) => german ? germanText : english;
@@ -396,6 +397,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
               ) : null}
             </UserDetailSection>
           </Card>
+          {user && active?.id && <UserMembershipCard projectId={active.id} user={user} german={german} />}
           <Card className="group-section-card user-engagement-card">
             <Typography variant="h3">{userText(german, "Engagement", "Interaktion")}</Typography>
             <Typography color="text.secondary" fontSize="var(--fs-12)">
@@ -441,19 +443,6 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
             </Grid>
             <Divider sx={{ my: 1.5 }} />
             <Grid container spacing={2}>
-              <DetailItem
-                icon={RouteRounded}
-                label={userText(german, "Current Lifecycle Segment", "Aktuelles Lifecycle-Segment")}
-                value={display(user?.lifecycleSegment?.name, german)}
-              />
-              <DetailItem
-                icon={GroupsRounded}
-                label={userText(german, "Current Audience Groups", "Aktuelle Zielgruppen")}
-                value={
-                  user?.audienceGroups?.map((group) => group.name).join(", ") ||
-                  "—"
-                }
-              />
               <DetailItem
                 icon={TimelineRounded}
                 label={userText(german, "Journey Automation", "Journey-Automatisierung")}
