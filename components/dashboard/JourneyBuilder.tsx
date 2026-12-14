@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { TableProgress, pagingBodySx } from "./TablePaging";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AddRounded,
@@ -1424,34 +1425,29 @@ function MetricUsersPanel({ blockId, blockTitle, type, label, onClose }: OpenMet
     const timer = setTimeout(() => setSearch(query.trim()), 300);
     return () => clearTimeout(timer);
   }, [query]);
-  const limit = 50;
-  const users = useInfiniteQuery({
-    queryKey: ["projects", projectId, "journeys", journeyId, "users", blockId, metric, search],
-    queryFn: ({ pageParam }) =>
+  // One page at a time, like every PixlPush table: the server reads 25 rows, never the whole list.
+  const limit = 25;
+  const [page, setPage] = useState(1);
+  useEffect(() => setPage(1), [search, blockId, metric]);
+  const users = useQuery({
+    queryKey: ["projects", projectId, "journeys", journeyId, "users", blockId, metric, search, page],
+    queryFn: () =>
       journeysApi.users(projectId!, journeyId!, {
         metric,
         step: blockId === ENTRANCE.id ? undefined : blockId,
         search: search || undefined,
-        page: pageParam,
+        page,
         limit,
       }),
-    initialPageParam: 1,
-    getNextPageParam: (last) => (last.page * last.limit < last.total ? last.page + 1 : undefined),
     enabled: Boolean(projectId && journeyId),
+    // Keep the current page on screen, dimmed under the top bar, while the next one loads.
+    placeholderData: keepPreviousData,
   });
-  const rows = users.data?.pages.flatMap((page) => page.items) ?? [];
-  const total = users.data?.pages[0]?.total ?? 0;
-  // Load the next 50 as the list scrolls to its end.
-  const sentinel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const node = sentinel.current;
-    if (!node) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && users.hasNextPage && !users.isFetchingNextPage) users.fetchNextPage();
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [users]);
+  const rows = users.data?.items ?? [];
+  const total = users.data?.total ?? 0;
+  const syncedTotal = users.data?.syncedTotal ?? 0;
+  const pages = Math.max(1, Math.ceil(total / limit));
+  const refreshing = users.isFetching && !users.isLoading;
 
   return (
     <Box
@@ -1493,10 +1489,11 @@ function MetricUsersPanel({ blockId, blockTitle, type, label, onClose }: OpenMet
             ? jt("Loading…")
             : search
               ? `${number(total)} ${total === 1 ? (german ? "Treffer" : "match") : (german ? "Treffer" : "matches")}`
-              : `${number(total)} ${total === 1 ? (german ? "Person" : "person") : (german ? "Personen" : "people")}${total > rows.length ? ` · ${german ? "angezeigt" : "showing"} ${number(rows.length)}` : ""}`}
+              : `${number(total)} ${total === 1 ? (german ? "Person" : "person") : (german ? "Personen" : "people")}`}
         </Typography>
       </Box>
-      <Box sx={{ flex: 1, overflowY: "auto", px: 1 }}>
+      <Box sx={{ flex: 1, overflowY: "auto", px: 1, position: "relative" }}>
+        <TableProgress show={refreshing} />
         {users.isLoading ? (
           <Stack alignItems="center" sx={{ py: 4 }}>
             <CircularProgress size={24} />
@@ -1507,10 +1504,23 @@ function MetricUsersPanel({ blockId, blockTitle, type, label, onClose }: OpenMet
           </Typography>
         ) : !rows.length ? (
           <Typography color="text.secondary" sx={{ p: 2 }}>
-            {search ? (german ? `Niemand entspricht „${search}“.` : `No one matches “${search}”.`) : jt("No one here yet.")}
+            {search
+              ? (german ? `Niemand entspricht „${search}“.` : `No one matches “${search}”.`)
+              : syncedTotal
+                ? (german
+                  ? `${number(syncedTotal)} aus deinem vorherigen Tool übernommen. Es hat nur die Anzahl gesendet, nicht wer es war, daher gibt es hier keine Liste.`
+                  : `${number(syncedTotal)} synced from your previous tool. It sent only the number, not who they were, so there is no list for it.`)
+                : jt("No one here yet.")}
           </Typography>
         ) : (
-          <>
+          <Box sx={pagingBodySx(refreshing)}>
+            {syncedTotal > total && !search && (
+              <Typography fontSize="var(--fs-12)" color="text.secondary" sx={{ px: 1, py: 1 }}>
+                {german
+                  ? `Die Karte zeigt ${number(syncedTotal)} aus deinem vorherigen Tool; es hat nur für ${number(total)} gesendet, wer es war.`
+                  : `The card shows ${number(syncedTotal)} from your previous tool; it sent who they were for ${number(total)}.`}
+              </Typography>
+            )}
             {rows.map((row, index) => {
               const { user } = row;
               const [statusText, tone] = user.deletedAt
@@ -1559,22 +1569,24 @@ function MetricUsersPanel({ blockId, blockTitle, type, label, onClose }: OpenMet
                 </Link>
               );
             })}
-            <Box ref={sentinel} sx={{ py: 2, textAlign: "center" }}>
-              {users.isFetchingNextPage ? (
-                <CircularProgress size={20} />
-              ) : users.hasNextPage ? (
-                <Button size="small" onClick={() => users.fetchNextPage()}>
-                  {jt("Show more")}
-                </Button>
-              ) : rows.length > limit ? (
-                <Typography fontSize="var(--fs-12)" color="text.secondary">
-                  {jt("That's everyone.")}
-                </Typography>
-              ) : null}
-            </Box>
-          </>
+          </Box>
         )}
       </Box>
+      {total > limit && (
+        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 2, py: 1.2, borderTop: "1px solid #edf0f5" }}>
+          <Typography fontSize="var(--fs-12)" color="text.secondary">
+            {`${number((page - 1) * limit + 1)}–${number(Math.min(page * limit, total))} ${german ? "von" : "of"} ${number(total)}`}
+          </Typography>
+          <Stack direction="row" gap={1}>
+            <Button size="small" variant="outlined" disabled={page <= 1 || users.isFetching} onClick={() => setPage((p) => p - 1)}>
+              {german ? "Zurück" : "Previous"}
+            </Button>
+            <Button size="small" variant="outlined" disabled={page >= pages || users.isFetching} onClick={() => setPage((p) => p + 1)}>
+              {german ? "Weiter" : "Next"}
+            </Button>
+          </Stack>
+        </Stack>
+      )}
     </Box>
   );
 }

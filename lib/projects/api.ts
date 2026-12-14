@@ -699,7 +699,7 @@ export const journeysApi = {
     const query = new URLSearchParams({ metric: params.metric, page: String(params.page ?? 1), limit: String(params.limit ?? 25) });
     if (params.step) query.set("step", params.step);
     if (params.search) query.set("search", params.search);
-    return authRequest<PushPaginated<JourneyMetricUser>>(at(projectId, journeyPath(journeyId, `/users?${query.toString()}`)), undefined, BASE);
+    return authRequest<PushPaginated<JourneyMetricUser> & { syncedTotal?: number }>(at(projectId, journeyPath(journeyId, `/users?${query.toString()}`)), undefined, BASE);
   },
 };
 
