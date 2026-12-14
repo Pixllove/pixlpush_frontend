@@ -37,7 +37,7 @@ import EmptyState, { listEmpty } from "./EmptyState";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { audienceGroupsApi } from "@/lib/projects/api";
 import { useActiveProject } from "@/hooks/projects/use-active-project";
-import type { AudienceGroupSchema } from "@/types/project";
+import type { AudienceGroupSchema, UserEngagement } from "@/types/project";
 import AudienceConditionFieldPicker from "./AudienceConditionFieldPicker";
 import {
   appNotificationTokenFieldKey,
@@ -178,6 +178,11 @@ export default function AudienceGroupWorkspace({
   const groupQuery = useQuery({
     queryKey: ["projects", "audience-groups", active?.id, groupId],
     queryFn: () => audienceGroupsApi.get(active!.id, groupId),
+    enabled: Boolean(active?.id),
+  });
+  const engagementQuery = useQuery({
+    queryKey: ["projects", "audience-groups", active?.id, groupId, "engagement"],
+    queryFn: () => audienceGroupsApi.engagement(active!.id, groupId),
     enabled: Boolean(active?.id),
   });
   const membersQuery = useQuery({
@@ -627,7 +632,7 @@ export default function AudienceGroupWorkspace({
           </Box>
         </Stack>
       </Card>
-      <EngagementCard german={german} />
+      <EngagementCard german={german} data={engagementQuery.data} />
       <Card className="group-section-card users-in-group">
         <Typography variant="h3">
           {text("Users in this group", "Nutzer in dieser Zielgruppe")}
@@ -992,7 +997,17 @@ function ConditionRow({
   );
 }
 
-function EngagementCard({ german }: { german: boolean }) {
+const count = (n?: number) => (n === undefined ? "…" : n.toLocaleString());
+const percent = (n?: number) => (n === undefined ? "…" : `${n}%`);
+function EngagementCard({
+  german,
+  data,
+}: {
+  german: boolean;
+  data?: Omit<UserEngagement, "sdkEvents">;
+}) {
+  const email = data?.email;
+  const push = data?.push;
   const text = (english: string, germanText: string) =>
     german ? germanText : english;
   const metric = (Icon: typeof EmailRounded, label: string, value: string) => (
@@ -1016,17 +1031,17 @@ function EngagementCard({ german }: { german: boolean }) {
         )}
       </Typography>
       <Grid container spacing={1.2} sx={{ mt: 1 }}>
-        {metric(EmailRounded, text("Emails sent", "Gesendete E-Mails"), "0")}
-        {metric(EmailRounded, text("Emails opened", "Geöffnete E-Mails"), "0")}
+        {metric(EmailRounded, text("Emails sent", "Gesendete E-Mails"), count(email?.sent))}
+        {metric(EmailRounded, text("Emails opened", "Geöffnete E-Mails"), count(email?.opened))}
         {metric(
           GroupsRounded,
           text("Pushes sent", "Gesendete Push-Nachrichten"),
-          "0",
+          count(push?.sent),
         )}
         {metric(
           NotificationsActiveRounded,
           text("Pushes clicked", "Angeklickte Push-Nachrichten"),
-          "0",
+          count(push?.clicked),
         )}
       </Grid>
       <Grid container spacing={1.5} sx={{ mt: 1 }}>
@@ -1036,12 +1051,12 @@ function EngagementCard({ german }: { german: boolean }) {
               {text("Email engagement", "E-Mail-Interaktion")}
             </Typography>
             {[
-              `${text("Open rate", "Öffnungsrate")}|0%`,
-              `${text("Click rate", "Klickrate")}|0%`,
-              `${text("Delivery rate", "Zustellrate")}|0%`,
-              `${text("Bounce rate", "Unzustellbarkeitsrate")}|0%`,
-              `${text("Unsubscribe rate", "Abmelderate")}|0%`,
-              `${text("Spam complaint rate", "Spam-Beschwerderate")}|0%`,
+              `${text("Open rate", "Öffnungsrate")}|${percent(email?.openRate)}`,
+              `${text("Click rate", "Klickrate")}|${percent(email?.clickRate)}`,
+              `${text("Delivery rate", "Zustellrate")}|${percent(email?.deliveryRate)}`,
+              `${text("Bounce rate", "Unzustellbarkeitsrate")}|${percent(email?.bounceRate)}`,
+              `${text("Unsubscribe rate", "Abmelderate")}|${percent(email?.unsubscribeRate)}`,
+              `${text("Spam complaint rate", "Spam-Beschwerderate")}|${percent(email?.complaintRate)}`,
             ].map((row) => (
               <MetricRow key={row} value={row} />
             ))}
@@ -1053,11 +1068,11 @@ function EngagementCard({ german }: { german: boolean }) {
               {text("Push engagement", "Push-Interaktion")}
             </Typography>
             {[
-              `${text("Sent", "Gesendet")}|0`,
-              `${text("Delivered", "Zugestellt")}|0`,
-              `${text("Failed", "Fehlgeschlagen")}|0`,
-              `${text("Click rate", "Klickrate")}|0%`,
-              `${text("No token", "Kein Token")}|0%`,
+              `${text("Sent", "Gesendet")}|${count(push?.sent)}`,
+              `${text("Delivered", "Zugestellt")}|${count(push?.delivered)}`,
+              `${text("Failed", "Fehlgeschlagen")}|${count(push?.failed)}`,
+              `${text("Click rate", "Klickrate")}|${percent(push?.clickRate)}`,
+              `${text("No token", "Kein Token")}|${percent(push?.noTokenRate)}`,
             ].map((row) => (
               <MetricRow key={row} value={row} />
             ))}

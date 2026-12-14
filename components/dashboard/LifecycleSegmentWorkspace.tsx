@@ -85,6 +85,13 @@ export default function LifecycleSegmentWorkspace({
     queryFn: () => lifecycleSegmentsApi.get(active!.id, segmentId),
     enabled: Boolean(active?.id),
   });
+  const engagementQuery = useQuery({
+    queryKey: ["projects", "lifecycle-segments", active?.id, segmentId, "engagement"],
+    queryFn: () => lifecycleSegmentsApi.engagement(active!.id, segmentId),
+    enabled: Boolean(active?.id),
+  });
+  const email = engagementQuery.data?.email;
+  const push = engagementQuery.data?.push;
   const membersQuery = useQuery({
     // Next page: the current members stay (dimmed) until the new ones arrive.
     placeholderData: sameProject(active?.id, segmentId),
@@ -166,11 +173,11 @@ export default function LifecycleSegmentWorkspace({
           )}
         </Typography>
         <Grid container spacing={1.2} sx={{ mt: 1 }}>
-          {metric(EmailRounded, text("Emails sent", "Gesendete E-Mails"), "0")}
+          {metric(EmailRounded, text("Emails sent", "Gesendete E-Mails"), count(email?.sent))}
           {metric(
             EmailRounded,
             text("Emails opened", "Geöffnete E-Mails"),
-            "0",
+            count(email?.opened),
           )}
           {metric(
             GroupsRounded,
@@ -180,7 +187,7 @@ export default function LifecycleSegmentWorkspace({
           {metric(
             NotificationsActiveRounded,
             text("Pushes opened", "Geöffnete Push-Nachrichten"),
-            "0",
+            count(push?.clicked),
           )}
         </Grid>
         <Grid container spacing={1.5} sx={{ mt: 1 }}>
@@ -190,12 +197,12 @@ export default function LifecycleSegmentWorkspace({
                 {text("Email engagement", "E-Mail-Interaktion")}
               </Typography>
               {[
-                ["Open rate", "Öffnungsrate", "0%"],
-                ["Click rate", "Klickrate", "0%"],
-                ["Delivery rate", "Zustellrate", "0%"],
-                ["Bounce rate", "Unzustellbarkeitsrate", "0%"],
-                ["Unsubscribe rate", "Abmelderate", "0%"],
-                ["Spam complaint rate", "Spam-Beschwerderate", "0%"],
+                ["Open rate", "Öffnungsrate", percent(email?.openRate)],
+                ["Click rate", "Klickrate", percent(email?.clickRate)],
+                ["Delivery rate", "Zustellrate", percent(email?.deliveryRate)],
+                ["Bounce rate", "Unzustellbarkeitsrate", percent(email?.bounceRate)],
+                ["Unsubscribe rate", "Abmelderate", percent(email?.unsubscribeRate)],
+                ["Spam complaint rate", "Spam-Beschwerderate", percent(email?.complaintRate)],
               ].map(([english, germanText, value]) => (
                 <MetricRow
                   key={english}
@@ -211,11 +218,11 @@ export default function LifecycleSegmentWorkspace({
                 {text("Push engagement", "Push-Interaktion")}
               </Typography>
               {[
-                ["Sent", "Gesendet", "0"],
-                ["Delivered", "Zugestellt", "0"],
-                ["Failed", "Fehlgeschlagen", "0"],
-                ["Open rate", "Öffnungsrate", "0%"],
-                ["No token", "Kein Token", "0%"],
+                ["Sent", "Gesendet", count(push?.sent)],
+                ["Delivered", "Zugestellt", count(push?.delivered)],
+                ["Failed", "Fehlgeschlagen", count(push?.failed)],
+                ["Open rate", "Öffnungsrate", percent(push?.clickRate)],
+                ["No token", "Kein Token", percent(push?.noTokenRate)],
               ].map(([english, germanText, value]) => (
                 <MetricRow
                   key={english}
@@ -394,6 +401,8 @@ export default function LifecycleSegmentWorkspace({
   );
 }
 
+const count = (n?: number) => (n === undefined ? "…" : n.toLocaleString());
+const percent = (n?: number) => (n === undefined ? "…" : `${n}%`);
 function metric(Icon: typeof EmailRounded, label: string, value: string) {
   return (
     <Card className="group-metric" key={label}>

@@ -58,6 +58,7 @@ import type {
   UserFilterKey,
   UserStats,
   UsersPage,
+  UserEngagement,
 } from "@/types/project";
 import type { OnboardingState } from "@/lib/onboarding";
 
@@ -1024,6 +1025,12 @@ export type MembershipSuggestion = {
 };
 
 export const lifecycleSegmentsApi = {
+  engagement: (projectId: string, segmentId: string) =>
+    authRequest<Omit<UserEngagement, "sdkEvents">>(
+      at(projectId, `/lifecycle-segments/${encodeURIComponent(segmentId)}/engagement`),
+      undefined,
+      BASE,
+    ),
   list: (projectId: string) =>
     authRequest<LifecycleSegment[]>(
       at(projectId, "/lifecycle-segments"),
@@ -1171,6 +1178,12 @@ export const userImportApi = {
 };
 
 export const audienceGroupsApi = {
+  engagement: (projectId: string, groupId: string) =>
+    authRequest<Omit<UserEngagement, "sdkEvents">>(
+      at(projectId, `/audience-groups/${encodeURIComponent(groupId)}/engagement`),
+      undefined,
+      BASE,
+    ),
   list: (projectId: string) =>
     authRequest<AudienceGroup[]>(
       at(projectId, "/audience-groups"),
