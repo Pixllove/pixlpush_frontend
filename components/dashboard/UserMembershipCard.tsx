@@ -77,7 +77,7 @@ export default function UserMembershipCard({ projectId, user, german }: { projec
   };
 
   return (
-    <Card className="saas-card user-detail-card">
+    <Card className="group-section-card user-engagement-card">
       <Typography variant="h3">{t(german, "Segment, groups & email", "Segment, Gruppen & E-Mail")}</Typography>
       <Typography color="text.secondary" fontSize="var(--fs-12)">
         {t(german, "Choose where this person belongs and whether they receive emails.", "Lege fest, wo diese Person dazugehört und ob sie E-Mails erhält.")}
