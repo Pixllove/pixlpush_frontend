@@ -12,7 +12,7 @@ import { FormStage, type InlineEdit } from './FormRenderer';
 import { SaveStatus } from './shared';
 import BlockToolbar from './BlockToolbar';
 import { BlockSections, FieldsDesign, FieldsSettings, FormSettings, StylePanel, SuccessDesignInspector, SuccessInspector, type Update } from './inspectors';
-import { applyFormTranslation, blockLabel, blockTypes, duplicateBlock, formTranslationFromDraft, insertBlock, makeBlock, makeField, moveBlock, removeBlock, updateBlock, updateField, withFieldsBlock, type Block, type BlockType, type EditorAction, type EditorState, type FieldType, type FormDraft, type FormTranslation } from './model';
+import { applyFormTranslation, blockLabel, blockTypes, duplicateBlock, formTranslationFromDraft, insertBlock, isHttpUrl, makeBlock, makeField, moveBlock, removeBlock, updateBlock, updateField, withFieldsBlock, type Block, type BlockType, type EditorAction, type EditorState, type FieldType, type FormDraft, type FormTranslation } from './model';
 import { useFormText } from './i18n';
 import FormTranslationPanel from './FormTranslationPanel';
 
@@ -86,6 +86,7 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
   const [leftPanelMode, setLeftPanelMode] = useState<'elements' | 'translation'>('elements');
   const sourceDraftRef = useRef<FormDraft | null>(null);
   const editingLanguageRef = useRef('en');
+  const [editorLanguage, setEditorLanguage] = useState('en');
   const [preview, setPreview] = useState(false);
   const [drop, setDrop] = useState<{ id: string; after: boolean } | null>(null);
 
@@ -163,6 +164,7 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
   const applyTranslation = (language: string, translation: FormTranslation) => {
     const source = sourceDraftRef.current ?? draft;
     editingLanguageRef.current = language;
+    setEditorLanguage(language);
     update((current) => {
       const translated = language === 'en' ? source : applyFormTranslation(source, translation);
       return {
@@ -305,31 +307,48 @@ export default function FormEditor({ state, dispatch, saveState, onBack, onDone,
 
   const leftPanel = (
     <Box className="pp-form-panel" component="aside" aria-label={leftPanelMode === 'translation' ? (german ? 'KI-Übersetzung' : 'AI translation') : (german ? 'Elemente' : 'Elements')}>
-      <Box className="pp-form-panel-head">
-        {leftPanelMode === 'translation' ? (
-          <Stack direction="row" alignItems="center" gap={0.5}>
-            <IconButton size="small" aria-label={german ? 'Zurück zu den Elementen' : 'Back to elements'} onClick={() => setLeftPanelMode('elements')}><ArrowBackRounded fontSize="small" /></IconButton>
-            <Typography className="pp-form-panel-title">{german ? 'KI-Übersetzung' : 'AI translation'}</Typography>
-          </Stack>
-        ) : (
-          <Stack gap={1}>
-            <Stack direction="row" alignItems="center" justifyContent="space-between" gap={0.5}>
-              <Typography className="pp-form-panel-title">{german ? 'Elemente' : 'Elements'}</Typography>
-              <Tooltip title={german ? 'Formular übersetzen' : 'Translate form'}>
-                <IconButton size="small" aria-label={german ? 'Formular übersetzen' : 'Translate form'} onClick={openTranslation} sx={{ color: 'var(--pp-accent)' }}><TranslateRounded fontSize="small" /></IconButton>
-              </Tooltip>
-            </Stack>
-            <Button size="small" variant="outlined" startIcon={<TranslateRounded />} onClick={openTranslation} sx={{ justifyContent: 'flex-start', textTransform: 'none' }}>
-              {german ? 'KI-Übersetzung' : 'AI translation'}
-            </Button>
-          </Stack>
-        )}
+      <Box className="pp-form-panel-head" sx={{ p: 1.25 }}>
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          fullWidth
+          value={leftPanelMode}
+          onChange={(_, value) => {
+            if (!value) return;
+            if (value === 'translation') {
+              openTranslation();
+            } else {
+              setLeftPanelMode(value);
+            }
+          }}
+          aria-label={german ? 'Formularseitenleiste' : 'Form sidebar'}
+          sx={{
+            '& .MuiToggleButton-root': {
+              flex: 1,
+              minWidth: 0,
+              px: 0.75,
+              py: 0.75,
+              textTransform: 'none',
+              fontSize: 12,
+              lineHeight: 1.2,
+              whiteSpace: 'nowrap',
+            },
+          }}
+        >
+          <ToggleButton value="elements">{german ? 'Elemente' : 'Elements'}</ToggleButton>
+          <ToggleButton value="translation">{german ? 'KI-Übersetzung' : 'AI translation'}</ToggleButton>
+        </ToggleButtonGroup>
       </Box>
       {leftPanelMode === 'translation' ? (
         <FormTranslationPanel
           projectId={projectId}
           draft={draft}
           sourceDraft={sourceDraftRef.current ?? draft}
+          currentLanguage={editorLanguage}
+          onCurrentLanguageChange={(language) => {
+            editingLanguageRef.current = language;
+            setEditorLanguage(language);
+          }}
           onApplyTranslation={applyTranslation}
           onTranslationsChange={(translations) => update((current) => ({ ...current, translations }))}
           onFallbackChange={(translationFallback) => update((current) => ({ ...current, translationFallback }))}
@@ -479,6 +498,16 @@ export function FormPreview({ draft, open, onClose }: { draft: FormDraft; open: 
   const [device, setDevice] = useState<Device>('desktop');
   const [view, setView] = useState<'form' | 'success' | 'closed'>('form');
   useEffect(() => { if (open) setView('form'); }, [open]);
+  const handleSubmit = () => {
+    const redirectUrl = draft.success.mode === 'redirect' ? draft.success.redirectUrl.trim() : '';
+    if (isHttpUrl(redirectUrl)) {
+      // This handler runs directly from the submit event, so the browser allows
+      // the destination to open in a new tab without being blocked as a popup.
+      window.open(redirectUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    setView('success');
+  };
   return (
     <Dialog fullScreen open={open} onClose={onClose} PaperProps={{ className: 'pp-form-editor' }} aria-label={`${ft('Form')} ${ft('Preview').toLowerCase()}`}>
       <Box component="header" className="pp-form-topbar" sx={{ display: 'grid !important', gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)' }}>
@@ -497,7 +526,7 @@ export function FormPreview({ draft, open, onClose }: { draft: FormDraft; open: 
         <DeviceFrame device={device}>
           {view === 'closed'
             ? <Stack alignItems="center" justifyContent="center" sx={{ minHeight: 320 }} gap={1}><Typography color="text.secondary">{ft('The visitor closed the form.')}</Typography><Button onClick={() => setView('form')}>{ft('Show it again')}</Button></Stack>
-            : <FormStage draft={draft} view={view} mode="preview" narrow={device === 'mobile'} onSubmit={() => setView('success')} onClose={() => setView('closed')} />}
+            : <FormStage draft={draft} view={view} mode="preview" narrow={device === 'mobile'} onSubmit={handleSubmit} onClose={() => setView('closed')} />}
         </DeviceFrame>
       </Box>
     </Dialog>

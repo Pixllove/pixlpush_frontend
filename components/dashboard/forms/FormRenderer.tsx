@@ -168,6 +168,16 @@ export function FormCard(props: RenderProps) {
       <form
         style={body}
         noValidate={editor}
+        onKeyDown={(event) => {
+          // Browsers submit a single-input form on Enter, but do not do so
+          // consistently once forms contain selects, checkboxes, or multiple
+          // fields. Keep Enter behavior consistent across every live field.
+          if (mode === 'editor' || event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+          const target = event.target;
+          if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
+          event.preventDefault();
+          event.currentTarget.requestSubmit();
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           if (mode === 'preview') onSubmit?.();
