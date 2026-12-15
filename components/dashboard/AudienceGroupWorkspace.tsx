@@ -1,7 +1,7 @@
 "use client";
 
 import { TableProgress, pagingBodySx } from "./TablePaging";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AddRounded,
@@ -35,7 +35,12 @@ import {
 } from "@mui/material";
 import PeopleAltOutlined from "@mui/icons-material/PeopleAltOutlined";
 import EmptyState, { listEmpty } from "./EmptyState";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { audienceGroupsApi } from "@/lib/projects/api";
 import { useActiveProject } from "@/hooks/projects/use-active-project";
 import type { AudienceGroupSchema, UserEngagement } from "@/types/project";
@@ -178,6 +183,26 @@ export default function AudienceGroupWorkspace({
   const searchParams = useSearchParams();
   const { active } = useActiveProject();
   const [audienceRefreshPending, setAudienceRefreshPending] = useState(false);
+  const [memberPage, setMemberPage] = useState(1);
+  const [memberCursors, setMemberCursors] = useState<Array<string | null>>([
+    null,
+  ]);
+  const memberCursor = memberCursors[memberPage - 1] ?? null;
+  const membersQueryKey = useMemo(
+    () =>
+      [
+        "projects",
+        "audience-groups",
+        active?.id,
+        groupId,
+        "members",
+      ] as const,
+    [active?.id, groupId],
+  );
+  useEffect(() => {
+    setMemberPage(1);
+    setMemberCursors([null]);
+  }, [active?.id, groupId]);
   const groupQuery = useQuery({
     queryKey: ["projects", "audience-groups", active?.id, groupId],
     queryFn: () => audienceGroupsApi.get(active!.id, groupId),
@@ -193,25 +218,26 @@ export default function AudienceGroupWorkspace({
     queryKey: ["projects", "audience-groups", active?.id, groupId, "engagement"],
     queryFn: () => audienceGroupsApi.engagement(active!.id, groupId),
     enabled: Boolean(active?.id),
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
   const membersQuery = useQuery({
-    queryKey: ["projects", "audience-groups", active?.id, groupId, "members"],
-    queryFn: () => audienceGroupsApi.members(active!.id, groupId),
+    queryKey: [...membersQueryKey, { limit: 50, cursor: memberCursor }],
+    queryFn: () =>
+      audienceGroupsApi.members(active!.id, groupId, {
+        limit: 50,
+        cursor: memberCursor,
+      }),
     enabled: Boolean(active?.id),
-    refetchInterval: () => {
-      const status = groupQuery.data?.refreshStatus;
-      return audienceRefreshPending || status === "queued" || status === "running"
-        ? 2000
-        : false;
-    },
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
   useEffect(() => {
     const status = groupQuery.data?.refreshStatus;
-    if (status === "completed" || status === "failed")
-      setAudienceRefreshPending(false);
-    // Engagement adds up every member's messages: read it once the new members are in, not every 2 s.
-    if (status === "completed") void engagementQuery.refetch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (status === "failed") setAudienceRefreshPending(false);
   }, [groupQuery.data?.refreshStatus]);
   useEffect(() => {
     if (!audienceRefreshPending) return;
@@ -248,6 +274,35 @@ export default function AudienceGroupWorkspace({
     ? withAppNotificationTokenField(schemaQuery.data)
     : undefined;
   const queryClient = useQueryClient();
+  useEffect(() => {
+    if (
+      !audienceRefreshPending ||
+      groupQuery.data?.refreshStatus !== "completed"
+    )
+      return;
+    setAudienceRefreshPending(false);
+    void queryClient.invalidateQueries({
+      queryKey: membersQueryKey,
+      refetchType: "active",
+    });
+    void queryClient.invalidateQueries({
+      queryKey: [
+        "projects",
+        "audience-groups",
+        active?.id,
+        groupId,
+        "engagement",
+      ],
+      refetchType: "active",
+    });
+  }, [
+    active?.id,
+    audienceRefreshPending,
+    groupId,
+    groupQuery.data?.refreshStatus,
+    membersQueryKey,
+    queryClient,
+  ]);
   const saveConditions = useMutation({
     mutationFn: () =>
       audienceGroupsApi.update(active!.id, groupId, {
@@ -269,11 +324,17 @@ export default function AudienceGroupWorkspace({
         (current: typeof result | undefined) =>
           current ? { ...current, ...result } : result,
       );
-      setAudienceRefreshPending(
-        result.refreshStatus === "queued" || result.refreshStatus === "running",
-      );
+      const refreshQueued =
+        result.refreshStatus === "queued" || result.refreshStatus === "running";
+      setAudienceRefreshPending(refreshQueued);
+      setMemberPage(1);
+      setMemberCursors([null]);
       queryClient.invalidateQueries({
         queryKey: ["projects", "audience-groups", active?.id, groupId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: membersQueryKey,
+        refetchType: refreshQueued ? "none" : "active",
       });
       queryClient.invalidateQueries({
         queryKey: [
@@ -281,8 +342,9 @@ export default function AudienceGroupWorkspace({
           "audience-groups",
           active?.id,
           groupId,
-          "members",
+          "engagement",
         ],
+        refetchType: refreshQueued ? "none" : "active",
       });
       queryClient.invalidateQueries({
         queryKey: [
@@ -837,6 +899,42 @@ export default function AudienceGroupWorkspace({
               )}
             </TableBody>
           </Table>
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            alignItems="center"
+            sx={{ mt: 1.5 }}
+          >
+            <Typography color="text.secondary" fontSize="var(--fs-12)">
+              {text(`Page ${memberPage} · 50 users per page`, `Seite ${memberPage} · 50 Nutzer pro Seite`)}
+            </Typography>
+            <Stack direction="row" gap={1}>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={memberPage === 1 || membersQuery.isFetching}
+                onClick={() => setMemberPage((page) => Math.max(1, page - 1))}
+              >
+                {text("Previous", "Zurück")}
+              </Button>
+              <Button
+                size="small"
+                variant="contained"
+                disabled={!membersQuery.data?.nextCursor || membersQuery.isFetching}
+                onClick={() => {
+                  const nextCursor = membersQuery.data?.nextCursor;
+                  if (!nextCursor) return;
+                  setMemberCursors((cursors) => [
+                    ...cursors.slice(0, memberPage),
+                    nextCursor,
+                  ]);
+                  setMemberPage((page) => page + 1);
+                }}
+              >
+                {text("Next", "Weiter")}
+              </Button>
+            </Stack>
+          </Stack>
         </Box>
       </Card>
     </Stack>
