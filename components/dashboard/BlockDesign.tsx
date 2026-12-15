@@ -607,17 +607,17 @@ function inlineDesign(node: ReactNode, scale: number): ReactNode {
    return cloneElement(el,{style,className:undefined,'data-socials':''} as object,['facebook','instagram','x'].map(network=><SocialLink key={network} network={network} size={12*scale}/>));
  }
  // Anything clickable is an <a data-link> so the inspector can list it and set its URL.
- const link=(extra:CSSProperties,children:ReactNode)=>createElement('a',{'data-link':'',href:'#',style:{color:'inherit',textDecoration:'none',display:el.type==='div'?'block':'inline-block',...style,...extra}},children);
+ const link=(extra:CSSProperties,children:ReactNode)=>createElement('a',{'data-link':'',href:'#',style:{color:'inherit',textDecoration:'none',display:el.type==='div'?'block':'inline-block',...style,...extra,maxWidth:'100%',boxSizing:'border-box',whiteSpace:'normal',overflowWrap:'anywhere',wordBreak:'break-word'}},children);
  const filled=/bg-(success|black)\b/.test(classes) && !classes.includes('rounded-full');
  if(scale>1 && !kids && filled) {
-   return link({display:'inline-block',height:'auto',width:'auto',minWidth:96,padding:'10px 20px',color:'#fff',fontSize:'calc(14px * var(--section-text-scale, 1))'},'Button');
+   return link({display:'inline-block',height:'auto',width:'auto',minWidth:96,maxWidth:'100%',padding:'10px 20px',color:'#fff',fontSize:'calc(14px * var(--section-text-scale, 1))'},'Button');
  }
  if(scale>1 && !kids && /bg-slate-(200|300)/.test(classes)) {
    return <p style={{margin:'8px 0',color:'var(--section-text, #64748b)',fontSize:'calc(16px * var(--section-text-scale, 1))',lineHeight:'var(--section-line-height, 1.6)'}}>Share your story and help your readers discover what comes next.</p>;
  }
  const isNavItem=(n:ReactNode)=>isValidElement(n) && n.type==='span' && !(n.props as {className?:string}).className && typeof (n.props as {children?:ReactNode}).children==='string';
  const inner=Array.isArray(kids)
-   ? kids.map((n,i)=><span key={i} style={{display:'contents'}}>{kids.length>1 && kids.every(isNavItem) ? <a data-link="" href="#" style={{color:'inherit',textDecoration:'none'}}>{(n as ReactElement<{children:string}>).props.children}</a> : inlineDesign(n,scale)}</span>)
+   ? kids.map((n,i)=><span key={i} style={{display:'contents'}}>{kids.length>1 && kids.every(isNavItem) ? <a data-link="" href="#" style={{color:'inherit',textDecoration:'none',maxWidth:'100%',boxSizing:'border-box',whiteSpace:'normal',overflowWrap:'anywhere',wordBreak:'break-word'}}>{(n as ReactElement<{children:string}>).props.children}</a> : inlineDesign(n,scale)}</span>)
    : inlineDesign(kids,scale);
  if((filled && kids) || classes.split(/\s+/).includes('underline')) return link({},inner);
  // Logo placeholders are tagged so an uploaded logo replaces them in place instead of being stacked on top.

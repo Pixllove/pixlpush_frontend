@@ -472,6 +472,7 @@ const de: Record<string, string> = {
   'Box outline colour': 'Feldrahmenfarbe',
   'Rounded corners': 'Abgerundete Ecken',
   'Sign-up button': 'Anmeldeschaltfläche',
+  'The button people click to join. Change its text here or click the button on the form.': 'Die Schaltfläche, die Besucher zum Anmelden anklicken. Ändere den Text hier oder klicke die Schaltfläche im Formular an.',
   'The button people click to join. Tip: click it on the form to change its text or style it right there.': 'Die Schaltfläche, die Besucher zum Anmelden anklicken. Tipp: Klicke sie im Formular an, um Text oder Stil direkt zu ändern.',
   Look: 'Darstellung',
   'Solid colour': 'Volltonfarbe',

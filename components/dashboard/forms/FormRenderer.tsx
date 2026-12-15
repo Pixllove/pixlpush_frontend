@@ -49,7 +49,10 @@ function Editable({ value, onChange, as: Tag = 'span', multiline = false, placeh
     <Tag
       ref={ref}
       className="pp-inline-edit"
-      contentEditable="plaintext-only"
+      // Use the broadly supported boolean form here. `plaintext-only` is not
+      // consistently handled by all browsers and can make the editor appear
+      // editable while preventing the caret/input events from working.
+      contentEditable
       suppressContentEditableWarning
       role="textbox"
       aria-multiline={multiline}
@@ -57,11 +60,62 @@ function Editable({ value, onChange, as: Tag = 'span', multiline = false, placeh
       data-placeholder={placeholder}
       spellCheck
       style={style}
+      onMouseDown={(event: React.MouseEvent<HTMLElement>) => {
+        // The canvas block is draggable/selectable. Do not let that wrapper
+        // steal the mouse gesture before the text editor receives focus.
+        event.stopPropagation();
+      }}
       onInput={(event: React.FormEvent<HTMLElement>) => onChange(event.currentTarget.innerText.replace(/\n$/, ''))}
       onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => {
         if ((event.key === 'Enter' && !multiline) || event.key === 'Escape') { event.preventDefault(); event.currentTarget.blur(); }
       }}
       onDragStart={(event: React.DragEvent) => event.preventDefault()}
+    />
+  );
+}
+
+/**
+ * Button labels use a real controlled input instead of contentEditable. A
+ * contentEditable span inside an auto-sized flex button can create a sibling
+ * text node when React re-renders after each keystroke, which makes the text
+ * appear outside the coloured button.
+ */
+function ButtonLabelEditor({ value, onChange, placeholder, style }: { value: string; onChange: (value: string) => void; placeholder: string; style?: CSSProperties }) {
+  const size = Math.max(8, Math.min(36, Math.max(value.length, placeholder.length) + 2));
+  return (
+    <input
+      type="text"
+      value={value}
+      size={size}
+      placeholder={placeholder}
+      aria-label={placeholder}
+      autoComplete="off"
+      onMouseDown={(event) => event.stopPropagation()}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === 'Escape') {
+          event.preventDefault();
+          event.currentTarget.blur();
+        }
+      }}
+      style={{
+        ...style,
+        display: 'block',
+        boxSizing: 'border-box',
+        width: 'auto',
+        minWidth: 0,
+        maxWidth: '100%',
+        margin: 0,
+        padding: 0,
+        border: 0,
+        outline: 'none',
+        background: 'transparent',
+        color: 'inherit',
+        font: 'inherit',
+        fontWeight: 'inherit',
+        textAlign: 'center',
+        cursor: 'text',
+      }}
     />
   );
 }
@@ -168,6 +222,14 @@ export function FormCard(props: RenderProps) {
       <form
         style={body}
         noValidate={editor}
+        onClickCapture={(event) => {
+          // Links in the editor are preview content, not navigation controls.
+          // Keep them inert so a canvas click never takes the user out of the
+          // form builder.
+          if (editor && event.target instanceof Element && event.target.closest('a')) {
+            event.preventDefault();
+          }
+        }}
         onKeyDown={(event) => {
           // Browsers submit a single-input form on Enter, but do not do so
           // consistently once forms contain selects, checkboxes, or multiple
@@ -213,9 +275,9 @@ const placeholder = (text: string): ReactNode => (
 export const outline = (color: string): CSSProperties => ({ background: 'transparent', color, boxShadow: `inset 0 0 0 2px ${color}` });
 
 export const buttonStyle = (d: FormDraft['design'], fullWidth = true): CSSProperties => ({
-  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', minHeight: 44, padding: '0 20px',
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', minWidth: 0, minHeight: 44, padding: '0 20px',
   width: fullWidth ? '100%' : 'auto', border: 0, borderRadius: d.buttonRadius, background: d.buttonBg, color: d.buttonText,
-  font: 'inherit', fontSize: 15, fontWeight: 600, textDecoration: 'none', cursor: 'pointer',
+  font: 'inherit', fontSize: 15, fontWeight: 600, textDecoration: 'none', cursor: 'pointer', whiteSpace: 'normal', overflowWrap: 'anywhere', wordBreak: 'break-word', textAlign: 'center',
 });
 
 const justify = (align?: string) => (align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start');
@@ -252,9 +314,9 @@ function BlockView({ block, draft, mode, narrow }: { block: Block; draft: FormDr
       return (
         <div style={{ display: 'flex', justifyContent: justify(block.align) }}>
           {edit
-            ? <div style={style}>{text(block.label, 'label', ft('Button text'), false, 'inline-block')}</div>
+            ? <div style={{ ...style, minWidth: 0, maxWidth: '100%', overflow: 'hidden' }}><ButtonLabelEditor value={block.label ?? ''} placeholder={ft('Button text')} onChange={(label) => edit.block(block.id, { label }, `${block.id}.label`)} /></div>
             : block.action === 'submit'
-            ? <button type="submit" tabIndex={editor ? -1 : undefined} style={style}>{block.label}</button>
+            ? <button type={editor ? 'button' : 'submit'} tabIndex={editor ? -1 : undefined} style={style}>{block.label}</button>
             : <a href={block.href} {...linkProps} style={style}>{block.label}</a>}
         </div>
       );
@@ -337,10 +399,10 @@ function FieldsBlock({ block, draft, mode, narrow }: { block: Block; draft: Form
   const visible = draft.fields.filter((field) => field.type !== 'hidden');
   // Submit button: filled or outline, full width or aligned (a one-row layout always sits at the end of the row).
   const full = !horizontal && d.buttonAlign === 'full';
-  const submitStyle: CSSProperties = { ...buttonStyle(d, full), whiteSpace: 'nowrap', fontSize: d.buttonSize, ...(d.buttonStyle === 'outline' ? outline(d.buttonBg) : null) };
+  const submitStyle: CSSProperties = { ...buttonStyle(d, full), minWidth: 0, maxWidth: '100%', overflow: 'hidden', fontSize: d.buttonSize, ...(d.buttonStyle === 'outline' ? outline(d.buttonBg) : null) };
   const submitButton = edit
-    ? <div data-pp-part="submit" style={{ ...submitStyle, cursor: 'pointer' }}><Editable value={block.label ?? ''} placeholder={ft('Subscribe')} style={{ display: 'inline-block' }} onChange={(label) => edit.block(block.id, { label }, `${block.id}.label`)} /></div>
-    : <button type="submit" tabIndex={editor ? -1 : undefined} style={submitStyle}>{block.label || ft('Subscribe')}</button>;
+    ? <div data-pp-part="submit" style={{ ...submitStyle, cursor: 'text' }} onMouseDown={(event) => event.stopPropagation()}><ButtonLabelEditor value={block.label ?? ''} placeholder={ft('Subscribe')} onChange={(label) => edit.block(block.id, { label }, `${block.id}.label`)} /></div>
+    : <button type={editor ? 'button' : 'submit'} tabIndex={editor ? -1 : undefined} style={submitStyle}>{block.label || ft('Subscribe')}</button>;
   const submit = horizontal || full ? submitButton : <div style={{ display: 'flex', justifyContent: justify(d.buttonAlign) }}>{submitButton}</div>;
 
   return (

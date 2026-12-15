@@ -8697,9 +8697,19 @@ a {
 
 .section-design-content {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
   color: var(--section-text, #64748b) !important;
   font-family: var(--section-font, Arial, sans-serif) !important;
   line-height: var(--section-line-height, 1.6) !important;
+}
+.section-design-content a {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .section-design-content * {
   font-family: var(--section-font, Arial, sans-serif) !important;

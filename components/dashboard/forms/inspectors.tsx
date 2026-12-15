@@ -392,6 +392,7 @@ export function FieldsSettings({ block, draft, update, active = false }: { block
 export function FieldsDesign({ draft, update, active, onMode }: { draft: FormDraft; update: Update; active?: 'inputs' | 'submit' | null; onMode?: (mode: FormDraft['success']['mode']) => void }) {
   const { german, ft } = useFormText();
   const d = draft.design;
+  const fieldsBlock = draft.blocks.find((item) => item.type === 'fields');
   const set = <K extends keyof FormDesign>(key: K) => (value: FormDesign[K]) => update((current) => ({ ...current, design: { ...current.design, [key]: value } }), `design.${key}`);
   const hint = (text: string) => <Typography className="pp-form-hint">{text}</Typography>;
   return (
@@ -407,7 +408,13 @@ export function FieldsDesign({ draft, update, active, onMode }: { draft: FormDra
         <NumberSlider label="Rounded corners" unit="px" min={0} max={24} value={d.inputRadius} onChange={set('inputRadius')} />
       </InspectorSection>
       <InspectorSection title="Sign-up button" active={active === 'submit'}>
-        {hint('The button people click to join. Tip: click it on the form to change its text or style it right there.')}
+        {hint(ft('The button people click to join. Change its text here or click the button on the form.'))}
+        {fieldsBlock && <TextField
+          label={ft('Button text')}
+          value={fieldsBlock.label ?? ''}
+          placeholder={ft('Subscribe')}
+          onChange={(event) => update((current) => updateBlock(current, fieldsBlock.id, { label: event.target.value }), `${fieldsBlock.id}.label`)}
+        />}
         <AfterSubscribe draft={draft} update={update} onMode={onMode} />
         <Segmented label="Look" value={d.buttonStyle} onChange={set('buttonStyle')} options={[{ value: 'filled', label: 'Solid colour' }, { value: 'outline', label: 'Outline only' }]} />
         {d.display !== 'horizontal'

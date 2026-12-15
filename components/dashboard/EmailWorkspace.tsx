@@ -2480,6 +2480,7 @@ function DragEditor({
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const resizeStart = useRef<{ x: number; width: number } | null>(null);
   const logoDragged = useRef(false);
+  const activeEditableLink = useRef<HTMLElement | null>(null);
   useEffect(
     () => () => {
       if (libraryCloseTimer.current)
@@ -2517,8 +2518,25 @@ function DragEditor({
   };
   // `handles` adds the editor-only resize handles to a framed image; exported HTML never asks for them.
   const blockHtml = (block: Block, handles = false) => {
+    const constrainEditableLinks = (html: string) => {
+      if (typeof window === "undefined") return html;
+      const root = new DOMParser().parseFromString(html, "text/html").body;
+      root.querySelectorAll("a[data-link], a").forEach((link) => {
+        link.setAttribute("contenteditable", "true");
+        link.setAttribute("data-editor-editable-link", "true");
+        Object.assign((link as HTMLElement).style, {
+          maxWidth: "100%",
+          boxSizing: "border-box",
+          minWidth: "0",
+          whiteSpace: "normal",
+          overflowWrap: "anywhere",
+          wordBreak: "break-word",
+        });
+      });
+      return root.innerHTML;
+    };
     const applyImageToSlot = (html: string) => {
-      if (!block.imageSrc) return html;
+      if (!block.imageSrc) return constrainEditableLinks(html);
       const safeSrc = block.imageSrc.replace(/['"<>]/g, "");
       // Logo blocks: the uploaded image takes the placeholder's place at a fixed pixel width (email clients need an explicit width).
       if (html.includes("data-logo") && typeof window !== "undefined") {
@@ -2535,7 +2553,7 @@ function DragEditor({
           `--logo-width:${width}px;display:inline-block;width:${width}px;max-width:100%;height:auto;border:0;vertical-align:middle;align-self:center;`,
         );
         root.querySelector("[data-logo]")?.replaceWith(logo);
-        return root.innerHTML;
+        return constrainEditableLinks(root.innerHTML);
       }
       // Image slots: the picture is framed inside the placeholder box; fit, height, zoom and position crop it without touching the file.
       // ponytail: CSS framing (object-fit/transform) — Outlook ignores it; bake the crop to a real image with a canvas when images are uploaded to the server.
@@ -2547,7 +2565,7 @@ function DragEditor({
         )) as HTMLElement | undefined;
       const safeAlt = (block.image?.alt ?? "").replace(/["<>]/g, "");
       if (!slot)
-        return `<img src="${safeSrc}" alt="${safeAlt}" style="display:block;width:100%;max-height:260px;object-fit:cover;margin-bottom:16px;border-radius:8px;" />${html}`;
+        return constrainEditableLinks(`<img src="${safeSrc}" alt="${safeAlt}" style="display:block;width:100%;max-height:260px;object-fit:cover;margin-bottom:16px;border-radius:8px;" />${html}`);
       const base =
         slot.getAttribute("data-base-style") ??
         slot.getAttribute("style") ??
@@ -2561,7 +2579,7 @@ function DragEditor({
         `${base};position:relative;overflow:hidden;padding:0;width:${width}%;margin-left:auto;margin-right:auto;border-radius:${frame.radius}px;${block.image?.height ? `height:${block.image.height}px;` : ""}`,
       );
       slot.innerHTML = `<img data-slot-image="" draggable="false" src="${safeSrc}" alt="${safeAlt}" style="display:block;width:100%;height:100%;object-fit:${frame.fit};object-position:${frame.x}% ${frame.y}%;transform:scale(${frame.zoom});transform-origin:${frame.x}% ${frame.y}%;" />${handles ? imageOverlayHtml(`${Math.round(width)}%${block.image?.height ? ` × ${block.image.height}px` : ""} · ${frame.fit === "cover" ? `crop ${Math.round(frame.zoom * 100)}%` : "whole image"}`) : ""}`;
-      return root.innerHTML;
+      return constrainEditableLinks(root.innerHTML);
     };
     if (block.designHtml) return applyImageToSlot(block.designHtml);
     const html = renderToStaticMarkup(
@@ -3457,6 +3475,13 @@ function DragEditor({
                   key={block.id}
                   draggable
                   onDragStart={(event) => {
+                    // Text and links inside a section are edited in place.
+                    // Do not let the draggable block steal that interaction.
+                    const target = event.target as HTMLElement;
+                    if (target.closest('[contenteditable="true"], [data-link], input, textarea')) {
+                      event.preventDefault();
+                      return;
+                    }
                     if (resizeStart.current) {
                       event.preventDefault();
                       return;
@@ -3557,11 +3582,44 @@ function DragEditor({
                     data-firebase-field="email_block_content"
                     suppressContentEditableWarning
                     onPointerDown={(event) => {
+                      const target = event.target as HTMLElement;
+                      activeEditableLink.current = target.closest(
+                        "a[data-link], a",
+                      ) as HTMLElement | null;
                       startLogoResize(event, index);
                       startImageEdit(event, index);
                     }}
                     onClick={(event) => {
                       const target = event.target as HTMLElement;
+                      // Links work in the exported email, but must be inert in
+                      // the editor so clicking a button never navigates away.
+                      const editableLink = target.closest(
+                        "a[data-link], a",
+                      ) as HTMLElement | null;
+                      if (editableLink) {
+                        activeEditableLink.current = editableLink;
+                        event.preventDefault();
+                        // A contenteditable anchor can place the caret just
+                        // after the anchor. Keep it inside the button so the
+                        // next typed character remains part of its label.
+                        requestAnimationFrame(() => {
+                          if (!editableLink.isConnected) return;
+                          const selection = window.getSelection();
+                          if (
+                            selection &&
+                            selection.rangeCount > 0 &&
+                            editableLink.contains(selection.anchorNode)
+                          ) {
+                            return;
+                          }
+                          editableLink.focus();
+                          const range = document.createRange();
+                          range.selectNodeContents(editableLink);
+                          range.collapse(false);
+                          selection?.removeAllRanges();
+                          selection?.addRange(range);
+                        });
+                      }
                       const imageAction = target
                         .closest("[data-image-action]")
                         ?.getAttribute("data-image-action");
@@ -3586,8 +3644,91 @@ function DragEditor({
                         openImagePicker(index);
                       }
                     }}
+                    onBeforeInput={(event) => {
+                      const input = event.nativeEvent as InputEvent;
+                      const selection = window.getSelection();
+                      const selectionElement =
+                        selection?.anchorNode instanceof Element
+                          ? selection.anchorNode
+                          : selection?.anchorNode?.parentElement;
+                      const selectedLink = selectionElement?.closest(
+                        "a[data-link], a",
+                      ) as HTMLElement | null;
+                      const link = activeEditableLink.current?.isConnected
+                        ? activeEditableLink.current
+                        : selectedLink;
+                      const text = input.data;
+                      if (
+                        !link ||
+                        !link.isConnected ||
+                        !text ||
+                        (input.inputType !== "insertText" &&
+                          input.inputType !== "insertFromPaste")
+                      ) {
+                        return;
+                      }
+
+                      const selectionInsideLink = Boolean(
+                        selection?.rangeCount &&
+                          link.contains(selection.anchorNode) &&
+                          link.contains(selection.focusNode),
+                      );
+                      // Chrome can place the caret after an editable anchor.
+                      // Always insert text ourselves so it remains part of
+                      // the button label, whether the current range is inside
+                      // the anchor or visually just after it.
+                      event.preventDefault();
+                      link.focus();
+                      const range =
+                        selectionInsideLink && selection?.rangeCount
+                          ? selection.getRangeAt(0).cloneRange()
+                          : document.createRange();
+                      if (!selectionInsideLink) {
+                        range.selectNodeContents(link);
+                        range.collapse(false);
+                      }
+                      range.deleteContents();
+                      const textNode = document.createTextNode(text);
+                      range.insertNode(textNode);
+                      range.setStartAfter(textNode);
+                      range.collapse(true);
+                      selection?.removeAllRanges();
+                      selection?.addRange(range);
+                    }}
+                    onInput={(event) => {
+                      const link = activeEditableLink.current;
+                      if (!link || !link.isConnected) return;
+                      // Normalize a character Chrome may have inserted as a
+                      // direct sibling after the active button anchor.
+                      let next = link.nextSibling;
+                      while (next?.nodeType === Node.TEXT_NODE) {
+                        const text = next.textContent || "";
+                        next.remove();
+                        if (text.trim()) link.appendChild(document.createTextNode(text));
+                        next = link.nextSibling;
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      const target = event.target as HTMLElement;
+                      if (
+                        event.key === "Enter" &&
+                        target.closest('a[data-link], a')
+                      ) {
+                        event.preventDefault();
+                      }
+                    }}
                     onBlur={(event) => {
-                      const html = event.currentTarget.innerHTML;
+                      const editorRoot = new DOMParser().parseFromString(
+                        event.currentTarget.innerHTML,
+                        "text/html",
+                      ).body;
+                      editorRoot
+                        .querySelectorAll("[data-editor-editable-link]")
+                        .forEach((link) => {
+                          link.removeAttribute("contenteditable");
+                          link.removeAttribute("data-editor-editable-link");
+                        });
+                      const html = editorRoot.innerHTML;
                       setBlocks((current) =>
                         current.map((value) =>
                           value.id === block.id
