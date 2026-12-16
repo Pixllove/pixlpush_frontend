@@ -16,6 +16,7 @@ import { analyticsErrorCategory, trackNamedWebsiteEvent } from "@/lib/analytics/
 import { emailLanguageName, useEmailText } from "./emailI18n";
 
 export const EMAIL_TRANSLATION_LANGUAGES = [
+  "English",
   "Arabic",
   "French",
   "German",
@@ -71,6 +72,7 @@ export default function EmailTranslationPanel({
   const [sourceTranslation, setSourceTranslation] = useState(initialTranslations?.[sourceLanguage] || { subject: subject || "", html: html || "" });
   const [loading, setLoading] = useState(false);
   const languageCodes: Record<string, string> = {
+    English: "en",
     Arabic: "ar", French: "fr", German: "de", Spanish: "es", Indonesian: "id",
     Russian: "ru", Turkish: "tr", Portuguese: "pt", Korean: "ko", Japanese: "ja",
     Persian: "fa", Thai: "th", Vietnamese: "vi", Italian: "it",
@@ -88,6 +90,9 @@ export default function EmailTranslationPanel({
   // Only the editor language or a finished translation can be the fallback.
   const fallbackOptions = [sourceLanguage, ...translatedLanguages.filter((code) => code !== sourceLanguage && translations[code]?.subject && translations[code]?.html)];
   const fallback = fallbackLanguage && fallbackOptions.includes(fallbackLanguage) ? fallbackLanguage : sourceLanguage;
+  const targetLanguages = EMAIL_TRANSLATION_LANGUAGES.filter(
+    (language) => languageCodes[language] !== sourceLanguage,
+  );
   useEffect(() => {
     if (onFallbackChange && fallback !== fallbackLanguage) onFallbackChange(fallback);
   }, [fallback, fallbackLanguage, onFallbackChange]);
@@ -196,7 +201,7 @@ export default function EmailTranslationPanel({
       </Box>
       <Typography className="admin-side-section">{et("Translate into")}</Typography>
       <Box className="translation-language-list">
-        {EMAIL_TRANSLATION_LANGUAGES.map((language) => (
+        {targetLanguages.map((language) => (
           <label key={language} className="admin-language-row">
             <span>{emailLanguageName(languageCodes[language], german)}</span>
             <input type="checkbox" checked={selectedLanguages.includes(languageCodes[language])} onChange={() => toggleLanguage(language)} />

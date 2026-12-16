@@ -138,7 +138,7 @@ export default function FormTranslationPanel({
         <Typography className="pp-form-hint">{selectedLanguages.length} {ft('selected')}</Typography>
       </Stack>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 0.75, mt: 1 }}>
-        {EMAIL_TRANSLATION_LANGUAGES.map((language) => {
+        {EMAIL_TRANSLATION_LANGUAGES.filter((language) => language !== 'English').map((language) => {
           const code = languageCodes[language];
           const checked = selectedLanguages.includes(code);
           const translated = translatedLanguages.includes(code);

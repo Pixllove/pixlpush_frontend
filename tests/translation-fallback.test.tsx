@@ -8,6 +8,12 @@ import EmailTranslationPanel from '@/components/dashboard/EmailTranslationPanel'
 const fr = { subject: 'Bonjour', html: '<p>Bonjour</p>' };
 
 describe('email fallback language', () => {
+  it('offers English when German is the source and hides only the source language', () => {
+    render(<EmailTranslationPanel mode="simple" onNotice={() => undefined} sourceLanguage="de" initialTranslations={{ de: { subject: 'Hallo', html: '<p>Hallo</p>' } }} fallbackLanguage="de" onFallbackChange={() => undefined} />);
+    expect(screen.getByRole('checkbox', { name: /English/ })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /German/ })).not.toBeInTheDocument();
+  });
+
   it('defaults to the editor language and offers only languages that have a version', async () => {
     const onFallbackChange = vi.fn();
     render(<EmailTranslationPanel mode="simple" onNotice={() => undefined} sourceLanguage="en" initialTranslations={{ en: { subject: 'Hi', html: '<p>Hi</p>' }, fr }} fallbackLanguage={null} onFallbackChange={onFallbackChange} />);
