@@ -85,6 +85,7 @@ type EditorItem = {
   kind: "send" | "drafts" | "templates";
   updated: string;
   content?: string;
+  sourceLanguage?: string | null;
   translations?: Record<string, { subject: string; html: string }>;
   fallbackLanguage?: string | null;
 };
@@ -237,7 +238,8 @@ export default function SimpleEmailEditor({
     item?.name ||
       (kind === "templates" ? et("New reusable email") : et("New email campaign")),
   );
-  const [activeLanguage, setActiveLanguage] = useState(language);
+  const sourceLanguage = item?.sourceLanguage || language;
+  const [activeLanguage, setActiveLanguage] = useState(item?.sourceLanguage || language);
   const [subject, setSubject] = useState(item?.subject || "");
   const [content, setContent] = useState(item?.content || "");
   const [translations, setTranslations] = useState<Record<string, { subject: string; html: string }>>(item?.translations || {});
@@ -291,13 +293,14 @@ export default function SimpleEmailEditor({
   const id = item?.id || `email-${Date.now()}`;
   const draftId = useRef(item?.id || `email-${Date.now()}`);
   useEffect(() => {
-    const timer = window.setTimeout(() => onDraftChange?.({ id: draftId.current, name, subject, content, translations }), 400);
+    const timer = window.setTimeout(() => onDraftChange?.({ id: draftId.current, name, subject, content, sourceLanguage, translations, fallbackLanguage }), 400);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, subject, content, translations]);
+  }, [name, subject, content, sourceLanguage, translations, fallbackLanguage]);
 
   useEffect(() => {
     setName(item?.name || (kind === "templates" ? et("New reusable email") : et("New email campaign")));
+    setActiveLanguage(item?.sourceLanguage || language);
     setSubject(item?.subject || "");
     setContent(item?.content || "");
     setTranslations(item?.translations || {});
@@ -308,7 +311,20 @@ export default function SimpleEmailEditor({
     // The editor's localized default name is intentionally recalculated when the item changes.
     // `et` is a render-scoped helper and must not trigger this reset on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item?.id, item?.content, item?.name, item?.subject, item?.translations, item?.fallbackLanguage, kind]);
+  }, [item?.id, item?.content, item?.name, item?.subject, item?.sourceLanguage, item?.translations, item?.fallbackLanguage, kind, language]);
+
+  // Keep the localized version being edited in the translation map. The top-level
+  // subject/html fields are rebuilt from sourceLanguage when saving, so switching
+  // the editor never changes the language used as the canonical email content.
+  useEffect(() => {
+    if (activeLanguage !== sourceLanguage && !translations[activeLanguage]) return;
+    setTranslations((current) => {
+      const next = { subject, html: content };
+      const previous = current[activeLanguage];
+      if (previous?.subject === next.subject && previous?.html === next.html) return current;
+      return { ...current, [activeLanguage]: next };
+    });
+  }, [activeLanguage, content, sourceLanguage, subject, translations]);
 
   useEffect(() => {
     const editor = contentRef.current;
@@ -491,30 +507,45 @@ export default function SimpleEmailEditor({
     // shown to the user and the request is visible in the network panel.
     setSaving(true);
     try {
+      const persistedTranslations = {
+        ...translations,
+        ...(activeLanguage === sourceLanguage || translations[activeLanguage]
+          ? { [activeLanguage]: { subject, html: content } }
+          : {}),
+      };
+      const sourceVersion = persistedTranslations[sourceLanguage] || {
+        subject: item?.subject || subject,
+        html: item?.content || content,
+      };
+      const canonicalTranslations = {
+        ...persistedTranslations,
+        [sourceLanguage]: sourceVersion,
+      };
       const isExisting = Boolean(item?.id && !item.id.startsWith("email-"));
       let savedId = id;
       if (destination === "templates") {
         const saved = templateMode === "update" && isExisting && item?.kind === "templates"
-          ? await emailApi.templates.update(projectId, item.id, { name, subject, html: content, editor: "simple", translations, fallbackLanguage })
-          : await emailApi.templates.create(projectId, { name, subject, html: content, editor: "simple", translations, fallbackLanguage });
+          ? await emailApi.templates.update(projectId, item.id, { name, subject: sourceVersion.subject, html: sourceVersion.html, sourceLanguage, editor: "simple", translations: canonicalTranslations, fallbackLanguage })
+          : await emailApi.templates.create(projectId, { name, subject: sourceVersion.subject, html: sourceVersion.html, sourceLanguage, editor: "simple", translations: canonicalTranslations, fallbackLanguage });
         savedId = saved.id;
       } else {
         const campaign = isExisting && item?.kind === "drafts"
-          ? await emailApi.campaigns.update(projectId, item.id, { name, content: { subject, html: content, translations, fallbackLanguage } })
-          : await emailApi.campaigns.create(projectId, { name, content: { subject, html: content, translations, fallbackLanguage } });
+          ? await emailApi.campaigns.update(projectId, item.id, { name, content: { subject: sourceVersion.subject, html: sourceVersion.html, sourceLanguage, translations: canonicalTranslations, fallbackLanguage } })
+          : await emailApi.campaigns.create(projectId, { name, content: { subject: sourceVersion.subject, html: sourceVersion.html, sourceLanguage, translations: canonicalTranslations, fallbackLanguage } });
         savedId = campaign.id;
       }
       onSave(
         {
           id: savedId,
           name,
-          subject,
-          description: subject || et("Saved email content."),
+          subject: sourceVersion.subject,
+          description: sourceVersion.subject || et("Saved email content."),
           editor: "simple",
           kind: destination,
           updated: et("Updated just now"),
-          content,
-          translations,
+          content: sourceVersion.html,
+          sourceLanguage,
+          translations: canonicalTranslations,
           fallbackLanguage,
         },
         destination === "templates"
@@ -885,7 +916,7 @@ export default function SimpleEmailEditor({
               projectId={projectId}
               subject={subject}
               html={content}
-              sourceLanguage={language}
+              sourceLanguage={sourceLanguage}
               initialTranslations={translations}
               onLanguageChange={setActiveLanguage}
               onApplyTranslation={(translatedLanguage, translation) => {
@@ -1553,6 +1584,9 @@ export default function SimpleEmailEditor({
           html={content || "<p>Your email content will appear here.</p>"}
           projectId={projectId}
           subject={subject.trim() || name}
+          translations={translations}
+          sourceLanguage={sourceLanguage}
+          fallbackLanguage={fallbackLanguage}
           onClose={() => setPreview(false)}
           onNotice={onNotice}
         />

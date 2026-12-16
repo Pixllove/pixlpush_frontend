@@ -165,6 +165,7 @@ type EmailItem = {
   kind: TabId;
   updated: string;
   content?: string;
+  sourceLanguage?: string | null;
   translations?: Record<string, { subject: string; html: string }>;
   fallbackLanguage?: string | null;
   blocks?: Block[];
@@ -247,6 +248,7 @@ type EditorSession = {
   editor: Editor;
   kind: "drafts" | "templates";
   language: string;
+  fallbackLanguage?: string | null;
   item: EmailItem | null;
   draft?: Partial<EmailItem>;
 };
@@ -624,6 +626,7 @@ export default function EmailWorkspace() {
   const [kind, setKind] = useState<"drafts" | "templates">(requestedKind);
   const [editor, setEditor] = useState<Editor>("simple");
   const [creationLanguage, setCreationLanguage] = useState("en");
+  const [creationFallbackLanguage, setCreationFallbackLanguage] = useState<string | null>(null);
   const [active, setActive] = useState<EmailItem | null>(null);
   // --- An open editor survives a page reload ------------------------------------------------------------
   // What is open, and the unsaved work in it, live in sessionStorage. On load the workspace reads that back
@@ -640,6 +643,7 @@ export default function EmailWorkspace() {
       setKind(session.kind);
       setEditor(session.editor);
       setCreationLanguage(session.language);
+      setCreationFallbackLanguage(session.fallbackLanguage ?? null);
       // the unsaved work is laid over the item it was opened from; a brand-new email has no item yet
       restoredActive.current =
         session.draft || session.item
@@ -688,6 +692,7 @@ export default function EmailWorkspace() {
       editor,
       kind,
       language: creationLanguage,
+      fallbackLanguage: creationFallbackLanguage,
       item:
         active === restoredActive.current
           ? (editorSession.current?.item ?? null)
@@ -701,6 +706,7 @@ export default function EmailWorkspace() {
     editor,
     kind,
     creationLanguage,
+    creationFallbackLanguage,
     active,
     activeProject?.id,
   ]);
@@ -896,6 +902,7 @@ export default function EmailWorkspace() {
               subject: detail.subject || current.subject,
               description: detail.previewText ?? current.description,
               content: detail.html ?? detail.text ?? current.content,
+              sourceLanguage: detail.sourceLanguage ?? current.sourceLanguage,
               translations: detail.translations ?? current.translations,
               fallbackLanguage: detail.fallbackLanguage ?? current.fallbackLanguage,
               ...designOf(detail.design),
@@ -915,6 +922,8 @@ export default function EmailWorkspace() {
                 detail.template?.html ??
                 detail.template?.text ??
                 current.content,
+              sourceLanguage:
+                detail.template?.sourceLanguage ?? current.sourceLanguage,
               translations:
                 detail.template?.translations ?? current.translations,
               fallbackLanguage:
@@ -975,6 +984,7 @@ export default function EmailWorkspace() {
               draft.template?.text ||
               item.content ||
               "",
+            sourceLanguage: draft.template?.sourceLanguage ?? item.sourceLanguage,
             translations: Object.fromEntries(
               Object.entries(draft.template?.translations || {}).map(
                 ([code, value]) => [
@@ -986,6 +996,7 @@ export default function EmailWorkspace() {
                 ],
               ),
             ),
+            fallbackLanguage: draft.template?.fallbackLanguage ?? item.fallbackLanguage,
           },
         });
         copy = {
@@ -1076,8 +1087,9 @@ export default function EmailWorkspace() {
             router.replace("/dashboard/email", { scroll: false });
           }
         }}
-        onChoose={(next, language) => {
+        onChoose={(next, language, fallbackLanguage) => {
           setCreationLanguage(language);
+          setCreationFallbackLanguage(fallbackLanguage);
           setEditor(next);
           setView("editor");
         }}
@@ -1485,7 +1497,7 @@ function ChoiceScreen({
   items: EmailItem[];
   projectId: string;
   onBack: () => void;
-  onChoose: (editor: Editor, language: string) => void;
+  onChoose: (editor: Editor, language: string, fallbackLanguage: string | null) => void;
   onTemplate: (item: EmailItem) => void;
 }) {
   const { german, et } = useEmailText();
@@ -1528,7 +1540,9 @@ function ChoiceScreen({
       languagesQuery.data?.defaultLanguageEnabled &&
       languagesQuery.data.defaultLanguage
     ) {
-      onChoose(next, languagesQuery.data.defaultLanguage);
+      // The project default is a delivery policy, not a per-email override.
+      // Keep the override empty so a later project-default change applies to this email too.
+      onChoose(next, languagesQuery.data.defaultLanguage, null);
       return;
     }
     setPendingEditor(next);
@@ -1545,7 +1559,7 @@ function ChoiceScreen({
     ) {
       const next = pendingEditor;
       setPendingEditor(null);
-      onChoose(next, languagesQuery.data.defaultLanguage);
+      onChoose(next, languagesQuery.data.defaultLanguage, null);
     }
   }, [languagesQuery.data, languagesQuery.isLoading, onChoose, pendingEditor]);
   const continueWithLanguage = async () => {
@@ -1557,7 +1571,7 @@ function ChoiceScreen({
           language,
         });
       } catch {
-        onChoose(pendingEditor, language);
+        onChoose(pendingEditor, language, null);
         setLanguageOpen(false);
         setPendingEditor(null);
         return;
@@ -1566,7 +1580,7 @@ function ChoiceScreen({
     const next = pendingEditor;
     setLanguageOpen(false);
     setPendingEditor(null);
-    onChoose(next, language);
+    onChoose(next, language, null);
   };
   return (
     <Box className="email-flow">
@@ -2300,6 +2314,7 @@ function DragEditor({
   onDraftChange?: (draft: Partial<EmailItem>) => void;
 }) {
   const { et } = useEmailText();
+  const sourceLanguage = item?.sourceLanguage || language;
   const [name, setName] = useState(
     item?.name ||
       (kind === "templates" ? et("New reusable email") : et("New email campaign")),
@@ -2379,13 +2394,15 @@ function DragEditor({
           subject,
           blocks,
           style,
+          sourceLanguage,
           translations,
+          fallbackLanguage,
         }),
       400,
     );
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, subject, blocks, style, translations]);
+  }, [name, subject, blocks, style, sourceLanguage, translations, fallbackLanguage]);
   // Undo/redo: every change to the blocks or the template style is a snapshot. Changes that arrive within
   // half a second of each other (a slider or mouse drag) collapse into one step.
   const history = useRef({
@@ -3088,12 +3105,21 @@ function DragEditor({
     try {
       // `design` is everything needed to reopen the builder exactly as it was; `html` is what gets sent.
       const html = await compileEmail();
+      const canonicalTranslations = {
+        ...translations,
+        [sourceLanguage]: translations[sourceLanguage] || {
+          subject: emailSubject,
+          html,
+        },
+      };
+      const sourceVersion = canonicalTranslations[sourceLanguage];
       const content = {
-        subject: emailSubject,
-        html,
+        subject: sourceVersion.subject,
+        html: sourceVersion.html,
         editor: "drag_drop" as const,
         design: { version: 1, blocks, style },
-        translations,
+        sourceLanguage,
+        translations: canonicalTranslations,
         fallbackLanguage,
       };
       const isExisting = Boolean(item?.id && !item.id.startsWith("email-"));
@@ -3126,13 +3152,14 @@ function DragEditor({
         {
           id: saved.id,
           name,
-          subject: emailSubject,
+          subject: sourceVersion.subject,
           description: "Visual email layout.",
           editor: "drag",
           kind: destination,
           updated: "Updated just now",
-          content: html,
-          translations,
+          content: sourceVersion.html,
+          sourceLanguage,
+          translations: canonicalTranslations,
           fallbackLanguage,
           blocks,
           style,
@@ -3273,7 +3300,7 @@ function DragEditor({
               subject={emailSubject}
               html={emailHtml}
               getHtml={compileEmail}
-              sourceLanguage={language}
+              sourceLanguage={sourceLanguage}
               initialTranslations={translations}
               onTranslationsChange={setTranslations}
               fallbackLanguage={fallbackLanguage}
@@ -4400,6 +4427,9 @@ function DragEditor({
           html={previewHtml}
           projectId={projectId}
           subject={emailSubject}
+          translations={translations}
+          sourceLanguage={sourceLanguage}
+          fallbackLanguage={fallbackLanguage}
           onClose={() => setPreview(false)}
           onNotice={onNotice}
         />

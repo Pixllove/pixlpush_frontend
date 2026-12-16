@@ -60,9 +60,9 @@ export default function EmailTranslationPanel({
   onLanguageChange?: (language: string) => void;
   onApplyTranslation?: (language: string, translation: { subject: string; html: string }) => void;
   onTranslationsChange?: (translations: Record<string, { subject: string; html: string }>) => void;
-  /** Code of the version sent when a recipient's language has none; defaults to the editor language. */
+  /** Optional per-email fallback. When empty, delivery uses the project policy. */
   fallbackLanguage?: string | null;
-  onFallbackChange?: (code: string) => void;
+  onFallbackChange?: (code: string | null) => void;
 }) {
   const { german, et } = useEmailText();
   const [currentLanguage, setCurrentLanguage] = useState(sourceLanguage);
@@ -87,14 +87,16 @@ export default function EmailTranslationPanel({
     () => Array.from(new Set([sourceLanguage, ...selectedLanguages, ...translatedLanguages])),
     [selectedLanguages, translatedLanguages, sourceLanguage],
   );
-  // Only the editor language or a finished translation can be the fallback.
+  // Only the editor language or a finished translation can be selected explicitly.
+  // An empty value is intentional: it lets the backend apply the project default or
+  // its no-default fallback policy instead of silently forcing the current editor language.
   const fallbackOptions = [sourceLanguage, ...translatedLanguages.filter((code) => code !== sourceLanguage && translations[code]?.subject && translations[code]?.html)];
-  const fallback = fallbackLanguage && fallbackOptions.includes(fallbackLanguage) ? fallbackLanguage : sourceLanguage;
+  const fallback = fallbackLanguage && fallbackOptions.includes(fallbackLanguage) ? fallbackLanguage : "";
   const targetLanguages = EMAIL_TRANSLATION_LANGUAGES.filter(
     (language) => languageCodes[language] !== sourceLanguage,
   );
   useEffect(() => {
-    if (onFallbackChange && fallback !== fallbackLanguage) onFallbackChange(fallback);
+    if (onFallbackChange && fallbackLanguage && !fallback) onFallbackChange(null);
   }, [fallback, fallbackLanguage, onFallbackChange]);
   const toggleLanguage = (name: string) => {
     const code = languageCodes[name];
@@ -187,14 +189,17 @@ export default function EmailTranslationPanel({
         {onFallbackChange && (
           <>
             <Typography className="translation-field-label" sx={{ mt: 2 }}>{et("Fallback language")}</Typography>
-            <Select fullWidth size="small" value={fallback} onChange={(event) => onFallbackChange(String(event.target.value))} sx={{ mt: 1 }} inputProps={{ "aria-label": et("Fallback language") }}>
+            <Select fullWidth size="small" value={fallback} onChange={(event) => onFallbackChange(String(event.target.value) || null)} sx={{ mt: 1 }} inputProps={{ "aria-label": et("Fallback language") }}>
+              <MenuItem value="">{et("Use project default or randomly select an available language")}</MenuItem>
               {selected.map((code) => {
                 const ready = fallbackOptions.includes(code);
                 return <MenuItem key={code} value={code} disabled={!ready}>{emailLanguageName(code, german)}{ready ? "" : ` (${et("translate first")})`}</MenuItem>;
               })}
             </Select>
             <Typography className="admin-side-copy" sx={{ mt: 1 }}>
-              {et("Recipients receive emails in their device language when available. Otherwise, the selected fallback language is used.")}
+              {fallbackLanguage
+                ? et("Recipients receive emails in their device language when available. Otherwise, the selected fallback language is used.")
+                : et("Recipients receive emails in their language when available. Otherwise, the project default is used; if none is configured, an available language is selected randomly.")}
             </Typography>
           </>
         )}

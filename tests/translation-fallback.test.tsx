@@ -14,14 +14,14 @@ describe('email fallback language', () => {
     expect(screen.queryByRole('checkbox', { name: /German/ })).not.toBeInTheDocument();
   });
 
-  it('defaults to the editor language and offers only languages that have a version', async () => {
+  it('leaves the per-email fallback unset and offers only languages that have a version', async () => {
     const onFallbackChange = vi.fn();
     render(<EmailTranslationPanel mode="simple" onNotice={() => undefined} sourceLanguage="en" initialTranslations={{ en: { subject: 'Hi', html: '<p>Hi</p>' }, fr }} fallbackLanguage={null} onFallbackChange={onFallbackChange} />);
-    await waitFor(() => expect(onFallbackChange).toHaveBeenCalledWith('en'));
     fireEvent.mouseDown(screen.getByLabelText('Fallback language'));
     const options = within(screen.getByRole('listbox')).getAllByRole('option');
-    expect(options.map((o) => o.textContent)).toEqual(['English', 'French']);
-    expect(screen.getByText(/Otherwise, the selected fallback language is used/)).toBeInTheDocument();
+    expect(options.map((o) => o.textContent)).toEqual(['Use project default or randomly select an available language', 'English', 'French']);
+    expect(onFallbackChange).not.toHaveBeenCalled();
+    expect(screen.getByText(/the project default is used/)).toBeInTheDocument();
   });
 
   it('ticked languages show up right away, disabled until translated', async () => {
@@ -33,9 +33,9 @@ describe('email fallback language', () => {
     expect(within(screen.getByRole('listbox')).getByRole('option', { name: 'French' })).not.toHaveAttribute('aria-disabled');
   });
 
-  it('a fallback whose version is gone resets to the editor language', async () => {
+  it('a fallback whose version is gone resets to project policy', async () => {
     const onFallbackChange = vi.fn();
     render(<EmailTranslationPanel mode="simple" onNotice={() => undefined} sourceLanguage="en" initialTranslations={{ fr }} fallbackLanguage="de" onFallbackChange={onFallbackChange} />);
-    await waitFor(() => expect(onFallbackChange).toHaveBeenCalledWith('en'));
+    await waitFor(() => expect(onFallbackChange).toHaveBeenCalledWith(null));
   });
 });

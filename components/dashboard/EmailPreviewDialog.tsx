@@ -23,6 +23,9 @@ export default function EmailPreviewDialog({
   html,
   projectId,
   subject,
+  translations,
+  sourceLanguage,
+  fallbackLanguage,
   onClose,
   onNotice,
 }: {
@@ -31,6 +34,9 @@ export default function EmailPreviewDialog({
   /** With a project and subject the test is really sent; the legacy editor passes neither. */
   projectId?: string;
   subject?: string;
+  translations?: Record<string, { subject: string; html: string }>;
+  sourceLanguage?: string | null;
+  fallbackLanguage?: string | null;
   onClose: () => void;
   onNotice: (message: string) => void;
 }) {
@@ -49,7 +55,14 @@ export default function EmailPreviewDialog({
     setSending(true);
     setResult(null);
     try {
-      const sent = await emailApi.templates.sendTest(projectId, { to: recipient, subject, html });
+      const sent = await emailApi.templates.sendTest(projectId, {
+        to: recipient,
+        subject,
+        html,
+        translations,
+        sourceLanguage,
+        fallbackLanguage,
+      });
       setResult({ ok: true, message: german ? `Test-E-Mail an ${sent.to} gesendet.` : `Test email sent to ${sent.to}.` });
     } catch (error) {
         setResult({ ok: false, message: error && typeof error === "object" && "message" in error ? String((error as { message?: unknown }).message) : et("Could not send the test email.") });

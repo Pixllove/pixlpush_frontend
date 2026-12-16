@@ -352,6 +352,8 @@ export interface EmailTemplate {
   previewText?: string | null;
   html?: string | null;
   text?: string | null;
+  /** Language represented by the top-level subject/html fields. */
+  sourceLanguage?: string | null;
   translations?: Record<string, { subject: string; html: string }> | null;
   /** Sent when a recipient's language has no version. Null = the original copy. */
   fallbackLanguage?: string | null;
@@ -389,6 +391,7 @@ export interface EmailCampaign {
     previewText?: string | null;
     html?: string | null;
     text?: string | null;
+    sourceLanguage?: string | null;
     editor?: string | null;
     design?: Record<string, unknown> | null;
     translations?: Record<string, { subject: string; html: string }> | null;
@@ -531,6 +534,7 @@ export const emailApi = {
         editor?: "simple" | "drag_drop";
         design?: Record<string, unknown> | null;
         translations?: Record<string, { subject: string; html: string }>;
+        sourceLanguage?: string | null;
         fallbackLanguage?: string | null;
       },
     ) => authRequest<EmailTemplate>(at(projectId, "/email-templates"), input, BASE),
@@ -563,7 +567,14 @@ export const emailApi = {
       return payload.data as { url: string; path: string; contentType: string; size: number };
     },
     /** Sends the editor's current content as a test, saved or not. */
-    sendTest: (projectId: string, input: { to: string; subject: string; html: string }) =>
+    sendTest: (projectId: string, input: {
+      to: string;
+      subject: string;
+      html: string;
+      sourceLanguage?: string | null;
+      translations?: Record<string, { subject: string; html: string }>;
+      fallbackLanguage?: string | null;
+    }) =>
       authRequest<{ sent: boolean; to: string; via: "project" | "platform" }>(
         at(projectId, "/email-templates/test"),
         input,
@@ -580,7 +591,7 @@ export const emailApi = {
     update: (
       projectId: string,
       templateId: string,
-      input: Partial<Pick<EmailTemplate, "name" | "subject" | "previewText" | "html" | "text" | "editor" | "design" | "translations" | "fallbackLanguage">>,
+      input: Partial<Pick<EmailTemplate, "name" | "subject" | "previewText" | "html" | "text" | "sourceLanguage" | "editor" | "design" | "translations" | "fallbackLanguage">>,
     ) =>
       authRequest<EmailTemplate>(
         at(projectId, `/email-templates/${encodeURIComponent(templateId)}`),
@@ -639,7 +650,7 @@ export const emailApi = {
       ),
     create: (projectId: string, input: {
       name: string;
-      content?: { subject: string; html: string; editor?: "simple" | "drag_drop"; design?: Record<string, unknown> | null; translations?: Record<string, { subject: string; html: string }>; fallbackLanguage?: string | null };
+      content?: { subject: string; html: string; editor?: "simple" | "drag_drop"; design?: Record<string, unknown> | null; sourceLanguage?: string | null; translations?: Record<string, { subject: string; html: string }>; fallbackLanguage?: string | null };
       templateId?: string;
     }) =>
       authRequest<EmailCampaign>(at(projectId, "/email-campaigns"), input, BASE),
@@ -650,7 +661,7 @@ export const emailApi = {
         name?: string;
         templateId?: string;
         audience?: PushAudience;
-        content?: { subject: string; html: string; editor?: "simple" | "drag_drop"; design?: Record<string, unknown> | null; translations?: Record<string, { subject: string; html: string }>; fallbackLanguage?: string | null };
+        content?: { subject: string; html: string; editor?: "simple" | "drag_drop"; design?: Record<string, unknown> | null; sourceLanguage?: string | null; translations?: Record<string, { subject: string; html: string }>; fallbackLanguage?: string | null };
       },
     ) =>
       authRequest<EmailCampaign>(

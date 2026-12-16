@@ -77,9 +77,9 @@ export default function EmailLanguageSettings({
     <Stack className="email-language-settings" gap={1.2}>
       <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
         <div>
-      <Typography fontWeight={600} color={textColor}>{et("Default creation language")}</Typography>
+      <Typography fontWeight={600} color={textColor}>{et("Default email language")}</Typography>
           <Typography fontSize="var(--fs-12)" color={secondaryColor} sx={{ mt: 0.5 }}>
-            {et("Skip the language chooser for new emails when this is on.")}
+            {et("Used for new editors and as the delivery fallback when a recipient translation is unavailable.")}
           </Typography>
         </div>
         {languagesQuery.isLoading ? <Skeleton variant="rounded" width={48} height={28} /> : (
@@ -92,8 +92,8 @@ export default function EmailLanguageSettings({
       </Stack>
       <Typography fontSize="var(--fs-12)" color={secondaryColor}>
         {settings?.defaultLanguageEnabled
-          ? `${et("New editors will open in")} ${emailLanguageName(settings.defaultLanguage ?? "en", german)}.`
-          : et("The language chooser will appear for each new email.")}
+          ? `${et("New editors will open in")} ${emailLanguageName(settings.defaultLanguage ?? "en", german)}. ${et("Recipients without their own translation receive this version.")}`
+          : et("No project delivery fallback is configured. Emails use the recipient version when available; otherwise an available language is selected randomly.")}
       </Typography>
     </Stack>
   );
