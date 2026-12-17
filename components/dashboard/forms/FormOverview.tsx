@@ -17,6 +17,7 @@ import { behaviourErrors, kindLabel, templates, type FormBehaviour, type FormDra
 import { FormThumbnail, InstallPanel, StatusChip, StatusControl, useNotice } from './shared';
 import { analyticsErrorCategory, trackWebsiteEvent } from '@/lib/analytics/events';
 import { useFormText } from './i18n';
+import { openingModeLabelList } from './openingModes';
 
 export default function FormOverview({ id }: { id: string }) {
   const { german, ft } = useFormText();
@@ -54,6 +55,7 @@ export default function FormOverview({ id }: { id: string }) {
   const groupNames = draft.groups.map((groupId) => groups.data?.find((group) => group.id === groupId)?.name).filter(Boolean).join(', ') || ft('None');
   const details: Array<[string, string]> = [
     [ft('Type'), german && kindLabel[draft.kind] === 'Pop-up' ? 'Pop-up' : kindLabel[draft.kind]],
+    [ft('How it opens'), openingModeLabelList(draft.behaviour.modes).map(ft).join(', ')],
     [german ? 'Zielgruppen' : 'Groups', groupNames],
     [ft('Template'), templates.find((template) => template.id === draft.template)?.name ?? (german ? 'Benutzerdefiniert' : 'Custom')],
     [ft('Created'), formatDate(draft.createdAt)],

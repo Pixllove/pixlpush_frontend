@@ -6,6 +6,7 @@ import {
   publishProblems, removeBlock, withFieldsBlock, removeField, successErrors, uploadsIn, type FormDraft,
 } from '@/components/dashboard/forms/model';
 import { createForm, createGroup, deleteForm, duplicateForm, getForm, getFormAnalytics, listForms, listGroups, saveForm, setFormStatus } from '@/lib/forms';
+import { openingModeText, openingModesFromBehavior } from '@/components/dashboard/forms/openingModes';
 
 const draft = (): FormDraft => defaultDraft({ name: '  Spring launch ', kind: 'popup', groups: ['all'] });
 const types = (d: FormDraft) => d.blocks.map((block) => block.type);
@@ -88,6 +89,28 @@ describe('form model', () => {
 
     expect(restored.blocks[0].text).toBe('Join our newsletter');
     expect(restored.translations.de.blocks[source.blocks[0].id]?.text).toBe('Newsletter abonnieren');
+  });
+});
+
+describe('form opening labels', () => {
+  it.each([
+    ['click', 'Opens on click'],
+    ['auto', 'Pops up on its own'],
+    ['inline', 'Embedded'],
+  ] as const)('maps %s to the canonical label', (mode, label) => {
+    expect(openingModeText(openingModesFromBehavior({ modes: [mode] }))).toBe(label);
+  });
+
+  it('falls back to the legacy behavior.mode field', () => {
+    expect(openingModeText(openingModesFromBehavior({ mode: 'inline' }))).toBe('Embedded');
+  });
+
+  it('prefers behavior.modes over the legacy behavior.mode field', () => {
+    expect(openingModeText(openingModesFromBehavior({ modes: ['click'], mode: 'auto' }))).toBe('Opens on click');
+  });
+
+  it('preserves backend mode order for multi-mode forms', () => {
+    expect(openingModeText(openingModesFromBehavior({ modes: ['inline', 'click', 'auto'] }))).toBe('Embedded, Opens on click, Pops up on its own');
   });
 });
 

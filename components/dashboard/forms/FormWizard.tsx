@@ -26,6 +26,7 @@ import { allZones, applyTemplate, behaviourErrors, zoneLabel, defaultDraft, edit
 import { FormThumbnail, InstallPanel, SaveStatus, StatusControl } from './shared';
 import { analyticsErrorCategory, trackWebsiteEvent } from '@/lib/analytics/events';
 import { useFormText } from './i18n';
+import { openingModeLabel } from './openingModes';
 
 type Step = 'details' | 'audience' | 'design' | 'editor' | 'setup';
 
@@ -478,9 +479,9 @@ function TemplateStep({ draft, onChoose, busy }: { draft: FormDraft; onChoose: (
 /* ---------- How to use: click, automatic pop-up, or embedded ---------- */
 
 const usageOptions: Array<{ value: UsageMode; title: string; text: string; icon: ReactNode }> = [
-  { value: 'click', title: 'Show on click', text: 'The pop-up opens when a visitor clicks a button or link on your site.', icon: <TouchAppOutlined /> },
-  { value: 'auto', title: 'Show on specific pages', text: 'The pop-up appears by itself on the pages you choose, for example after 5 seconds.', icon: <IosShareRounded /> },
-  { value: 'inline', title: 'Embed in a fixed spot', text: 'The form sits inside your page where you place it, like the footer or sidebar.', icon: <ViewAgendaOutlined /> },
+  { value: 'click', title: openingModeLabel('click'), text: 'The pop-up opens when a visitor clicks a button or link on your site.', icon: <TouchAppOutlined /> },
+  { value: 'auto', title: openingModeLabel('auto'), text: 'The pop-up appears by itself on the pages you choose, for example after 5 seconds.', icon: <IosShareRounded /> },
+  { value: 'inline', title: openingModeLabel('inline'), text: 'The form sits inside your page where you place it, like the footer or sidebar.', icon: <ViewAgendaOutlined /> },
 ];
 
 /** Pick any mix of ways to show the form; at least one stays on. Shared by the wizard and the form overview. */

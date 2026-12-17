@@ -20,6 +20,7 @@ import { FormPreview } from './FormEditor';
 import { FormThumbnail, StatusChip, useNotice, useSaveForm } from './shared';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
 import { useFormText } from './i18n';
+import { openingModeLabelList } from './openingModes';
 
 const PAGE_SIZE = 10;
 
@@ -156,7 +157,7 @@ function FormRow({ form, projectId, notify, onChanged, selected, onSelect }: { f
         <Stack direction="row" gap={0.75} alignItems="center"><StatusChip status={form.status} />{form.heldByPixlPush && <Chip size="small" color="error" variant="outlined" label={ft('Paused by PixlPush')} />}</Stack>
         <Typography component={Link} href={`/dashboard/forms/${form.id}`} className="pp-forms-row-name" noWrap>{form.name}</Typography>
         <Typography className="pp-forms-row-date" color="text.secondary">
-          {form.behaviour.modes.map((m) => ft(usageShort[m])).join(', ')} <span aria-hidden="true">·</span> {ft('Created')} {formatDate(form.createdAt)}
+          {openingModeLabelList(form.behaviour.modes).map(ft).join(', ')} <span aria-hidden="true">·</span> {ft('Created')} {formatDate(form.createdAt)}
         </Typography>
         <Stack direction="row" gap={1} sx={{ mt: 1.5 }} alignItems="center" flexWrap="wrap">
           <Button size="small" variant="contained" disableElevation className="pp-forms-overview-button" component={Link} href={`/dashboard/forms/${form.id}`}>{ft('Overview')}</Button>
@@ -196,8 +197,6 @@ function FormRow({ form, projectId, notify, onChanged, selected, onSelect }: { f
     </Box>
   );
 }
-
-const usageShort = { click: 'Opens on click', auto: 'Pops up on its own', inline: 'Embedded' } as const;
 
 function Metric({ label, value, tone }: { label: string; value: string; tone: 'accent' | 'info' | 'success' }) {
   return <Box className={`pp-forms-metric is-${tone}`}><Typography className="pp-forms-metric-label">{label}</Typography><Typography className="pp-forms-metric-value">{value}</Typography></Box>;

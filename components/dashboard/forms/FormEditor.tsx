@@ -15,6 +15,7 @@ import { BlockSections, FieldsDesign, FieldsSettings, FormSettings, StylePanel, 
 import { applyFormTranslation, blockLabel, blockTypes, duplicateBlock, formTranslationFromDraft, insertBlock, isHttpUrl, makeBlock, makeField, moveBlock, removeBlock, updateBlock, updateField, withFieldsBlock, type Block, type BlockType, type EditorAction, type EditorState, type FieldType, type FormDraft, type FormTranslation } from './model';
 import { useFormText } from './i18n';
 import FormTranslationPanel from './FormTranslationPanel';
+import { openingModeLabelList } from './openingModes';
 
 export type SaveState = 'saved' | 'saving' | 'error';
 type Device = 'desktop' | 'tablet' | 'mobile';
@@ -511,7 +512,7 @@ export function FormPreview({ draft, open, onClose }: { draft: FormDraft; open: 
   return (
     <Dialog fullScreen open={open} onClose={onClose} PaperProps={{ className: 'pp-form-editor' }} aria-label={`${ft('Form')} ${ft('Preview').toLowerCase()}`}>
       <Box component="header" className="pp-form-topbar" sx={{ display: 'grid !important', gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)' }}>
-        <Typography className="pp-form-topbar-name" noWrap>Preview: {draft.name}</Typography>
+        <Typography className="pp-form-topbar-name" noWrap>{ft('Preview')}: {draft.name} · {openingModeLabelList(draft.behaviour.modes).map(ft).join(', ')}</Typography>
         <ToggleButtonGroup size="small" exclusive value={device} onChange={(_, value) => value && setDevice(value)} aria-label={ft('Preview')} sx={{ justifySelf: 'center' }}>
           <ToggleButton value="desktop">{ft('Desktop')}</ToggleButton>
           <ToggleButton value="tablet">{ft('Tablet')}</ToggleButton>

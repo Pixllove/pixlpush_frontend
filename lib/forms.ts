@@ -2,6 +2,7 @@ import { toWebpFile } from '@/lib/images/to-webp';
 import { authRequest } from '@/lib/auth/client';
 import { audienceGroupsApi } from '@/lib/projects/api';
 import { applyFormTranslation, defaultDraft, formDraftSchema, formRuntimeFieldKey, localZone, makeId, utcToWall, wallToUtc, withFieldsBlock, type FormDraft, type FormKind, type FormStatus, type FormTranslation } from '@/components/dashboard/forms/model';
+import { openingModesFromBehavior } from '@/components/dashboard/forms/openingModes';
 
 /** A saved IANA zone if the browser knows it, else the visitor's own. Old forms have none: their times were entered locally. */
 const zoneOf = (zone: unknown) => {
@@ -192,16 +193,8 @@ function toApiSections(draft: FormDraft) {
 }
 
 type Modes = FormDraft['behaviour']['modes'];
-const isMode = (value: unknown): value is Modes[number] => value === 'click' || value === 'inline' || value === 'auto';
-
-/** The server's usage modes. Older forms have one `mode`; older still open on click if that was their only trigger. */
-function modesOf(behavior: Record<string, unknown> | undefined): Modes {
-  const list = Array.isArray(behavior?.modes) ? behavior.modes.filter(isMode) : [];
-  if (list.length) return [...new Set(list)];
-  if (isMode(behavior?.mode)) return [behavior.mode];
-  const trigger = (behavior?.trigger ?? {}) as Record<string, unknown>;
-  return [trigger.clickOn && trigger.delaySeconds == null && trigger.scrollPercent == null && !trigger.exitIntent ? 'click' : 'auto'];
-}
+/** The server's usage modes, including the legacy single-mode and trigger fallbacks. */
+const modesOf = (behavior: Record<string, unknown> | undefined): Modes => openingModesFromBehavior(behavior);
 
 /** Server form → editor draft, always with its signup fields block. */
 function fromApi(form: ApiForm): FormDraft {
