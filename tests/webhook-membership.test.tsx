@@ -28,6 +28,14 @@ describe('webhook membership rules', () => {
     expect(membershipIssues({ products: [], signals: [], exitSignals: [], userTypes: [] }, 'other')).toEqual([]);
   });
 
+  it('Purchase needs a product AND an entry event, matching the backend', () => {
+    const base = { userTypes: [], exitSignals: [], entrySource: 'mobile' as const, exitSource: 'mobile' as const };
+    expect(membershipIssues({ ...base, products: ['premium'], signals: [] }, 'purchase')).toEqual(['Choose at least one entry event.']);
+    expect(membershipIssues({ ...base, products: [], signals: ['purchase'] }, 'purchase')).toEqual(['Choose at least one product.']);
+    // Any source event name is allowed (e.g. an SDK "renewal"), ORed with other entry events.
+    expect(membershipIssues({ ...base, products: ['premium', 'vip'], signals: ['purchase', 'renewal'], exitSignals: ['refund', 'cancel'] }, 'purchase')).toEqual([]);
+  });
+
   it('edits a rule: adds product, event and user type, and explains entry and exit', async () => {
     const saved = vi.fn();
     function Harness() {
