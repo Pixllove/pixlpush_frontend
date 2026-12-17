@@ -1,5 +1,6 @@
 "use client";
 
+import { accountStatusInfo } from "@/lib/account-status";
 import { TableProgress, pagingBodySx } from "./TablePaging";
 import { sameProject } from "@/lib/query";
 import { useState } from "react";
@@ -36,35 +37,7 @@ import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
 
 /** Deleted and blocked users get a light red badge, paused a grey one. */
-const statusChipClass = (status?: string | null) =>
-  /deleted|blocked/i.test(status ?? "")
-    ? "danger-chip"
-    : /paused/i.test(status ?? "")
-      ? "paused-chip"
-      : "active-chip";
-
-const statusLabel = (status: string | null | undefined, german: boolean) => {
-  const value = status || "Active";
-  if (!german) return value;
-  return (
-    (
-      {
-        Active: "Aktiv",
-        active: "Aktiv",
-        Deleted: "Gelöscht",
-        deleted: "Gelöscht",
-        Blocked: "Blockiert",
-        blocked: "Blockiert",
-        Paused: "Pausiert",
-        paused: "Pausiert",
-        "Logged out": "Abgemeldet",
-        logged_out: "Abgemeldet",
-        Anonymous: "Anonym",
-        anonymous: "Anonym",
-      } as Record<string, string>
-    )[value] ?? value
-  );
-};
+const TONE_CLASS = { active: "active-chip", paused: "paused-chip", danger: "danger-chip", neutral: "active-chip" } as const;
 
 export default function LifecycleSegmentWorkspace({
   segmentId,
@@ -315,9 +288,9 @@ export default function LifecycleSegmentWorkspace({
                         <TableCell>{user.email || "—"}</TableCell>
                         <TableCell>
                           <Chip
-                            label={statusLabel(user.accountStatus, german)}
+                            label={accountStatusInfo(user.accountStatus, user.status, german).label}
                             size="small"
-                            className={statusChipClass(user.accountStatus)}
+                            className={TONE_CLASS[accountStatusInfo(user.accountStatus, user.status).tone]}
                           />
                         </TableCell>
                         <TableCell>

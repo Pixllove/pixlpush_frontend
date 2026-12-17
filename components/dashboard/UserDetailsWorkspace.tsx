@@ -1,5 +1,6 @@
 "use client";
 
+import { accountStatusInfo } from "@/lib/account-status";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -168,6 +169,9 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
     enabled: Boolean(active?.id && userId),
   });
   const user = profileQuery.data;
+  // PixlPush's own status (login, logout, deletion) and the app's accountStatus, labelled the same way for every app.
+  const statusLabel = accountStatusInfo(null, user?.status, german).label;
+  const appStatusLabel = accountStatusInfo(user?.accountStatus, user?.status, german).label;
   // Imported/SDK custom fields (signupSource already has its own row).
   const customProperties = Object.entries(user?.properties ?? {}).filter(([key]) => key !== "signupSource");
   // The API returns devices and push subscriptions as lists; show the most relevant one.
@@ -308,7 +312,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
               <DetailItem
                 icon={CheckCircleRounded}
                 label={userText(german, "Account status", "Kontostatus")}
-                value={display(user?.accountStatus, german)}
+                value={appStatusLabel}
               />
               <DetailItem
                 icon={GroupsRounded}
@@ -376,7 +380,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
               <DetailItem
                 icon={CheckCircleRounded}
                 label={userText(german, "Status", "Status")}
-                value={user?.status === "deleted" ? userText(german, "Deleted", "Gelöscht") : user?.status === "logged_out" ? userText(german, "Logged out", "Abgemeldet") : userText(german, "Active", "Aktiv")}
+                value={statusLabel}
               />
               <DetailItem
                 icon={CalendarTodayRounded}
@@ -392,7 +396,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
                 <DetailItem
                   icon={CheckCircleRounded}
                   label={userText(german, "Status in your app", "Status in deiner App")}
-                  value={display(user.accountStatus, german)}
+                  value={appStatusLabel}
                 />
               ) : null}
             </UserDetailSection>

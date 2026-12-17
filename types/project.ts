@@ -409,6 +409,8 @@ export interface LifecycleSegmentMember {
   country?: string | null;
   region?: string | null;
   accountStatus?: string | null;
+  /** PixlPush's own status from login, logout and deletion. */
+  status?: "active" | "logged_out" | "deleted" | "anonymous";
   createdAt: string;
   lastActiveAt?: string | null;
 }
