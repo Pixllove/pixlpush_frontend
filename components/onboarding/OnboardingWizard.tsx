@@ -30,6 +30,7 @@ import OnboardingCommonStep, { type WebsiteCheckState } from './OnboardingCommon
 import OnboardingStepExperience, { SdkRequestDialog } from './OnboardingStepExperience';
 import { analyticsErrorCategory, trackNamedWebsiteEvent, trackWebsiteEvent } from '@/lib/analytics/events';
 import { useTranslation } from '@/components/i18n/LanguageProvider';
+import { availableProjects } from '@/lib/projects/availability';
 
 /** Progress saved before push was split into web and mobile stores 'push': expand it to the selected product types. */
 function splitLegacyPush(channels: string[], platforms: ProjectPlatform[]) {
@@ -63,6 +64,7 @@ export default function OnboardingWizard() {
   const projectsQuery = useQuery({
     queryKey: projectKeys.list(),
     queryFn: projectApi.list,
+    select: availableProjects,
     staleTime: 5 * 60_000,
   });
   const [state, setState] = useState<OnboardingState>(initialOnboardingState);

@@ -30,7 +30,7 @@ export interface AccountProject {
   id: string;
   name: string;
   slug: string;
-  status: 'active' | 'suspended' | 'deactivated';
+  status: 'active' | 'suspended' | 'deactivated' | 'deleted';
   suspensionReason: string | null;
   deactivatedAt: string | null;
   recoveryUntil: string | null;

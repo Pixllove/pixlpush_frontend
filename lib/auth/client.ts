@@ -1,5 +1,10 @@
 import type { ApiError, ApiErrorBody } from '@/types/auth';
 import { getViewerTimezone } from '@/lib/timezone';
+import {
+  isProjectUnavailableError,
+  PROJECT_UNAVAILABLE_EVENT,
+  projectIdFromRequest,
+} from '@/lib/projects/unavailable';
 
 /**
  * Browser-side client. It only ever talks to this app's own /api/auth/* route
@@ -109,7 +114,18 @@ export async function authRequest<T>(path: string, body?: unknown, base?: string
 
   const payload = await response.json().catch(() => undefined);
 
-  if (!response.ok) throw normalizeError(response.status, payload);
+  if (!response.ok) {
+    const error = normalizeError(response.status, payload);
+    if (isProjectUnavailableError(error) && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(PROJECT_UNAVAILABLE_EVENT, {
+        detail: {
+          projectId: projectIdFromRequest(base, path),
+          code: error.code,
+        },
+      }));
+    }
+    throw error;
+  }
 
   // 204 No Content: success with no payload.
   return (payload as { data: T } | undefined)?.data as T;

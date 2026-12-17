@@ -5,6 +5,8 @@ import { authKeys } from '@/lib/auth/api';
 import { callBackend } from '@/lib/auth/server';
 import { projectKeys } from '@/lib/projects/api';
 import type { CurrentUser } from '@/types/auth';
+import { availableProjects } from '@/lib/projects/availability';
+import type { Project } from '@/types/project';
 
 /**
  * Loads the signed-in user and their Projects while the page is rendered, and
@@ -28,7 +30,10 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
 
   const currentUser = me.ok ? (me.body as { data: CurrentUser }).data : null;
   if (currentUser) queryClient.setQueryData(authKeys.currentUser(), currentUser);
-  if (projects.ok) queryClient.setQueryData(projectKeys.list(), (projects.body as { data: unknown }).data);
+  if (projects.ok) {
+    const list = (projects.body as { data: Project[] }).data;
+    queryClient.setQueryData(projectKeys.list(), availableProjects(list));
+  }
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>

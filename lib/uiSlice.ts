@@ -9,6 +9,6 @@ import { ProjectId } from './projects';
  */
 export type SelectedProject = ProjectId | (string & {});
 
-const uiSlice = createSlice({ name: 'ui', initialState: { mobileNavOpen: false, activeUseCase: 0, selectedProject: null as SelectedProject | null }, reducers: { setMobileNavOpen: (state, action: PayloadAction<boolean>) => { state.mobileNavOpen = action.payload; }, setActiveUseCase: (state, action: PayloadAction<number>) => { state.activeUseCase = action.payload; }, setSelectedProject: (state, action: PayloadAction<SelectedProject>) => { state.selectedProject = action.payload; } } });
-export const { setMobileNavOpen, setActiveUseCase, setSelectedProject } = uiSlice.actions;
+const uiSlice = createSlice({ name: 'ui', initialState: { mobileNavOpen: false, activeUseCase: 0, selectedProject: null as SelectedProject | null }, reducers: { setMobileNavOpen: (state, action: PayloadAction<boolean>) => { state.mobileNavOpen = action.payload; }, setActiveUseCase: (state, action: PayloadAction<number>) => { state.activeUseCase = action.payload; }, setSelectedProject: (state, action: PayloadAction<SelectedProject>) => { state.selectedProject = action.payload; }, clearSelectedProject: (state) => { state.selectedProject = null; } } });
+export const { setMobileNavOpen, setActiveUseCase, setSelectedProject, clearSelectedProject } = uiSlice.actions;
 export const uiReducer = uiSlice.reducer;

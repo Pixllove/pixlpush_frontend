@@ -2,13 +2,22 @@
 
 import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { RootState } from '@/lib/store';
-import { setSelectedProject } from '@/lib/uiSlice';
+import { clearSelectedProject, setSelectedProject } from '@/lib/uiSlice';
 import { useProjects } from './use-projects';
 import type { Project } from '@/types/project';
 import { authApi } from '@/lib/auth/api';
 import { useCurrentUser } from '@/hooks/auth/use-current-user';
 import { analyticsErrorCategory, trackNamedWebsiteEvent } from '@/lib/analytics/events';
+import { isProjectAvailable } from '@/lib/projects/availability';
+import {
+  invalidateUnavailableProjectQueries,
+  isProjectUnavailableError,
+  PROJECT_UNAVAILABLE_EVENT,
+  type ProjectUnavailableDetail,
+} from '@/lib/projects/unavailable';
 
 /**
  * Where to land after switching Project. A page about one record of the old Project (a user, a
@@ -43,6 +52,15 @@ export function rememberProjectId(projectId: string): void {
   }
 }
 
+export function clearRememberedProjectId(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(SELECTED_PROJECT_STORAGE_KEY);
+  } catch {
+    // Storage can be unavailable in private browsing.
+  }
+}
+
 /** The secondary label beside a Project name: its plan, e.g. "Pro". */
 export function planLabel(project: Pick<Project, 'subscription'>): string {
   const plan = project.subscription?.plan;
@@ -58,10 +76,39 @@ export function planLabel(project: Pick<Project, 'subscription'>): string {
  */
 export function useActiveProject() {
   const dispatch = useDispatch();
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const selectedId = useSelector((state: RootState) => state.ui.selectedProject);
   const { data: projects, isPending, isError } = useProjects();
   const { data: currentUser, isPending: isCurrentUserPending } = useCurrentUser();
   const handledProjectLink = useRef<string | null>(null);
+
+  // Any project-scoped API request can discover that the selected project was
+  // deleted after the dashboard was loaded. Clear all project data before the
+  // next render so a stale detail page cannot remain visible.
+  useEffect(() => {
+    const handleUnavailableProject = (event: Event) => {
+      const detail = (event as CustomEvent<Partial<ProjectUnavailableDetail>>).detail;
+      const requestedProjectId = typeof detail?.projectId === 'string' ? detail.projectId : null;
+      const affectedProjectId = requestedProjectId ?? selectedId ?? null;
+      invalidateUnavailableProjectQueries(queryClient, affectedProjectId);
+
+      if (!requestedProjectId || requestedProjectId === selectedId) {
+        dispatch(clearSelectedProject());
+        clearRememberedProjectId();
+      }
+
+      const projectLink = typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('project')
+        : null;
+      if (projectLink === requestedProjectId || (!requestedProjectId && selectedId)) {
+        router.replace('/dashboard');
+      }
+    };
+
+    window.addEventListener(PROJECT_UNAVAILABLE_EVENT, handleUnavailableProject);
+    return () => window.removeEventListener(PROJECT_UNAVAILABLE_EVENT, handleUnavailableProject);
+  }, [dispatch, queryClient, router, selectedId]);
 
   // Restore the last selection before the list arrives, so switching pages
   // does not momentarily fall back to a different Project. A ?project= link
@@ -71,7 +118,7 @@ export function useActiveProject() {
    * first sign-in and a Project the Account has lost access to.
    */
   useEffect(() => {
-    if (!projects?.length) return;
+    if (!projects) return;
     const rememberedProjectId = readRememberedProjectId();
     // OAuth providers may add arbitrary query parameters to their return URL.
     // A callback must keep the project captured before leaving PixlPush.
@@ -84,10 +131,45 @@ export function useActiveProject() {
         void authApi.setActiveProject(requestedProject).then(() => {
           rememberProjectId(requestedProject);
           dispatch(setSelectedProject(requestedProject));
-        }).catch(() => undefined);
+        }).catch((error) => {
+          // /auth/me/active-project does not carry the project id in its URL,
+          // so handle this direct-link failure here as well as in authRequest.
+          if (!isProjectUnavailableError(error)) return;
+          invalidateUnavailableProjectQueries(queryClient, requestedProject);
+          if (!selectedId || selectedId === requestedProject) {
+            dispatch(clearSelectedProject());
+            clearRememberedProjectId();
+          }
+          router.replace('/dashboard');
+        });
       }
       return;
     }
+
+    // A direct link to a deleted, deactivated, or inaccessible project must
+    // never open that project. Keep a valid current project if one exists;
+    // otherwise the normal fallback below chooses another available project.
+    if (requestedProject && !projects.some((project) => project.id === requestedProject)) {
+      const firstInvalidProjectLink = handledProjectLink.current !== requestedProject;
+      handledProjectLink.current = requestedProject;
+      if (firstInvalidProjectLink) router.replace('/dashboard');
+      if (selectedId && projects.some((project) => project.id === selectedId)) {
+        return;
+      }
+    }
+
+    if (selectedId && !projects.some((project) => project.id === selectedId)) {
+      dispatch(clearSelectedProject());
+      clearRememberedProjectId();
+    }
+
+    if (!projects.length) {
+      if (selectedId) dispatch(clearSelectedProject());
+      clearRememberedProjectId();
+      if (requestedProject) router.replace('/dashboard');
+      return;
+    }
+
     if (selectedId && projects.some((project) => project.id === selectedId)) return;
     if (rememberedProjectId && projects.some((project) => project.id === rememberedProjectId)) {
       dispatch(setSelectedProject(rememberedProjectId));
@@ -106,11 +188,11 @@ export function useActiveProject() {
       rememberProjectId(projects[0].id);
       dispatch(setSelectedProject(projects[0].id));
     }
-  }, [projects, selectedId, currentUser?.activeProjectId, dispatch, isCurrentUserPending]);
+  }, [projects, selectedId, currentUser?.activeProjectId, dispatch, isCurrentUserPending, queryClient, router]);
 
   const selectProject = async (projectId: string, source = 'project_context'): Promise<void> => {
     const project = projects?.find((item) => item.id === projectId);
-    if (!project) {
+    if (!project || !isProjectAvailable(project)) {
       trackNamedWebsiteEvent('project_selection_failed', { project_id: projectId, source, error_category: 'validation' });
       return;
     }

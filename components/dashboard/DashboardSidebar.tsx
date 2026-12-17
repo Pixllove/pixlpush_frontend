@@ -68,15 +68,7 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
   const unreadNotifications = useNotificationUnreadCount();
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [clicked, setClicked] = useState<string | null>(null);
-  const orderedProjects = useMemo(
-    () => [...projects].sort((left, right) => {
-      const leftIsDeactivated = left.status === 'deactivated';
-      const rightIsDeactivated = right.status === 'deactivated';
-      if (leftIsDeactivated === rightIsDeactivated) return 0;
-      return leftIsDeactivated ? 1 : -1;
-    }),
-    [projects],
-  );
+  const orderedProjects = useMemo(() => projects, [projects]);
   useEffect(() => setClicked(null), [active]);
   const onboarding = useQuery({
     queryKey: ['projects', activeProject?.id, 'onboarding'],
@@ -100,9 +92,7 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
   const unreadNotificationCount = unreadNotifications.data?.count ?? 0;
   const projectName = activeProject?.name ?? (isPending ? 'Loading…' : 'No project');
   const projectPlan = activeProject
-    ? activeProject.status === 'deactivated'
-      ? `Deactivated${activeProject.recoveryUntil ? ` · restores ${formatShortDate(activeProject.recoveryUntil)}` : ''}`
-      : activeProject.status === 'suspended' ? 'Suspended' : planLabel(activeProject)
+    ? activeProject.status === 'suspended' ? 'Suspended' : planLabel(activeProject)
     : 'Not set up yet';
   const onboardingPercent = !activeProject
     ? '0%'
@@ -198,8 +188,8 @@ export default function DashboardSidebar({ active, setActive, mobileOpen, collap
                  {project.name.charAt(0).toUpperCase()}
                </Avatar>
                <Typography component="span" variant="inherit" noWrap sx={{ minWidth: 0 }}>{project.name}</Typography>
-               <Typography component="span" variant="caption" color={project.status === 'active' ? 'text.secondary' : 'error.main'} sx={{ ml: 'auto', pl: 2 }}>
-                 {project.status === 'deactivated' ? 'Deactivated' : project.status === 'suspended' ? 'Suspended' : planLabel(project)}
+               <Typography component="span" variant="caption" color={project.status === 'suspended' ? 'error.main' : 'text.secondary'} sx={{ ml: 'auto', pl: 2 }}>
+                 {project.status === 'suspended' ? 'Suspended' : planLabel(project)}
                </Typography>
             </MenuItem>
           ))}
@@ -338,10 +328,5 @@ function formatNotificationCount(count: number): string {
   if (count > 999) return '999+';
   if (count > 99) return '99+';
   return String(count);
-}
-
-function formatShortDate(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'later' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date);
 }
 

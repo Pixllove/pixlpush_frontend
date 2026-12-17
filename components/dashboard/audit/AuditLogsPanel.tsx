@@ -34,6 +34,7 @@ import AuditDatePicker from './AuditDatePicker';
 import SidePanel from '../SidePanel';
 import { describeViewerTimezone, formatUserLocalDateTime } from '@/lib/timezone';
 import { useTranslation } from '@/components/i18n/LanguageProvider';
+import { availableProjects } from '@/lib/projects/availability';
 
 export const CATEGORY_LABEL: Record<AuditCategory, string> = {
   team: 'Team & access',
@@ -200,7 +201,7 @@ export default function AuditLogsPanel() {
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(4, minmax(0, 1fr)) auto' }, gap: 1.2, alignItems: 'center' }}>
           <TextField size="small" select label={t('dashboard.auditLogs.project')} value={filters.projectId ?? ''} onChange={(e) => setFilters((f) => ({ ...f, projectId: e.target.value || undefined }))} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
             <MenuItem value="">{t('dashboard.auditLogs.allProjects')}</MenuItem>
-            {options.data?.projects.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+            {availableProjects(options.data?.projects).map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
           </TextField>
           <TextField size="small" select label={t('dashboard.auditLogs.user')} value={filters.actorAccountId ?? ''} onChange={(e) => setFilters((f) => ({ ...f, actorAccountId: e.target.value || undefined }))} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
             <MenuItem value="">{t('dashboard.auditLogs.allUsers')}</MenuItem>

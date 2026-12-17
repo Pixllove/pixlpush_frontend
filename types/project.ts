@@ -2,7 +2,7 @@
 export type ProjectRole =
   "owner" | "admin" | "developer" | "analyst" | "read_only" | "billing";
 
-export type ProjectStatus = "active" | "suspended" | "deactivated";
+export type ProjectStatus = "active" | "suspended" | "deactivated" | "deleted";
 
 export type ProjectEnvironment = "development" | "staging" | "production";
 
@@ -241,7 +241,7 @@ export interface AuditLogPage {
 }
 
 export interface AuditLogFilters {
-  projects: { id: string; name: string }[];
+  projects: { id: string; name: string; status?: ProjectStatus }[];
   actors: { id: string; name: string | null; email: string }[];
   categories: AuditCategory[];
   actions: string[];

@@ -5,12 +5,14 @@ import { projectApi, projectKeys } from '@/lib/projects/api';
 import { isPermanentAuthError } from '@/lib/auth/client';
 import type { ApiError } from '@/types/auth';
 import type { Project, ProjectDetail, UpdateProjectInput } from '@/types/project';
+import { availableProjects } from '@/lib/projects/availability';
 
 /** Projects the signed-in Account belongs to. Drives the selector. */
 export function useProjects() {
   return useQuery<Project[], ApiError>({
     queryKey: projectKeys.list(),
     queryFn: projectApi.list,
+    select: availableProjects,
     // A 401/403 will not start succeeding on retry.
     retry: (count, error) => !isPermanentAuthError(error) && count < 2,
     // Platform admins can suspend a Project outside this browser session. Fetch
