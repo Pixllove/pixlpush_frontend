@@ -159,6 +159,11 @@ describe('BillingSection', () => {
     expect(within(users!).getByText('7 additional users')).toBeInTheDocument();
     expect(within(events!).getByText('250,000 additional Events')).toBeInTheDocument();
     expect(within(emails!).getByText('1,000 additional emails')).toBeInTheDocument();
+    expect([...document.querySelectorAll('.additional-usage-card')].map((card) => card.textContent?.match(/Additional (?:users|emails|Events)/)?.[0])).toEqual([
+      'Additional users',
+      'Additional emails',
+      'Additional Events',
+    ]);
     expect(screen.getByText('Events')).toBeInTheDocument();
   });
 

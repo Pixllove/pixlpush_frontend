@@ -394,8 +394,8 @@ export function BillingSection() {
   };
   const additionalUsageRows = [
     { key: "users" as const, countLabel: "dashboard.billing.additionalUsersCount", label: t("dashboard.billing.additionalUsers"), price: additionalUsagePricing.users, unit: "users", icon: PeopleAltRounded, color: "#f0445d" },
-    { key: "events" as const, countLabel: "dashboard.billing.additionalEventsCount", label: t("dashboard.billing.additionalEvents"), price: additionalUsagePricing.events, unit: "Events", icon: TimelineRounded, color: "#2f7de1" },
     { key: "emails" as const, countLabel: "dashboard.billing.additionalEmailsCount", label: t("dashboard.billing.additionalEmails"), price: additionalUsagePricing.emails, unit: "emails", icon: EmailRounded, color: "#db3291" },
+    { key: "events" as const, countLabel: "dashboard.billing.additionalEventsCount", label: t("dashboard.billing.additionalEvents"), price: additionalUsagePricing.events, unit: "Events", icon: TimelineRounded, color: "#2f7de1" },
   ];
   const detectedCreditCurrency = localPricing && localPricing.currency !== "usd" ? localPricing.currency : null;
   const preferredLocationCurrency = detectedCreditCurrency && creditCurrencies.includes(detectedCreditCurrency as BillingCurrency)
