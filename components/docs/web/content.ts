@@ -101,9 +101,12 @@ console.log(status.configured, status.pixlpushId, status.sessionId, status.queue
   updateUser: `await PixlPush.updateUser({ country: "PK", properties: { plan: "pro" } });`,
 
   reset: `// On logout: the next visitor on this browser starts as a new anonymous user.
-await PixlPush.reset();`,
+// Every reset() creates another anonymous user, so skip it when nobody is
+// logged in (logout handlers often run twice, e.g. after a 401).
+if (PixlPush.getStatus().externalUserId) await PixlPush.reset();`,
 
-  deleteUser: `// After your server deleted the account:
+  deleteUser: `// After your server deleted the account. It already resets this browser:
+// do not also call reset().
 await PixlPush.deleteUser();`,
 
   userHash: `// Server (Node). Never send the identity secret to the browser.
@@ -420,6 +423,7 @@ export const troubleshooting: Record<string, [string, string, string][]> = {
     ["SDK_KEY_INVALID", "The key is incomplete, revoked or deleted.", "Compare it with the active key in Project settings → SDK keys and use the copy button. Creating a new key revokes the current one everywhere."],
     ["SDK_KEY_INVALID after fixing the key", "The running page or build still has the old key.", "Restart the dev server (or rebuild and redeploy) and fully reload every open tab: a running SDK keeps its first key. Each developer’s .env file is separate."],
     ["A new user appears after logout", "reset() makes the browser a new anonymous visitor.", "Expected. The next login merges it into that person; it stays an anonymous visitor only if nobody logs in."],
+    ["More anonymous users than logouts (after pause, deletion or an expired session)", "reset() ran again while nobody was logged in (logout handlers firing twice, 401s) or right after deleteUser(); each call creates a new anonymous user.", "Call reset() only while getStatus().externalUserId is set, and never after deleteUser()."],
     ["User ID is not a cuid", "externalUserId is stored exactly as your app sends it.", "Only ids the SDK makes are cuids. Send one stable id per person and do not change it later: a changed id becomes a second user."],
     ["Account status or name is empty", "identify() did not send it.", "Pass accountStatus and name to identify() or updateUser()."],
     ["window is not defined (Next.js)", "The SDK was called at the top level of a server component.", "Import from @pixlpush/web/react or call PixlPush.init inside useEffect."],
@@ -566,6 +570,7 @@ ${fence("ts", code.debugConfig)}
 - The SDK initializes exactly once, on the client only; the production build and SSR pages work with no "window is not defined" errors.
 - /pixlpush-sw.js is served from the site root (not 404, not the app's HTML) and is refreshed by postinstall (or angular.json assets).
 - identify() runs after sign-in with the internal user id; reset() runs on sign-out.
+- reset() runs only while getStatus().externalUserId is set, and never after deleteUser(), so repeated logout handlers never create extra anonymous users.
 - The main conversion events are tracked through one typed helper; no page_viewed/page_left duplicates.
 - Account deletion calls deleteUser() after the server deleted the account.
 - requestPushPermission() is only reachable from a click (or PromptAfterLogin, if I asked for it); the button handles granted, denied, default and unsupported.

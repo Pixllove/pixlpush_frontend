@@ -62,8 +62,13 @@ debugPrint('queue: \${status.queueSize}');`,
   ),
 );
 
+// On logout. Every reset() creates another anonymous user, so skip it when
+// nobody is logged in (logout handlers often run twice, e.g. after a 401),
+// and never call it after deleteUser(), which already resets.
 // Await reset before another account signs in on the same device.
-await PixlPush.instance.reset();`,
+if (PixlPush.instance.getStatus().identified) {
+  await PixlPush.instance.reset();
+}`,
 
   updateUser: `await PixlPush.instance.updateUser(
   const UserUpdate(
@@ -275,6 +280,7 @@ Run flutter analyze and the existing tests, and fix anything you introduced.
 <acceptance_criteria>
 - configure() runs exactly once per launch, before runApp.
 - identify() runs after every sign-in; reset() is awaited on sign-out.
+- reset() runs only while getStatus().identified is true, and never after deleteUser(), so repeated logout handlers never create extra anonymous users.
 - The app's main conversion events are tracked.
 - flush() reports failed: 0, remaining: 0, and the QA user appears in PixlPush → Users.
 - No secrets, no sensitive properties, no unrelated changes.

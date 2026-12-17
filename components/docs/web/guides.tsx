@@ -254,7 +254,7 @@ export function Identity() {
     <Section id="profile" title="What the profile shows">
       <DataTable headers={["Your app", "Call", "Status", "Activity"]} rows={[
         ["Sign up / log in", "identify()", "Active", "Logged in (once per sign-in on a device; repeat calls log nothing)"],
-        ["Log out", "reset()", "Logged out (when no device is still signed in)", "Logged out"],
+        ["Log out", "reset(), only while getStatus().externalUserId is set", "Logged out (when no device is still signed in)", "Logged out"],
         ["Delete account", "deleteUser()", "Deleted (still listed; a later login restores it)", "Account deleted"],
       ]} />
       <Body>Don’t track <code>logged_in</code> or <code>logged_out</code> events yourself: the profile already has them. Use a stable <code>externalUserId</code> that is never reused, such as a cuid (<code>cmw4tzovh05ivbpm0nt3r26vp</code>); every id the SDK makes itself is one.</Body>

@@ -233,15 +233,15 @@ export function Identity({ base }: FlutterGuideProps) {
       <Body>Use properties for segmentation fields that are not event-specific. Keep values small, useful and free of passwords, tokens and payment data.</Body>
     </Section>
     <Section id="reset" title="Reset on logout">
-      <CodeBlock code="await PixlPush.instance.reset();" language="Dart" filename="lib/auth/logout.dart" />
+      <CodeBlock code={"if (PixlPush.instance.getStatus().identified) {\n  await PixlPush.instance.reset();\n}"} language="Dart" filename="lib/auth/logout.dart" />
       <Callout tone="warning" title="Await reset before the next login">Reset deactivates the previous push association and creates a new anonymous install identity. Await it before identifying a different account on the same device.</Callout>
     </Section>
     <Section id="delete" title="Account deletion">
       <CodeBlock code="await PixlPush.instance.deleteUser();" language="Dart" filename="lib/auth/delete_account.dart" />
-      <Body>Call it after your server deleted the account. PixlPush keeps the history but unlinks every device and stops push and email; the profile shows Deleted (still listed); logging in again with the same id restores the profile and its history. This install then starts over anonymous, as after <code>reset()</code>. Use a stable <code>externalUserId</code> that is never reused, such as a cuid.</Body>
+      <Body>Call it after your server deleted the account. PixlPush keeps the history but unlinks every device and stops push and email; the profile shows Deleted (still listed); logging in again with the same id restores the profile and its history. This install then starts over anonymous, as after <code>reset()</code>, so do not call <code>reset()</code> afterwards: every <code>reset()</code> creates another anonymous user. Guard logout handlers that can run again (pause or delete, then 401s) with <code>getStatus().identified</code>. Use a stable <code>externalUserId</code> that is never reused, such as a cuid.</Body>
       <DataTable headers={["Your app", "Call", "Profile"]} rows={[
         ["Sign up / log in", "identify()", "Active · “Logged in” (once per sign-in on a device)"],
-        ["Log out", "reset()", "Logged out (when no device is still signed in) · “Logged out”"],
+        ["Log out", "reset(), only while getStatus().identified", "Logged out (when no device is still signed in) · “Logged out”"],
         ["Delete account", "deleteUser()", "Deleted · “Account deleted”"],
       ]} />
     </Section>
@@ -399,6 +399,7 @@ const troubleshooting: Record<string, [string, string, string][]> = {
   ],
   events: [
     ["Events do not appear", "Offline, analytics consent is false, or the key is invalid.", "Inspect getStatus(), subscribe to errors and call flush()."],
+    ["Extra anonymous users after logout, pause or account deletion", "reset() ran again while nobody was logged in, or right after deleteUser(); each call creates a new anonymous user.", "Call reset() only while getStatus().identified is true, and never after deleteUser()."],
     ["Queue never empties", "The backend is unreachable or a transient retry is in progress.", "Restore connectivity, wait for backoff or call flush() again."],
     ["Events repeat", "The same action is tracked more than once by the UI.", "Track in the action handler and provide a stable event ID for retries."],
   ],
