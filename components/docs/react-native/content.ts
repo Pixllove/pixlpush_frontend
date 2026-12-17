@@ -510,7 +510,9 @@ Step 0 — Inspect, then plan. Before editing, report in a short list:
 - Expo (app.json / app.config.*) or bare React Native, and the RN version
 - package manager (from the lockfile)
 - app entry point (App.tsx or expo-router root layout)
-- where sign-in and sign-out happen
+- where sign-in and sign-out happen, and how auth state is held (Redux/RTK listeners, Context, Zustand, React Query, expo-router auth guards): hook PixlPush into that one place, not into each screen
+- every way a user becomes known: new sign-up, sign-in of an existing account, a restored session on app start, a token refresh. Which response field shows the profile is complete, and whether the sign-in response returns it for returning users
+- whether PixlPush, Firebase messaging, expo-notifications handlers or permission prompts already exist (update them; never add a second one)
 - whether a privacy/consent prompt exists
 - the files you intend to create or change
 Then proceed.
