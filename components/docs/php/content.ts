@@ -301,7 +301,7 @@ export const configOptions = [
   ["apiBaseUrl", "string", "PixlPush API", "Only for a local backend, e.g. http://localhost:4000."],
   ["onError", "callable", "—", "Receives every PixlPushException."],
   ["strict", "bool", "false", "Throw PixlPushException instead of reporting to onError."],
-  ["debug", "bool", "false", "error_log every request and failure."],
+  ["debug", "bool", "false", "error_log every request (by path only, never the API address) and failure."],
 ];
 
 /** Where each PHP stack sends the queue. */

@@ -97,6 +97,7 @@ Before writing identify(), read this project's user model and the sign-in, sign-
 
 <source_of_truth>
 - Full documentation: ${docs} (this prompt: ${DOCS_ORIGIN}/ai-prompts/${platformId}.md).
+- Never hardcode, print, log or document the PixlPush API address in the app, its config, README or comments. The SDK resolves it itself; its logs show request paths only (POST /sdk/v1/events).
 - If the installed package's README, CHANGELOG or type definitions differ from this prompt (a newer release), follow the installed package and say so under Open questions.
 </source_of_truth>`;
 }

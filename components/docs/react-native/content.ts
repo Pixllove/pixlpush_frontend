@@ -408,7 +408,7 @@ export const configOptions: [string, string, string, string][] = [
   ["environment", '"development" | "staging" | "production"', '"production"', "Stored on every event and identity update."],
   ["appName", "string", "—", "Name of the app embedding the SDK."],
   ["appVersion", "string", "native app version", "Read from expo-application when available."],
-  ["enableLogging", "boolean", "false", "Logs queue, retry and suppression details to the console."],
+  ["enableLogging", "boolean", "false", "Logs queue, retry and suppression details to the console. Requests are logged by path only (e.g. POST /sdk/v1/events), never the API address."],
   ["defaultTimeoutMs", "number", "10000", "Per-request network timeout."],
   ["autoFlushIntervalMs", "number", "15000", "Queue flush timer; 0 disables the timer (foreground/background flushes still run)."],
   ["maxQueueSize", "number", "1000", "When full, the oldest event or open is dropped; identity and reset items are kept."],
