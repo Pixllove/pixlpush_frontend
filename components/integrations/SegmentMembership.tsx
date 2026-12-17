@@ -187,11 +187,8 @@ export function membershipIssues(membership?: Membership, selectedType?: Segment
   }
   const issues: string[] = [];
   if (segmentType === "purchase" && !membership.products.length) issues.push("Choose at least one product.");
-  // Entry and exit events are optional; a source is only needed for chosen events.
-  if (segmentType === "purchase") {
-    const unknown = [...membership.signals, ...(membership.exitSignals ?? [])].filter((signal) => !SIGNAL.has(signal));
-    if (unknown.length) issues.push(`Unknown event or state: ${unknown.join(", ")}.`);
-  }
+  // Purchase: (any selected product) AND (any selected entry event), from the chosen source. Exit events are optional.
+  if (segmentType === "purchase" && !membership.signals.length) issues.push("Choose at least one entry event.");
   return [...new Set(issues)];
 }
 
