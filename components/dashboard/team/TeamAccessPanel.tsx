@@ -315,13 +315,6 @@ export default function TeamAccessPanel() {
         </Card>
       )}
 
-      <Card className="saas-card">
-        <Typography variant="h3">{t('dashboard.team.projectRoles')}</Typography>
-        <Typography color="text.secondary" fontSize="var(--fs-12)">
-          {t('dashboard.team.projectRolesDescription')}
-        </Typography>
-      </Card>
-
       {inviteOpen && (
         <InviteDialog
           projectId={projectId}
