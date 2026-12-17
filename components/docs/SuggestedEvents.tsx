@@ -5,7 +5,7 @@ import { Body, Callout, DataTable, List, Section } from "./DocsPrimitives";
 // event that starts a journey has a matching event that ends it.
 export const suggestedEvents: [name: string, when: string, journey: string][] = [
   ["registration_started", "Right after identify(), when the signed-in user starts sign-up (their profile is not finished yet). Never before identify(), never for a returning user who already finished. Send it once per user: eventId registration_started_<userId>.", "Moves the user from User identified to Registration started: nudge users who do not finish."],
-  ["signed_up", "An account is created.", "Starts a welcome / onboarding journey; ends the Registration started segment."],
+  ["signed_up", "Registration is finished, together with registration_completed. Never send it with registration_started: it ends that segment.", "Starts a welcome / onboarding journey; ends the Registration started segment."],
   ["registration_completed", "The last sign-up step succeeds (profile complete), and once for a returning user whose profile is already complete. Send it once per user: eventId registration_completed_<userId>.", "Moves the user to Registration completed; ends the Registration started segment."],
   ["onboarding_completed", "The user finishes your setup flow.", "Goal of the onboarding journey: users who send it leave."],
   ["feature_used", "A key feature is used (property: feature).", "Branch an Events step: nudge users who never tried it."],
@@ -29,10 +29,11 @@ export const suggestedEvents: [name: string, when: string, journey: string][] = 
 export const registrationFlow: string[] = [
   "SDK starts: call identify() as soon as the user is known (after login/sign-up, and on app start for a restored session). PixlPush records user_identified, so the user is in User identified.",
   "Sign-up begins: right after that identify(), if the user still has to finish registration, track registration_started. The user moves to Registration started.",
-  "Sign-up finishes: when the last registration step succeeds, track registration_completed (signed_up too, if an account was created). The user moves to Registration completed.",
+  "Sign-up finishes: when the last registration step succeeds, track registration_completed (and signed_up). The user moves to Registration completed. Never track signed_up at the start of sign-up: it is an exit event of Registration started.",
   "Returning users: when sign-in returns a user whose profile is already complete (they registered before PixlPush was added, or reinstalled the app), track registration_completed right after identify(). Without it, users who registered before the integration stay in User identified forever, because their sign-up step never runs again.",
   "Send each registration event once per user with a stable eventId built from the user ID, e.g. registration_completed_<userId>. PixlPush drops an event whose eventId it already has, so re-logins, reinstalls and cleared app data never move a user back into an earlier segment (out of Paywall drop-off, say), while existing users are still backfilled once. Never use a random or timestamp-based id for these.",
-  "Decide \"profile complete\" from a field the sign-in response itself returns for every user (for example a stored onboarding level or profileCompletedAt), not from a field only the profile endpoint returns; otherwise a returning user looks unfinished and gets registration_started.",
+  "Decide \"profile complete\" from a field the sign-in response itself returns for every user (for example a stored onboarding level or profileCompletedAt), not from a field only the profile endpoint returns; otherwise a returning user looks unfinished and gets registration_started. \"Complete\" means every required onboarding field is saved, not just the first one.",
+  "Track registration events only from the sign-in response (registration_started, or registration_completed for a returning user) and from the last registration step. Never from a profile refetch (app start, profile screen, after a purchase): it can run in the middle of onboarding, when a half-filled profile looks finished, and registration_completed would land before registration_started and the user would end up back in Registration started.",
   "Do not track registration_started before identify(): it would belong to an anonymous profile and the user would stay in User identified. Do not pass a custom source option on these events.",
 ];
 
