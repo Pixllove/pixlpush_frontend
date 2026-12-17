@@ -132,7 +132,7 @@ export default function ContactSalesForm() {
                 </Box>
                 <TextField label="How can we help?" value={values.description} onChange={update('description')} required fullWidth multiline minRows={6} sx={{ mt: 2 }} placeholder="Tell us about your audience, monthly volume, integrations, or enterprise requirements." />
 
-                <Box sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }} aria-hidden="true">
+                <Box sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }} aria-hidden="true">
                   <TextField tabIndex={-1} label="Website" value={values.website} onChange={update('website')} autoComplete="off" />
                 </Box>
                 <Button type="submit" variant="contained" size="large" disabled={submitting} endIcon={<ArrowForwardRounded />} sx={{ mt: 2.5, minHeight: 50, px: 3, borderRadius: 1.25, textTransform: 'none' }}>{submitting ? 'Sending…' : 'Submit inquiry'}</Button>

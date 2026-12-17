@@ -34,10 +34,10 @@ import AuditDatePicker from './AuditDatePicker';
 import SidePanel from '../SidePanel';
 import { describeViewerTimezone, formatUserLocalDateTime } from '@/lib/timezone';
 import { useTranslation } from '@/components/i18n/LanguageProvider';
-import { availableProjects } from '@/lib/projects/availability';
+import { useActiveProject } from '@/hooks/projects/use-active-project';
 
 export const CATEGORY_LABEL: Record<AuditCategory, string> = {
-  team: 'Team & access',
+  team: 'Team Logs',
   project: 'Project',
   settings: 'Settings',
   integration: 'Integrations',
@@ -149,10 +149,11 @@ export function EventBadge({ action }: { action: string }) {
   );
 }
 
-/** Who did what, where and when, across the projects you manage. */
+/** Who did what and when in the active project. */
 
 export default function AuditLogsPanel() {
   const { t } = useTranslation();
+  const projectId = useActiveProject().active?.id;
   const [search, setSearch] = useState('');
   // What the server was last asked for: set once the user pauses typing.
   const [term, setTerm] = useState('');
@@ -171,13 +172,14 @@ export default function AuditLogsPanel() {
     ...(dates.to ? { to: new Date(`${dates.to}T23:59:59.999`).toISOString() } : {}),
   };
   const feed = useInfiniteQuery({
-    queryKey: ['audit-logs', query],
-    queryFn: ({ pageParam }) => auditApi.list({ ...query, limit: AUDIT_PAGE_SIZE, cursor: pageParam }),
+    queryKey: ['audit-logs', projectId, query],
+    queryFn: ({ pageParam }) => auditApi.project(projectId!, { ...query, limit: AUDIT_PAGE_SIZE, cursor: pageParam }),
+    enabled: Boolean(projectId),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
-  const filtered = Boolean(filters.projectId || filters.actorAccountId || search.trim() || dates.from || dates.to || category !== 'all');
+  const filtered = Boolean(filters.actorAccountId || search.trim() || dates.from || dates.to || category !== 'all');
 
   const clear = () => {
     setSearch('');
@@ -198,11 +200,7 @@ export default function AuditLogsPanel() {
           <SearchField value={search} onChange={setSearch} onSearch={setTerm} placeholder={t('dashboard.auditLogs.searchPlaceholder')} aria-label={t('dashboard.auditLogs.searchAria')} sx={{ flex: 1, minWidth: 240 }} />
         </Stack>
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(4, minmax(0, 1fr)) auto' }, gap: 1.2, alignItems: 'center' }}>
-          <TextField size="small" select label={t('dashboard.auditLogs.project')} value={filters.projectId ?? ''} onChange={(e) => setFilters((f) => ({ ...f, projectId: e.target.value || undefined }))} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
-            <MenuItem value="">{t('dashboard.auditLogs.allProjects')}</MenuItem>
-            {availableProjects(options.data?.projects).map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
-          </TextField>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(3, minmax(0, 1fr)) auto' }, gap: 1.2, alignItems: 'center' }}>
           <TextField size="small" select label={t('dashboard.auditLogs.user')} value={filters.actorAccountId ?? ''} onChange={(e) => setFilters((f) => ({ ...f, actorAccountId: e.target.value || undefined }))} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
             <MenuItem value="">{t('dashboard.auditLogs.allUsers')}</MenuItem>
             {options.data?.actors.map((a) => <MenuItem key={a.id} value={a.id}>{a.name ?? a.email}</MenuItem>)}

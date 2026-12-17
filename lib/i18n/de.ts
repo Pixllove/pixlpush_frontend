@@ -924,7 +924,7 @@ const de = {
       description: 'Wer hat was in welchem Projekt und wann getan.',
       activityType: 'Aktivitätstyp',
       all: 'Alle',
-      categories: { team: 'Team & Zugriff', project: 'Projekt', settings: 'Einstellungen', integration: 'Integrationen', workspace: 'Arbeitsbereich', auth: 'Anmeldung & Sicherheit' },
+      categories: { team: 'Team-Protokolle', project: 'Projekt', settings: 'Einstellungen', integration: 'Integrationen', workspace: 'Arbeitsbereich', auth: 'Anmeldung & Sicherheit' },
       searchPlaceholder: 'Aktivität, Nutzer oder Projekt suchen', searchAria: 'Suchen', project: 'Projekt', allProjects: 'Alle Projekte', user: 'Nutzer', allUsers: 'Alle Nutzer', from: 'Von', to: 'Bis', clearFilters: 'Filter löschen', retry: 'Erneut versuchen',
       dateTime: 'Datum & Uhrzeit', activity: 'Aktivität', category: 'Kategorie', details: 'Details', loading: 'Audit-Protokolle werden geladen', noActivity: 'Keine Aktivität gefunden', chooseDate: 'Datum für {{label}} auswählen', dateCalendar: 'Kalender für {{label}}', previousMonth: 'Vorheriger Monat', nextMonth: 'Nächster Monat', clearDate: 'Löschen', today: 'Heute',
       noActivityFiltered: 'Keine Aktivität entspricht diesen Filtern. Lösche sie oben, um alles anzuzeigen.', noActivityDescription: 'Änderungen in Projekten, die du besitzt oder verwaltest, sowie deine eigenen Anmeldungen werden hier angezeigt.',
