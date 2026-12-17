@@ -153,7 +153,10 @@ export function EventBadge({ action }: { action: string }) {
 
 export default function AuditLogsPanel() {
   const { t } = useTranslation();
-  const projectId = useActiveProject().active?.id;
+  const { active } = useActiveProject();
+  const projectId = active?.id;
+  // Audit logs are for owners and admins (the API refuses other roles).
+  const canView = active?.role === 'owner' || active?.role === 'admin';
   const [search, setSearch] = useState('');
   // What the server was last asked for: set once the user pauses typing.
   const [term, setTerm] = useState('');
@@ -174,7 +177,7 @@ export default function AuditLogsPanel() {
   const feed = useInfiniteQuery({
     queryKey: ['audit-logs', projectId, query],
     queryFn: ({ pageParam }) => auditApi.project(projectId!, { ...query, limit: AUDIT_PAGE_SIZE, cursor: pageParam }),
-    enabled: Boolean(projectId),
+    enabled: Boolean(projectId) && canView,
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });
@@ -188,6 +191,8 @@ export default function AuditLogsPanel() {
     setFilters({});
     setDates({ from: '', to: '' });
   };
+
+  if (active && !canView) return <Alert severity="info">{t('dashboard.auditLogs.ownersOnly')}</Alert>;
 
   return (
     <Stack gap={2}>

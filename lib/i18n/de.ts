@@ -922,6 +922,7 @@ const de = {
     auditLogs: {
       title: 'Audit-Protokolle',
       description: 'Wer hat was in welchem Projekt und wann getan.',
+      ownersOnly: 'Nur Eigentümer und Administratoren dieses Projekts können die Audit-Protokolle sehen.',
       activityType: 'Aktivitätstyp',
       all: 'Alle',
       categories: { team: 'Team-Protokolle', project: 'Projekt', settings: 'Einstellungen', integration: 'Integrationen', workspace: 'Arbeitsbereich', auth: 'Anmeldung & Sicherheit' },

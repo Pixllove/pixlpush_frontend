@@ -1010,6 +1010,7 @@ const en = {
     auditLogs: {
       title: 'Audit Logs',
       description: 'Who did what, in which project, and when.',
+      ownersOnly: 'Only owners and admins of this project can view its audit logs.',
       activityType: 'Activity type',
       all: 'All',
       categories: { team: 'Team Logs', project: 'Project', settings: 'Settings', integration: 'Integrations', workspace: 'Workspace', auth: 'Sign-in & security' },
