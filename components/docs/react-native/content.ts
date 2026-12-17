@@ -104,8 +104,17 @@ export async function onSignedIn(user: AppUser) {
 }
 
 export async function onSignedOut() {
+  // reset() creates a new anonymous user every time. Logout handlers often run
+  // more than once (sign-out, then 401s from in-flight requests), and
+  // deleteUser() already resets, so only reset while a user is identified.
+  if (!PixlPush.getStatus().identified) return;
   // Await before another account can sign in on this device.
   await PixlPush.reset();
+}
+
+export async function onAccountDeleted() {
+  // After your server deleted the account. Do not also call reset().
+  await PixlPush.deleteUser();
 }`,
 
   updateUser: `await PixlPush.updateUser({
@@ -576,6 +585,7 @@ Run the type checker and linter the project already uses and fix anything you in
 <acceptance_criteria>
 - configure() runs exactly once per app launch; errors are logged in dev and never block the UI.
 - identify() runs after every sign-in; reset() is awaited on sign-out.
+- reset() runs only while PixlPush.getStatus().identified is true, so repeated logout handlers (pause, delete, 401s) never create extra anonymous users; account deletion calls deleteUser() and no reset().
 - At least the app's main conversion events are tracked.
 - Verification prints failed: 0, remaining: 0, and qa-user-001 appears in PixlPush → Users with an integration_verified event.
 - No secrets, no sensitive properties, no unrelated changes.

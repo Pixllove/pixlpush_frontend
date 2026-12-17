@@ -119,6 +119,7 @@ const troubleshooting: Record<string, [string, string, string][]> = {
     ["New user on every launch", "AsyncStorage missing (a warning is logged).", "Install it and rebuild."],
     ["Anonymous events not on the user", "identify() never ran, or ran with a different ID than other devices.", "Call identify() after login with your stable ID."],
     ["Previous user’s data on a new account", "reset() not awaited at logout.", "Await reset() before the next login."],
+    ["Extra anonymous users after logout, pause or account deletion", "reset() ran more than once (logout fired again by 401s or a failed profile load) or after deleteUser(); each call creates a new anonymous user.", "Call reset() only while PixlPush.getStatus().identified is true, and never after deleteUser()."],
     ["ANONYMOUS_ID_CONFLICT (409)", "The same app storage was used with keys from two different projects.", "Clear the app’s data (or reinstall) when switching projects."],
   ],
   push: [

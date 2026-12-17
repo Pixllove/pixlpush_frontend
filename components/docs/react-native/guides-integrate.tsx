@@ -50,10 +50,10 @@ export function Identity({ base }: GuideProps) {
     </Section>
     <Section id="delete" title="Account deletion">
       <CodeBlock code={"// After your server deleted the account:\nawait PixlPush.deleteUser();"} />
-      <Body>PixlPush keeps the history but unlinks every device and stops push and email; the profile shows Deleted. Logging in again with the same id restores the profile and its history; an identify queued before the deletion is ignored. The request proves itself with the <code>userHash</code> from <code>identify()</code>, or with this install being signed in as the user. This install then starts over as a new anonymous user, as after <code>reset()</code>.</Body>
+      <Body>PixlPush keeps the history but unlinks every device and stops push and email; the profile shows Deleted. Logging in again with the same id restores the profile and its history; an identify queued before the deletion is ignored. The request proves itself with the <code>userHash</code> from <code>identify()</code>, or with this install being signed in as the user. This install then starts over as a new anonymous user, as after <code>reset()</code>, so do not call <code>reset()</code> afterwards: every <code>reset()</code> creates another anonymous user. If your logout handler can run again (pause or delete, then 401s from in-flight requests), guard it with <code>PixlPush.getStatus().identified</code>.</Body>
       <DataTable code={false} headers={["Your app", "Call", "Profile"]} rows={[
         ["Sign up / log in", "identify()", "Active · “Logged in” (once per sign-in on a device)"],
-        ["Log out", "reset()", "Logged out (when no device is still signed in) · “Logged out”"],
+        ["Log out", "reset(), only while getStatus().identified", "Logged out (when no device is still signed in) · “Logged out”"],
         ["Delete account", "deleteUser()", "Deleted · “Account deleted”"],
       ]} />
     </Section>
