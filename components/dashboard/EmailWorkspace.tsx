@@ -116,6 +116,7 @@ import DeliverabilityCheck from "./DeliverabilityCheck";
 import { analyzeEmail, blocksSending, fromBackend } from "@/lib/deliverability";
 import { emailApi } from "@/lib/projects/api";
 import type { EmailCampaign, EmailTemplate } from "@/lib/projects/api";
+import { finalizeReusableEmailConversion } from "@/lib/projects/email-conversion";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import SearchField from "./SearchField";
 import { emailLanguageName, useEmailText } from "./emailI18n";
@@ -943,9 +944,17 @@ export default function EmailWorkspace() {
     }
   };
   const save = (item: EmailItem, message: string) => {
+    const convertedDraftId =
+      active?.kind === "drafts" &&
+      item.kind === "templates" &&
+      active.id !== item.id
+        ? active.id
+        : null;
     setItems((current) => [
       item,
-      ...current.filter((entry) => entry.id !== item.id),
+      ...current.filter(
+        (entry) => entry.id !== item.id && entry.id !== convertedDraftId,
+      ),
     ]);
     setTab(item.kind);
     setView("list");
@@ -3123,6 +3132,13 @@ function DragEditor({
         fallbackLanguage,
       };
       const isExisting = Boolean(item?.id && !item.id.startsWith("email-"));
+      const convertingDraft = Boolean(
+        destination === "templates" &&
+          isExisting &&
+          item?.kind === "drafts" &&
+          item.id,
+      );
+      const draftId = convertingDraft ? item?.id : undefined;
       const saved =
         destination === "templates"
           ? templateMode === "update" && isExisting && item?.kind === "templates"
@@ -3137,6 +3153,9 @@ function DragEditor({
                 content,
               })
             : await emailApi.campaigns.create(projectId, { name, content });
+      if (draftId) {
+        await finalizeReusableEmailConversion(projectId, draftId, saved.id);
+      }
       // The save went through, so a discarded image the old version was still holding on to can go now.
       // The server keeps a file another saved email still shows; a failed delete only leaves an unused file behind.
       const stillUsed = new Set(blocks.map((block) => block.imageSrc));

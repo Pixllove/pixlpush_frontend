@@ -7,6 +7,7 @@ import EmailTranslationPanel from "./EmailTranslationPanel";
 import EmailLanguageSettings from "./EmailLanguageSettings";
 import TemplateSaveDialog from "./TemplateSaveDialog";
 import { emailApi } from "@/lib/projects/api";
+import { finalizeReusableEmailConversion } from "@/lib/projects/email-conversion";
 import { analyticsErrorCategory, trackEditorAction } from '@/lib/analytics/events';
 import { emailLanguageName, useEmailText } from "./emailI18n";
 
@@ -524,10 +525,17 @@ export default function SimpleEmailEditor({
       const isExisting = Boolean(item?.id && !item.id.startsWith("email-"));
       let savedId = id;
       if (destination === "templates") {
+        const convertingDraft = Boolean(
+          isExisting && item?.kind === "drafts" && item.id,
+        );
+        const draftId = convertingDraft ? item?.id : undefined;
         const saved = templateMode === "update" && isExisting && item?.kind === "templates"
           ? await emailApi.templates.update(projectId, item.id, { name, subject: sourceVersion.subject, html: sourceVersion.html, sourceLanguage, editor: "simple", translations: canonicalTranslations, fallbackLanguage })
           : await emailApi.templates.create(projectId, { name, subject: sourceVersion.subject, html: sourceVersion.html, sourceLanguage, editor: "simple", translations: canonicalTranslations, fallbackLanguage });
         savedId = saved.id;
+        if (draftId) {
+          await finalizeReusableEmailConversion(projectId, draftId, saved.id);
+        }
       } else {
         const campaign = isExisting && item?.kind === "drafts"
           ? await emailApi.campaigns.update(projectId, item.id, { name, content: { subject: sourceVersion.subject, html: sourceVersion.html, sourceLanguage, translations: canonicalTranslations, fallbackLanguage } })
