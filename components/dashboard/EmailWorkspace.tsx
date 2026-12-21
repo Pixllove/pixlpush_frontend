@@ -881,11 +881,16 @@ export default function EmailWorkspace() {
     placeholders.current = Math.min(Math.max(visible.length, 2), 10);
   const tabCounts = sentQuery.data?.tabCounts;
   const start = (nextKind: "drafts" | "templates") => {
+    setToast(null);
     setKind(nextKind);
     setActive(null);
     setView("choice");
   };
   const open = async (item: EmailItem) => {
+    // A list-action toast belongs to the list action that created it. Do not
+    // carry it into a newly opened editor or show it again when the editor is
+    // later discarded.
+    setToast(null);
     setKind(item.kind === "templates" ? "templates" : "drafts");
     setEditor(item.editor);
     setActive(item);
@@ -1041,6 +1046,9 @@ export default function EmailWorkspace() {
     }
   };
   const discardEditor = () => {
+    // Discarding an editor is not a delete action. Clear any old list toast so
+    // a previous "deleted successfully" message cannot reappear here.
+    setToast(null);
     if (active?.id.startsWith("email-")) {
       setItems((current) => current.filter((entry) => entry.id !== active.id));
     }
