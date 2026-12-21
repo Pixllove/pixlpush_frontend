@@ -231,7 +231,7 @@ describe('journey builder', () => {
     expect(await screen.findByText('Lifecycle segment: New users')).toBeInTheDocument();
     // cards say what is sent and carry the backend's counts
     expect(await screen.findByText(/Title: Hi there\s+Body: Come back today/)).toBeInTheDocument();
-    expect(screen.getByText(/Subject: Welcome aboard/)).toBeInTheDocument();
+    expect(screen.getByText(/Subject: Welcome aboard/)).not.toHaveTextContent('Body:');
     const counter = (card: string, label: string) => within(screen.getByText(card).closest('.journey-flow-block') as HTMLElement).getByText(label).querySelector('b')!.textContent;
     expect([counter('Entrance Trigger', 'Users entered'), counter('Entrance Trigger', 'Unreachable users')]).toEqual(['52', '6']);
     expect([counter('wait', 'Waiting'), counter('wait', 'Completed'), counter('wait', 'Exited early')]).toEqual(['7', '21', '4']);

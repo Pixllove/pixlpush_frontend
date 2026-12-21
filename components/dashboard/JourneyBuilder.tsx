@@ -604,15 +604,7 @@ export default function JourneyBuilder() {
         ? `${german ? "Erfasstes Ereignis" : "Tracked event"}: ${settings[block.id].event}`
         : block.description
       : conditionValues[block.id]?.[0] || block.description;
-  const readableEmailBody = (template: Option) =>
-    String(template.text || template.html || "")
-      .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<\/p\s*>/gi, "\n\n")
-      .replace(/<li\s*>/gi, "• ")
-      .replace(/<[^>]+>/g, "")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
-  /** A message card says what will be sent: the push title/body or the complete reusable email. */
+  /** A message card says what will be sent: the push title/body or the email name/subject. */
   const describe = (block: Block): Block => {
     if (block.type === "ab_test") {
       const max = abMaxVariants(settings[block.id]);
@@ -644,7 +636,7 @@ export default function JourneyBuilder() {
       description:
         block.type === "notification" || block.type === "web_notification"
           ? `${german ? "Titel" : "Title"}: ${template.title ?? template.name}\n${german ? "Text" : "Body"}: ${template.body ?? ""}`
-          : `${german ? "Wiederverwendbare E-Mail" : "Reusable email"}: ${template.name}\n${german ? "Betreff" : "Subject"}: ${settings[block.id]?.subject || template.subject || template.name}\n${german ? "Text" : "Body"}:\n${readableEmailBody(template) || (german ? "Noch kein E-Mail-Text hinzugefügt." : "No email body added yet.")}`,
+          : `${german ? "Wiederverwendbare E-Mail" : "Reusable email"}: ${template.name}\n${german ? "Betreff" : "Subject"}: ${settings[block.id]?.subject || template.subject || template.name}`,
     };
   };
   return (
