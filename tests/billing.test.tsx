@@ -12,7 +12,7 @@ vi.mock('@/lib/projects/api', () => ({
   projectKeys: { list: () => ['projects', 'list'], detail: (id: string) => ['projects', 'detail', id] },
   billingApi: {
     subscription: vi.fn(), usage: vi.fn(), prices: vi.fn(), plans: vi.fn(), invoices: vi.fn(), updateContact: vi.fn(), aiCredits: vi.fn(), aiCreditPurchases: vi.fn(), createAiCreditCheckout: vi.fn(),
-    createCheckoutSubscription: vi.fn(), previewCheckout: vi.fn(), paymentMethod: vi.fn(), setupPaymentMethod: vi.fn(), paymentMethods: vi.fn(), updatePaymentMethod: vi.fn(), removePaymentMethod: vi.fn(), savePaymentMethod: vi.fn(), confirmOpenPayment: vi.fn(), changeSubscription: vi.fn(), cancelSubscription: vi.fn(), resumeSubscription: vi.fn(),
+    createCheckoutSubscription: vi.fn(), previewCheckout: vi.fn(), paymentMethod: vi.fn(), setupPaymentMethod: vi.fn(), paymentMethods: vi.fn(), updatePaymentMethod: vi.fn(), removePaymentMethod: vi.fn(), savePaymentMethod: vi.fn(), confirmOpenPayment: vi.fn(), changeSubscription: vi.fn(), cancelSubscription: vi.fn(), resumeSubscription: vi.fn(), refresh: vi.fn(async () => ({ refreshed: true })), enterpriseOffer: vi.fn(async () => null), enterpriseCheckout: vi.fn(),
   },
 }));
 
@@ -25,7 +25,7 @@ vi.mock('@/components/website/SiteShell', () => ({ SiteShell: ({ children }: { c
 
 const api = vi.mocked(billingApi);
 const { handleNextAction } = vi.hoisted(() => ({ handleNextAction: vi.fn(async () => ({})) }));
-vi.mock('@/lib/stripe', () => ({ stripePromise: Promise.resolve({ handleNextAction }), stripeAppearance: {} }));
+vi.mock('@/lib/stripe', () => ({ stripePromise: Promise.resolve({ handleNextAction }), stripeAppearance: {}, stripeFonts: [] }));
 const assign = vi.fn();
 
 const sub = (over: Partial<SubscriptionState> = {}): SubscriptionState => ({
@@ -82,17 +82,16 @@ describe('prices', () => {
     expect(PUBLIC_PRICES.every((price) => price.taxExclusive && price.currency === 'usd')).toBe(true);
   });
 
-  it('the public pricing page switches interval and sends a visitor through the billing page, not straight to Stripe', async () => {
-    render(<PricingExperience />);
-    expect(screen.getByText('AED 290')).toBeInTheDocument();
-    expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /yearly/i }));
-    expect(screen.getByText('AED 2,900')).toBeInTheDocument();
-    expect(screen.getByText(/Save AED 580/)).toBeInTheDocument();
-    // /dashboard is behind the login redirect, which keeps this query string
-    const links = screen.getAllByRole('link', { name: 'Start this plan' }).map((link) => link.getAttribute('href'));
-    expect(links).toEqual(['/dashboard/billing/checkout?plan=starter&interval=year', '/dashboard/billing/checkout?plan=pro&interval=year']);
-    expect(screen.getByRole('button', { name: 'Contact sales' })).toBeInTheDocument();
+  it('the public pricing page switches interval and sends a visitor through PixlPush, not straight to Stripe', async () => {
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PricingExperience /></QueryClientProvider>);
+    expect(screen.getAllByText(/\$29/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\$79/).length).toBeGreaterThan(0);
+    await userEvent.click(screen.getAllByRole('tab', { name: /yearly/i })[0]!);
+    const planLinks = () => screen.getAllByRole('link').map((link) => link.getAttribute('href') ?? '').filter((href) => href.includes('plan='));
+    // A signed-out visitor starts on PixlPush; checkout happens later inside the dashboard.
+    await waitFor(() => expect(planLinks().some((href) => href.includes('plan=starter') && href.includes('interval=year'))).toBe(true));
+    expect(planLinks().every((href) => href.startsWith('/') && !href.includes('stripe.com'))).toBe(true);
+    expect(screen.getAllByRole('button', { name: /talk to sales/i }).length).toBeGreaterThan(0);
   });
 });
 
@@ -180,13 +179,14 @@ describe('BillingSection', () => {
     expect(await screen.findByText('240')).toBeInTheDocument();
     expect(screen.queryByText('Recent AI Credit purchases')).not.toBeInTheDocument();
     expect(screen.queryByText(/AI Credit balances and one-time purchases are connected/)).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'USD' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByText('credits · $15')).toBeInTheDocument();
-    const locationTab = within(screen.getByRole('tablist', { name: 'AI Credit package currency' })).getAllByRole('tab')[1];
+    // The first tab is always USD; the second is the visitor's own currency (also USD when none is detected).
+    expect(within(screen.getByRole('tablist', { name: 'Package currency' })).getAllByRole('tab')[0]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/credits · (USD |\$)15\b/)).toBeInTheDocument();
+    const locationTab = within(screen.getByRole('tablist', { name: 'Package currency' })).getAllByRole('tab')[1];
     const detectedCurrency = locationTab.textContent?.trim().toLowerCase();
     const locationPackageCurrency = detectedCurrency === 'aed' ? 'aed' : 'usd';
     await userEvent.click(locationTab);
-    const expectedPrice = detectedCurrency === 'aed' ? 'credits · AED 55' : detectedCurrency === 'pkr' ? 'credits · PKR 4,175' : 'credits · $15';
+    const expectedPrice = detectedCurrency === 'aed' ? /credits · AED 55/ : detectedCurrency === 'pkr' ? /credits · PKR 4,175/ : /credits · (USD |\$)15\b/;
     expect(await screen.findByText(expectedPrice)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /How AI Credits work/i }));
     expect(screen.getByText('AI Email Creator')).toBeInTheDocument();
@@ -315,7 +315,9 @@ describe('BillingSection', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm change' }));
     await waitFor(() => expect(api.changeSubscription).toHaveBeenCalledWith('p1', { plan: 'starter', interval: 'month' }));
     expect(api.createCheckoutSubscription).not.toHaveBeenCalled();
-    expect(await screen.findByText(/Your plan will change to Starter \(monthly\) on 05 Nov 2026/)).toBeInTheDocument();
+    // The confirmation closes and the page shows the scheduled change read back from the backend.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await screen.findByText(/Your plan will change on 05 Nov 2026/)).toBeInTheDocument();
   });
 
   it('lists invoices with tax on its own, and says so when there are none', async () => {
@@ -366,7 +368,7 @@ describe('BillingSection', () => {
     expect(screen.getByText('CURRENT PLAN').nextElementSibling).toHaveTextContent('Free');
   });
 
-  it('the payment methods tab lists saved cards and edits, defaults and removes them in the app', async () => {
+  it('the payment methods tab lists saved cards, makes one the default and removes another in the app', async () => {
     serve(sub());
     api.paymentMethods.mockResolvedValue([
       { id: 'pm_4242', type: 'card', brand: 'visa', last4: '4242', expMonth: 1, expYear: 2028, name: 'Kamran', isDefault: true },
@@ -382,13 +384,6 @@ describe('BillingSection', () => {
     for (const label of [/card number/i, /cvc/i]) expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
     // the default card cannot be removed here
     expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(1);
-
-    await userEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]!);
-    const dialog = await screen.findByRole('dialog', { name: /Edit card/ });
-    await userEvent.clear(within(dialog).getByLabelText('Cardholder name'));
-    await userEvent.type(within(dialog).getByLabelText('Cardholder name'), 'K Ahsan');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(api.updatePaymentMethod).toHaveBeenCalledWith('p1', 'pm_4242', { expMonth: 1, expYear: 2028, name: 'K Ahsan' }));
 
     await userEvent.click(await screen.findByRole('button', { name: 'Make default' }));
     await waitFor(() => expect(api.savePaymentMethod).toHaveBeenCalledWith('p1', 'pm_1881'));

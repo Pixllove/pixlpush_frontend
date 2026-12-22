@@ -22,7 +22,7 @@ vi.mock('@stripe/react-stripe-js', async () => {
   };
 });
 vi.mock('@/lib/projects/api', () => ({
-  billingApi: { prices: vi.fn(), subscription: vi.fn(), previewCheckout: vi.fn(), createCheckoutSubscription: vi.fn() },
+  billingApi: { prices: vi.fn(), subscription: vi.fn(), previewCheckout: vi.fn(), createCheckoutSubscription: vi.fn(), paymentMethods: vi.fn() },
 }));
 let role = 'owner';
 vi.mock('@/hooks/projects/use-active-project', () => ({ useActiveProject: () => ({ active: { id: 'p1', role } }) }));
@@ -73,6 +73,37 @@ describe('in-app checkout', () => {
     expect(api.createCheckoutSubscription).toHaveBeenCalledTimes(1);
     expect(api.createCheckoutSubscription.mock.calls[0]![1]).not.toHaveProperty('price');
     expect(stripe.confirmPayment).toHaveBeenCalledWith(expect.objectContaining({ clientSecret: 'pi_secret', redirect: 'if_required' }));
+  });
+
+  it('offers the saved card with the address filled in, and pays with that card without the card form', async () => {
+    api.subscription.mockResolvedValue({
+      subscription: { plan: 'free', status: 'canceled', stripeStatus: null, hasBillingAccount: true } as never,
+      billingContact: { email: 'a@b.c', name: 'Acme GmbH', addressLine1: 'Main St 1', postalCode: '10115', country: 'DE' },
+    });
+    api.paymentMethods.mockResolvedValue([{ id: 'pm_4242', type: 'card', brand: 'visa', last4: '4242', expMonth: 1, expYear: 2028, name: null, isDefault: true }]);
+    await renderCheckout();
+    expect(await screen.findByText('Visa •••• 4242')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Visa/ })).toBeChecked();
+    expect(screen.getByPlaceholderText('e.g. Acme Trading LLC')).toHaveValue('Acme GmbH');
+    await userEvent.click(await screen.findByRole('button', { name: 'Pay USD 345.10' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard/billing?checkout=success'));
+    expect(elements.submit).not.toHaveBeenCalled();
+    expect(stripe.confirmPayment).toHaveBeenCalledWith(expect.objectContaining({ clientSecret: 'pi_secret', confirmParams: expect.objectContaining({ payment_method: 'pm_4242' }) }));
+    expect(stripe.confirmPayment.mock.calls[0]![0]).not.toHaveProperty('elements');
+  });
+
+  it('"Use a different card" goes back to the Stripe card form', async () => {
+    api.subscription.mockResolvedValue({
+      subscription: { plan: 'free', status: 'canceled', stripeStatus: null, hasBillingAccount: true } as never,
+      billingContact: { email: 'a@b.c', name: 'Acme GmbH', addressLine1: 'Main St 1', postalCode: '10115', country: 'DE' },
+    });
+    api.paymentMethods.mockResolvedValue([{ id: 'pm_4242', type: 'card', brand: 'visa', last4: '4242', expMonth: 1, expYear: 2028, name: null, isDefault: true }]);
+    await renderCheckout();
+    await userEvent.click(await screen.findByRole('radio', { name: 'Use a different card' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Pay USD 345.10' }));
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    expect(elements.submit).toHaveBeenCalled();
+    expect(stripe.confirmPayment).toHaveBeenCalledWith(expect.objectContaining({ elements }));
   });
 
   it('a declined card shows Stripe\'s message and can be retried', async () => {

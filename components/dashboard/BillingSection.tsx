@@ -531,34 +531,58 @@ export function BillingSection() {
       {tab === "overview" && !overviewLoading && (
         <Stack gap={2.5}>
           {checkoutBanner && <Alert severity={checkoutBanner.severity} sx={{ borderRadius: 2 }}>{checkoutBanner.text}</Alert>}
-          {enterpriseOffer && (
-            <Card variant="outlined" sx={{ borderRadius: 2, borderColor: "#e27b4f", p: 2.5 }}>
-              <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" gap={2}>
-                <Box>
-                  <Typography fontSize="var(--fs-12)" fontWeight={600} sx={{ color: "#e27b4f", textTransform: "uppercase", letterSpacing: ".06em" }}>{enterpriseOffer.status === "active" ? t("dashboard.billing.enterprisePlan") : t("dashboard.billing.enterpriseOffer")}</Typography>
-                  <Typography fontSize="var(--fs-20)" fontWeight={600} sx={{ mt: .5 }}>{enterpriseOffer.name}</Typography>
-                  <Typography fontSize="var(--fs-13)" color="text.secondary" sx={{ mt: .5 }}>
-                    {Object.entries(enterpriseOffer.features).filter(([, value]) => value.enabled).map(([key, value]) => `${value.enabled && !value.unlimited ? `${number(value.limit)} ` : ""}${t(`dashboard.billing.enterpriseFeatures.${key}`)}`).join(" · ")}
-                  </Typography>
-                </Box>
-                <Stack gap={1} alignItems={{ xs: "stretch", md: "flex-end" }}>
-                  {enterpriseOffer.prices.filter((price) => price.currency === "usd").map((price) => (
-                    <Typography key={price.interval} fontSize="var(--fs-14)" fontWeight={600}>{formatMoney(Math.round(Number(price.amount) * 100), price.currency)} / {price.interval === "year" ? t("dashboard.billing.yearly").toLowerCase() : t("dashboard.billing.monthly").toLowerCase()}</Typography>
-                  ))}
-                  {enterpriseOffer.status === "awaiting_payment" && canManage && (
-                    <Stack direction="row" gap={1}>
-                      {(["month", "year"] as const).filter((value) => enterpriseOffer.prices.some((price) => price.interval === value && price.payable)).map((value) => (
-                        <Button key={value} variant={value === "month" ? "contained" : "outlined"} disabled={enterpriseCheckout.isPending} onClick={() => enterpriseOffer.payUrl?.startsWith(`${window.location.origin}/`) ? window.location.assign(enterpriseOffer.payUrl) : enterpriseCheckout.mutate(value)} sx={{ textTransform: "none", whiteSpace: "nowrap" }}>
-                          {enterpriseCheckout.isPending && enterpriseCheckout.variables === value ? t("dashboard.billing.opening") : t("dashboard.billing.payNow")}
-                        </Button>
-                      ))}
-                    </Stack>
-                  )}
-                  {enterpriseOffer.status === "active" && <Chip label={t("dashboard.billing.active")} color="success" size="small" />}
+          {enterpriseOffer && (() => {
+            const active = enterpriseOffer.status === "active";
+            const prices = enterpriseOffer.prices.filter((price) => price.currency === "usd");
+            const features = Object.entries(enterpriseOffer.features).filter(([, value]) => value.enabled).map(([key, value]) => {
+              const label = t(`dashboard.billing.enterpriseFeatures.${key}`);
+              return { key, label: label.charAt(0).toUpperCase() + label.slice(1), value: value.enabled && !value.unlimited ? number(value.limit) : null };
+            });
+            return (
+              <Card variant="outlined" sx={{ borderRadius: 2, borderColor: active ? "#d9ccef" : "#f0c3ae", p: { xs: 2, md: 2.5 } }}>
+                <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} gap={2}>
+                  <Stack direction="row" gap={1.5} alignItems="center" sx={{ minWidth: 0 }}>
+                    <Box sx={{ width: 44, height: 44, flexShrink: 0, borderRadius: 1.5, display: "grid", placeItems: "center", bgcolor: active ? "#f1ebfb" : "#fdf0e9", color: active ? "#5517B8" : "#d0643a" }}>
+                      <ShieldRounded />
+                    </Box>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
+                        <Typography fontSize="var(--fs-18)" fontWeight={600}>{enterpriseOffer.name}</Typography>
+                        <Chip size="small" label={active ? t("dashboard.billing.active") : t("dashboard.billing.enterpriseOffer")} sx={{ fontWeight: 600, bgcolor: active ? "#e6f6ef" : "#fdf0e9", color: active ? "#18865f" : "#c25a30" }} />
+                      </Stack>
+                      <Typography fontSize="var(--fs-12)" color="text.secondary">{active ? t("dashboard.billing.enterprisePlan") : t("dashboard.billing.enterpriseOffer")}</Typography>
+                    </Box>
+                  </Stack>
+                  <Stack direction="row" gap={2} alignItems="center" justifyContent={{ xs: "space-between", sm: "flex-end" }}>
+                    {prices.map((price) => (
+                      <Typography key={price.interval} sx={{ whiteSpace: "nowrap" }} fontSize="var(--fs-20)" fontWeight={600}>
+                        {formatMoney(Math.round(Number(price.amount) * 100), price.currency)}
+                        <Typography component="span" fontSize="var(--fs-13)" color="text.secondary" fontWeight={400}> / {price.interval}</Typography>
+                      </Typography>
+                    ))}
+                    {!active && canManage && (["month", "year"] as const).filter((value) => enterpriseOffer.prices.some((price) => price.interval === value && price.payable)).slice(0, 1).map((value) => (
+                      <Button key={value} variant="contained" disabled={enterpriseCheckout.isPending} onClick={() => enterpriseOffer.payUrl?.startsWith(`${window.location.origin}/`) ? window.location.assign(enterpriseOffer.payUrl) : enterpriseCheckout.mutate(value)} sx={{ textTransform: "none", whiteSpace: "nowrap", borderRadius: 1.25 }}>
+                        {enterpriseCheckout.isPending ? t("dashboard.billing.opening") : t("dashboard.billing.payNow")}
+                      </Button>
+                    ))}
+                  </Stack>
                 </Stack>
-              </Stack>
-            </Card>
-          )}
+                {features.length > 0 && (
+                  <>
+                    <Divider sx={{ my: 2 }} />
+                    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, columnGap: 2, rowGap: 1 }}>
+                      {features.map((feature) => (
+                        <Stack key={feature.key} direction="row" gap={0.75} alignItems="center" sx={{ minWidth: 0 }}>
+                          <CheckCircleRounded sx={{ fontSize: 16, color: "#5517B8", flexShrink: 0 }} />
+                          <Typography fontSize="var(--fs-13)" noWrap>{feature.value ? `${feature.value} ` : ""}{feature.label}</Typography>
+                        </Stack>
+                      ))}
+                    </Box>
+                  </>
+                )}
+              </Card>
+            );
+          })()}
           {canManage && state.message && rawState.label !== "Active" && (
             <Alert
               severity={state.tone}
@@ -630,9 +654,16 @@ export function BillingSection() {
               </Stack>
               {canManage && (
                 <Stack gap={1} sx={{ mt: 2.25 }}>
-                  <Button variant="outlined" fullWidth onClick={scrollToPlans} sx={{ borderRadius: 1.25, textTransform: "none" }}>
-                    {subscribed ? t("dashboard.billing.changePlanOrInterval") : t("dashboard.billing.viewPlanOptions")}
-                  </Button>
+                  {/* Enterprise has no plan list on this page: changes go through PixlPush. */}
+                  {currentPlan === "enterprise" ? (
+                    <Button variant="outlined" fullWidth href="/contact-sales" sx={{ borderRadius: 1.25, textTransform: "none" }}>
+                      {t("dashboard.billing.contactSales")}
+                    </Button>
+                  ) : (
+                    <Button variant="outlined" fullWidth onClick={scrollToPlans} sx={{ borderRadius: 1.25, textTransform: "none" }}>
+                      {subscribed ? t("dashboard.billing.changePlanOrInterval") : t("dashboard.billing.viewPlanOptions")}
+                    </Button>
+                  )}
                   {canCancel && subscribed && (subscription?.cancelAtPeriodEnd ? (
                     <Button fullWidth disabled={Boolean(busy)} onClick={() => run("resume", () => billingApi.resumeSubscription(projectId!), t("dashboard.billing.subscriptionResumed"))} sx={{ textTransform: "none" }}>
                       {busy === "resume" ? t("dashboard.billing.resuming") : t("dashboard.billing.resumeSubscription")}
