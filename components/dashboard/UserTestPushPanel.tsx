@@ -12,20 +12,34 @@ import DeepLinkManager from "./DeepLinkManager";
  * Sends one test push to this user. Uses the same server calls as the composer's test: the message is saved as a
  * template only for the send and removed right after, so tests never fill the template list.
  */
-export default function UserTestPushPanel({ open, onClose, projectId, userId, userLabel, german, onSent }: {
+export type TestPushValues = { userId: string; title: string; body: string; deepLink: string | null };
+
+export default function UserTestPushPanel({ open, onClose, projectId, userId, userLabel, german, onSent, initial, onSend }: {
   open: boolean;
   onClose: () => void;
   projectId: string;
-  /** The app's own user id (or the internal id when the app sent none). */
-  userId: string;
-  userLabel: string;
+  /** The app's own user id (or the internal id when the app sent none). Left out: the admin types it. */
+  userId?: string;
+  userLabel?: string;
   german: boolean;
   onSent: (message: string) => void;
+  /** Filled in each time the panel opens (the push composer passes its message). */
+  initial?: { title: string; body: string; deepLink: string };
+  /** Replaces the default send; returns the message to show. */
+  onSend?: (values: TestPushValues) => Promise<string>;
 }) {
   const t = (en: string, de: string) => (german ? de : en);
+  const [recipient, setRecipient] = useState(userId ?? "");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [deepLink, setDeepLink] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    if (userId) setRecipient(userId);
+    if (initial) { setTitle(initial.title); setBody(initial.body); setDeepLink(initial.deepLink); }
+    // Only when the panel opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   const queryClient = useQueryClient();
   // Delete straight from the dropdown, as in the push composer.
   const removeLink = useMutation({
@@ -49,30 +63,33 @@ export default function UserTestPushPanel({ open, onClose, projectId, userId, us
   });
   const send = useMutation({
     mutationFn: async () => {
+      const link = (deepLinks.data ?? []).some((l) => l.url === deepLink) ? deepLink : null;
+      if (onSend) return onSend({ userId: recipient.trim(), title: title.trim(), body: body.trim(), deepLink: link });
       const template = await pushApi.templates.create(projectId, {
         name: `${title.trim()} · test`,
         title: title.trim(),
         body: body.trim(),
-        deepLink: (deepLinks.data ?? []).some((l) => l.url === deepLink) ? deepLink : null,
+        deepLink: link,
         imageUrl: null,
         data: {},
         category: "push_notification",
       });
       try {
-        return await pushApi.templates.test(projectId, template.id, userId);
+        const result = await pushApi.templates.test(projectId, template.id, recipient.trim());
+        return result.delivered > 0
+          ? t("Test notification delivered.", "Testbenachrichtigung zugestellt.")
+          : t("The test notification could not be delivered.", "Die Testbenachrichtigung konnte nicht zugestellt werden.");
       } finally {
         await pushApi.templates.delete(projectId, template.id).catch(() => undefined);
       }
     },
-    onSuccess: (result) => {
-      onSent(result.delivered > 0
-        ? t("Test notification delivered.", "Testbenachrichtigung zugestellt.")
-        : t("The test notification could not be delivered.", "Die Testbenachrichtigung konnte nicht zugestellt werden."));
+    onSuccess: (message) => {
+      onSent(message);
       setTitle(""); setBody(""); setDeepLink("");
       onClose();
     },
   });
-  const ready = title.trim().length > 0 && body.trim().length > 0;
+  const ready = recipient.trim().length > 0 && title.trim().length > 0 && body.trim().length > 0;
   const saved = deepLinks.data ?? [];
   const shown = searchTerm ? found.data ?? [] : saved;
   const chosen = saved.find((l) => l.url === deepLink);
@@ -88,7 +105,7 @@ export default function UserTestPushPanel({ open, onClose, projectId, userId, us
       open={open}
       onClose={onClose}
       eyebrow={t("Test notification", "Testbenachrichtigung")}
-      title={userLabel}
+      title={userLabel ?? t("Send test notification", "Testbenachrichtigung senden")}
       width={{ xs: "100%", md: 980, lg: 1120 }}
       footer={(
         <Stack direction="row" gap={1} justifyContent="flex-end">
@@ -103,9 +120,20 @@ export default function UserTestPushPanel({ open, onClose, projectId, userId, us
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0,1fr)", md: "minmax(0,1fr) minmax(0,1.1fr)" }, gridTemplateRows: { md: "minmax(0,1fr)" }, gap: { xs: 3, md: 4 }, flex: { md: 1 }, minHeight: { md: 0 } }}>
         <Stack gap={2} sx={{ minWidth: 0, minHeight: 0, overflowY: { md: "auto" }, pt: { md: 1 } }}>
           <Typography color="text.secondary" fontSize="var(--fs-13)">
-            {t("Sent to this user's devices that allow push notifications.", "Wird an die Geräte dieses Nutzers mit erlaubten Push-Benachrichtigungen gesendet.")}
+            {userId
+              ? t("Sent to this user's devices that allow push notifications.", "Wird an die Geräte dieses Nutzers mit erlaubten Push-Benachrichtigungen gesendet.")
+              : t("Enter the user ID your app uses. The test goes to that user's devices that allow push notifications.", "Gib die Nutzer-ID deiner App ein. Der Test geht an die Geräte dieses Nutzers mit erlaubten Push-Benachrichtigungen.")}
           </Typography>
-          <TextField label={t("User ID", "Nutzer-ID")} value={userId} InputProps={{ readOnly: true }} fullWidth />
+          <TextField
+            label={t("User ID", "Nutzer-ID")}
+            value={recipient}
+            onChange={(e) => setRecipient(e.target.value)}
+            InputProps={{ readOnly: Boolean(userId) }}
+            placeholder={userId ? undefined : "customer_123"}
+            required={!userId}
+            autoFocus={!userId}
+            fullWidth
+          />
           <TextField label={t("Title", "Titel")} value={title} onChange={(e) => setTitle(e.target.value)} inputProps={{ maxLength: 120 }} required fullWidth />
           <TextField label={t("Message", "Nachricht")} value={body} onChange={(e) => setBody(e.target.value)} inputProps={{ maxLength: 500 }} required multiline minRows={3} fullWidth />
           <TextField

@@ -65,6 +65,7 @@ import { useActiveProject } from "@/hooks/projects/use-active-project";
 import { useFirebaseSettings } from "@/hooks/projects/use-project-settings";
 import { Toast } from "@/components/auth/AuthFeedback";
 import DeleteConfirmDialog from "@/components/dashboard/DeleteConfirmDialog";
+import UserTestPushPanel, { type TestPushValues } from "./UserTestPushPanel";
 import { analyticsErrorCategory, trackEditorAction, trackNamedWebsiteEvent, trackWebsiteEvent } from '@/lib/analytics/events';
 import { useTranslation } from "@/components/i18n/LanguageProvider";
 import { pushLanguageLabel, pushText } from "@/components/dashboard/pushI18n";
@@ -236,7 +237,6 @@ export default function PushComposer({
   const [translationNotice, setTranslationNotice] = useState("");
   const [toast, setToast] = useState<{ message: string; severity: "success" | "error" } | null>(null);
   const [deepLinkDeleteTarget, setDeepLinkDeleteTarget] = useState<{ id: string; url: string } | null>(null);
-  const [testUserId, setTestUserId] = useState("");
   const [error, setError] = useState("");
   const selectedChannels: PushDeliveryChannel[] = [];
   if (ios || android) selectedChannels.push("mobile");
@@ -582,32 +582,34 @@ export default function PushComposer({
     },
   });
   const testMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (values: TestPushValues) => {
       if (!active?.id)
         throw new Error(pt("Select a project before sending a test."));
-      if (!testUserId.trim())
-        throw new Error(pt("Enter an end-user ID for the test device."));
       if (selectedChannels.length === 0)
         throw new Error(pt("Select at least one delivery platform before sending a test."));
       const template = await pushApi.templates.create(active.id, {
         name: `${name || pt("Test notification")} · test`,
-        title,
-        body: message,
-        deepLink: deepLink || null,
+        title: values.title,
+        body: values.body,
+        deepLink: values.deepLink,
         imageUrl: null,
         data: {},
         translations: Object.keys(sentTranslations).length ? sentTranslations : null,
         fallbackLanguage: languageCodes[effectiveFallback] ?? "en",
         category: "push_notification",
       });
-      return pushApi.templates.test(active.id, template.id, testUserId.trim(), selectedChannels);
+      try {
+        return pushTestResultMessage(await pushApi.templates.test(active.id, template.id, values.userId, selectedChannels), selectedChannels, german);
+      } finally {
+        await pushApi.templates.delete(active.id, template.id).catch(() => undefined);
+      }
     },
     onSuccess: (result) => {
       trackEditorAction('push', 'send_test_notification', 'succeeded', { channel: selectedChannels.join('_') || 'none' });
       trackWebsiteEvent('push_action_succeeded', { action: 'send_test_notification', channel: selectedChannels.join('_') || 'none' });
       trackNamedWebsiteEvent('push_test_notification_succeeded', { channel: selectedChannels.join('_') || 'none' });
       setTestOpen(false);
-      setNotice(pushTestResultMessage(result, selectedChannels, german));
+      setNotice(result);
     },
     onError: (cause: Error) => {
       const errorCategory = analyticsErrorCategory(cause);
@@ -1362,149 +1364,23 @@ export default function PushComposer({
         </Grid>
       </Grid>
 
-      <Dialog
+      <UserTestPushPanel
         open={testOpen}
         onClose={() => {
-          trackNamedWebsiteEvent('push_test_dialog_cancelled', { source: 'dialog' });
+          trackNamedWebsiteEvent('push_test_dialog_cancelled', { source: 'panel' });
           setTestOpen(false);
         }}
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle>
-          {pt("Send test notification")}
-          <IconButton
-            onClick={() => {
-              trackNamedWebsiteEvent('push_test_dialog_cancelled', { source: 'close_button' });
-              setTestOpen(false);
-            }}
-            sx={{ position: "absolute", right: 8, top: 8 }}
-          >
-            <CloseRounded />
-          </IconButton>
-        </DialogTitle>
-        <DialogContent>
-          <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mb: 1 }}>
-            {pt("The backend sends the test to an end user with an active push subscription.")}
-          </Typography>
-          <Stack gap={2} sx={{ pt: 1 }}>
-            <TextField
-              label={pt("End-user ID")}
-              placeholder="customer_123"
-              value={testUserId}
-              onChange={(event) => setTestUserId(event.target.value)}
-              onBlur={() => trackNamedWebsiteEvent('push_test_recipient_completed', { has_value: Boolean(testUserId.trim()) })}
-              fullWidth
-            />
-            <TextField
-              label={pt("Title")}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              onBlur={() => trackNamedWebsiteEvent('push_test_title_completed', { has_value: Boolean(title.trim()) })}
-              fullWidth
-            />
-            <TextField
-              label={pt("Message")}
-              value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              onBlur={() => trackNamedWebsiteEvent('push_test_message_completed', { has_value: Boolean(message.trim()) })}
-              multiline
-              minRows={3}
-              fullWidth
-            />
-            <TextField
-              fullWidth
-              select
-              label={pt("Deep link")}
-              value={deepLink}
-              onChange={(event) => {
-                trackNamedWebsiteEvent('push_test_deep_link_selected', { has_deep_link: Boolean(event.target.value) });
-                setDeepLink(event.target.value);
-              }}
-              InputLabelProps={{ shrink: true }}
-              SelectProps={{
-                displayEmpty: true,
-                renderValue: (value) =>
-                  typeof value === "string" && value ? (
-                    value
-                  ) : (
-                    <Typography color="text.secondary">
-                      {pt("Select a deeplink...")}
-                    </Typography>
-                  ),
-              }}
-            >
-              <MenuItem value="">{pt("Select a deeplink...")}</MenuItem>
-              {deepLinks.map((item) => (
-                <MenuItem
-                  key={`test-${item.id}`}
-                  value={item.url}
-                  sx={{ pr: 1 }}
-                >
-                  <Box
-                    sx={{
-                      flex: 1,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {item.url}
-                  </Box>
-                  <IconButton
-                    size="small"
-                    color="error"
-                    aria-label={`${pt("Delete")} ${item.url}`}
-                    onMouseDown={(event) => event.stopPropagation()}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      deleteDeepLink(item);
-                    }}
-                    sx={{ ml: 1 }}
-                  >
-                    <DeleteOutlineRounded fontSize="small" />
-                  </IconButton>
-                </MenuItem>
-              ))}
-              <Divider />
-              <MenuItem
-                component="div"
-                disableRipple
-                onClick={(event) => {
-                  event.stopPropagation();
-                  trackNamedWebsiteEvent('push_deep_link_dialog_opened', { source: 'test_dialog' });
-                  setDeepLinkDialogOpen(true);
-                }}
-                sx={{
-                  color: "primary.main",
-                  fontWeight: 500,
-                  justifyContent: "center",
-                }}
-              >
-                {pt("Create deeplink")}
-              </MenuItem>
-            </TextField>
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => {
-            trackNamedWebsiteEvent('push_test_dialog_cancelled', { source: 'cancel_button' });
-            setTestOpen(false);
-          }}>{german ? "Abbrechen" : "Cancel"}</Button>
-          <Button
-            variant="contained"
-            disabled={testMutation.isPending}
-            onClick={() => {
-              setError("");
-              trackNamedWebsiteEvent('push_test_notification_clicked', { channel: selectedChannels.join('_') || 'none' });
-              trackEditorAction('push', 'send_test_notification', 'started', { channel: selectedChannels.join('_') || 'none' });
-              testMutation.mutate();
-            }}
-          >
-            {testMutation.isPending ? pt("Sending…") : pt("Send test")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        projectId={active?.id ?? ""}
+        german={german}
+        initial={{ title, body: message, deepLink }}
+        onSend={(values) => {
+          setError("");
+          trackNamedWebsiteEvent('push_test_notification_clicked', { channel: selectedChannels.join('_') || 'none' });
+          trackEditorAction('push', 'send_test_notification', 'started', { channel: selectedChannels.join('_') || 'none' });
+          return testMutation.mutateAsync(values);
+        }}
+        onSent={() => undefined}
+      />
       <Dialog
         open={deepLinkDialogOpen}
         onClose={() => {

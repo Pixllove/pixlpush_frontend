@@ -1,12 +1,15 @@
 "use client";
 
-import { DeleteOutlineRounded, EditOutlined, LinkRounded, UploadFileRounded } from "@mui/icons-material";
-import { Alert, Box, Button, Checkbox, Collapse, IconButton, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import { CloudUploadOutlined, DeleteOutlineRounded, EditOutlined, FileDownloadOutlined, LinkRounded, UploadFileRounded } from "@mui/icons-material";
+import { Alert, Box, Button, Checkbox, Collapse, Divider, IconButton, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { pushApi, type PushDeepLink } from "@/lib/projects/api";
 import { parseDeepLinks } from "@/lib/deep-link-import";
+
+/** Shown as the paste example and offered as a download. */
+const SAMPLE = "Name,URL\nHome,myapp://home\nOpen chat,myapp://chat\nmyapp://profile\n";
 
 const box = { p: 2, border: "1px solid", borderColor: "divider", borderRadius: 2 } as const;
 
@@ -113,35 +116,66 @@ export default function DeepLinkManager({ projectId, german, onPick }: {
           )}
         </Stack>
         <Collapse in={importOpen} unmountOnExit>
-          <Stack gap={1.5}>
-            <TextField
-              multiline
-              minRows={4}
-              placeholder={"Name,URL\nHome,myapp://home\nOpen chat,myapp://chat\nmyapp://profile"}
-              value={pasted}
-              onChange={(e) => setPasted(e.target.value)}
-              helperText={t("One per line: a link, or a name, a comma and the link.", "Eine Zeile pro Link: nur der Link, oder Name, Komma, Link.")}
-              inputProps={{ spellCheck: false, style: { fontFamily: "ui-monospace, monospace", fontSize: 13 } }}
-              fullWidth
-            />
+          <Stack gap={2}>
             <Box
               role="button"
               tabIndex={0}
+              aria-label={t("Upload a file with deep links", "Datei mit Deeplinks hochladen")}
               onClick={() => fileInput.current?.click()}
-              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") fileInput.current?.click(); }}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.current?.click(); } }}
               onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
               onDragLeave={() => setDragging(false)}
               onDrop={(e) => { e.preventDefault(); setDragging(false); void readFile(e.dataTransfer.files[0]); }}
-              sx={{ p: 1.5, textAlign: "center", cursor: "pointer", borderRadius: 1.5, border: "2px dashed", borderColor: dragging ? "primary.main" : "divider", bgcolor: dragging ? "action.selected" : "background.paper" }}
+              sx={(theme) => ({
+                px: 2, py: 3, textAlign: "center", cursor: "pointer", borderRadius: 2, border: "2px dashed",
+                borderColor: dragging ? "primary.main" : alpha(theme.palette.primary.main, 0.3),
+                bgcolor: dragging ? alpha(theme.palette.primary.main, 0.08) : "background.paper",
+                transition: "border-color .15s, background-color .15s",
+                "&:hover, &:focus-visible": { borderColor: "primary.main", bgcolor: alpha(theme.palette.primary.main, 0.04), outline: "none" },
+              })}
             >
-              <Typography fontSize="var(--fs-13)" fontWeight={500}>
-                {importRows.isPending ? t("Importing…", "Wird importiert…") : t("Or drop a file here, or click to choose one", "Oder Datei hier ablegen bzw. klicken")}
+              <Box sx={(theme) => ({ width: 48, height: 48, mx: "auto", mb: 1.5, borderRadius: "50%", display: "grid", placeItems: "center", color: "primary.main", bgcolor: alpha(theme.palette.primary.main, 0.1) })}>
+                <CloudUploadOutlined />
+              </Box>
+              <Typography fontWeight={600} fontSize="var(--fs-14)">
+                {importRows.isPending ? t("Importing your links…", "Links werden importiert…") : dragging ? t("Drop the file to import it", "Datei loslassen zum Importieren") : t("Drag and drop your file here", "Datei hierher ziehen")}
+              </Typography>
+              <Typography color="text.secondary" fontSize="var(--fs-13)" sx={{ my: 1 }}>{t("or", "oder")}</Typography>
+              <Button variant="outlined" size="small" tabIndex={-1} disabled={importRows.isPending}>{t("Browse files", "Datei auswählen")}</Button>
+              <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mt: 1.5 }}>
+                {t(".txt or .csv · one link per line · up to 500 links", ".txt oder .csv · ein Link pro Zeile · bis zu 500 Links")}
               </Typography>
               <input ref={fileInput} type="file" accept=".txt,.csv,text/plain,text/csv" hidden onChange={(e) => { void readFile(e.target.files?.[0]); e.target.value = ""; }} />
             </Box>
-            <Stack direction="row" gap={1}>
-              <Button variant="contained" disabled={!pasted.trim() || importRows.isPending} onClick={() => importRows.mutate(pasted)}>{t("Add links", "Links hinzufügen")}</Button>
+            <Button
+              size="small"
+              startIcon={<FileDownloadOutlined />}
+              sx={{ alignSelf: "center" }}
+              onClick={() => {
+                const url = URL.createObjectURL(new Blob([SAMPLE], { type: "text/csv" }));
+                const a = Object.assign(document.createElement("a"), { href: url, download: "deep-links-sample.csv" });
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+            >
+              {t("Download a sample file", "Beispieldatei herunterladen")}
+            </Button>
+            <Divider>
+              <Typography color="text.secondary" fontSize="var(--fs-12)">{t("or paste your links", "oder Links einfügen")}</Typography>
+            </Divider>
+            <TextField
+              multiline
+              minRows={3}
+              placeholder={SAMPLE.trim()}
+              value={pasted}
+              onChange={(e) => setPasted(e.target.value)}
+              helperText={t("One per line: just the link, or a name, a comma and the link.", "Eine Zeile pro Link: nur der Link, oder Name, Komma, Link.")}
+              inputProps={{ spellCheck: false, style: { fontFamily: "ui-monospace, monospace", fontSize: 13 } }}
+              fullWidth
+            />
+            <Stack direction="row" gap={1} justifyContent="flex-end">
               <Button onClick={() => { setImportOpen(false); setPasted(""); }}>{t("Cancel", "Abbrechen")}</Button>
+              <Button variant="contained" disabled={!pasted.trim() || importRows.isPending} onClick={() => importRows.mutate(pasted)}>{t("Add links", "Links hinzufügen")}</Button>
             </Stack>
           </Stack>
         </Collapse>
