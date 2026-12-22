@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AudienceGroupSchemaField } from '@/types/project';
-import { audienceConditionLabel, audienceFieldTopic, audienceOptionLabel, audiencePickerFields, groupAudienceFields, isNotificationRecencyField, isRuleComplete, localizedAudienceLabel, notificationRecencyGermanSuffix, notificationRecencyPhrase, toBackendRules, withAppNotificationTokenField } from '@/components/dashboard/audienceGroupRules';
+import { audienceConditionLabel, audienceFieldTopic, audienceOptionDisplayLabel, audienceOptionLabel, audiencePickerFields, groupAudienceFields, isNotificationRecencyField, isRuleComplete, localizedAudienceLabel, notificationRecencyGermanSuffix, notificationRecencyPhrase, toBackendRules, withAppNotificationTokenField } from '@/components/dashboard/audienceGroupRules';
 
 const field = (key: string, label: string, category: string, topic?: string, options: string[] = []): AudienceGroupSchemaField => ({
   key,
@@ -128,5 +128,14 @@ describe('audience condition topics and serialization', () => {
   it('renders language option names while preserving their stored codes', () => {
     expect(audienceOptionLabel(field('language', 'App Language', 'device'), { key: 'en', label: 'en' })).toBe('English');
     expect(audienceOptionLabel(field('language', 'App Language', 'device'), { key: 'ur', label: 'ur' })).toBe('Urdu');
+  });
+
+  it('does not expose a saved backend option key before options resolve', () => {
+    const journey = field('journeyAutomation', 'Journey Automation', 'journey', 'automation_campaigns', ['journey-1']);
+    const options = [{ key: 'journey-1', label: 'test' }];
+
+    expect(audienceOptionDisplayLabel(journey, options, 'journey-1')).toBe('test');
+    expect(audienceOptionDisplayLabel(journey, options, 'deleted-or-still-loading-id')).toBe('');
+    expect(audienceOptionDisplayLabel(journey, undefined, 'journey-1')).toBe('');
   });
 });

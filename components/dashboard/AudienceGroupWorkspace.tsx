@@ -50,6 +50,7 @@ import {
   appNotificationTokenFieldLabel,
   audienceEmptyOptionReason,
   audienceConditionLabel,
+  audienceOptionDisplayLabel,
   audienceOptionLabel,
   audiencePickerFields,
   isNotificationRecencyField,
@@ -1104,7 +1105,23 @@ function ConditionRow({
       ) : (
         rule.operator &&
         !noValue &&
-        (optionBacked && !options?.length ? (
+        (!schema || !field || !condition ? (
+          <Select
+            size="small"
+            disabled
+            value=""
+            displayEmpty
+            inputProps={{
+              "aria-label": german
+                ? "Bedingungswert wird geladen"
+                : "Condition value loading",
+            }}
+          >
+            <MenuItem value="">
+              {german ? "Wert auswählen" : "Choose a value"}
+            </MenuItem>
+          </Select>
+        ) : optionBacked && !options?.length ? (
           <Stack sx={{ flex: 1, minWidth: 0 }}>
             <Select size="small" disabled value="" displayEmpty>
               <MenuItem value="">
@@ -1133,15 +1150,16 @@ function ConditionRow({
             }}
             renderValue={(selected) => {
               const values = Array.isArray(selected) ? selected : [selected];
-              return values
+              const labels = values
                 .map((value) =>
-                  localizedAudienceOption(
-                    options.find((option) => option.key === value)?.label ??
-                      value,
-                    german,
-                  ),
+                  audienceOptionDisplayLabel(field, options, value, german),
                 )
-                .join(", ");
+                .filter(Boolean);
+              return labels.length
+                ? labels.join(", ")
+                : german
+                  ? "Wert auswählen"
+                  : "Choose a value";
             }}
           >
             <MenuItem value="">

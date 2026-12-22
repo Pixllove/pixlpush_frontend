@@ -747,6 +747,21 @@ export function audienceOptionLabel(
   return display && display.toLowerCase() !== code ? display : option.label;
 }
 
+/**
+ * Resolve a saved option key to customer-facing text without ever exposing
+ * the backend key while the option list is still loading or incomplete.
+ */
+export function audienceOptionDisplayLabel(
+  field: AudienceGroupSchemaField | undefined,
+  options: Array<{ key: string; label: string }> | undefined,
+  value: unknown,
+  german = false,
+) {
+  const option = options?.find((item) => item.key === String(value));
+  if (!option) return "";
+  return localizedAudienceOption(audienceOptionLabel(field, option, german), german);
+}
+
 /** Fallback copy for older backends that do not yet return emptyReason. */
 export function audienceEmptyOptionReason(
   field: AudienceGroupSchemaField | undefined,
