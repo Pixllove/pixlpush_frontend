@@ -145,7 +145,8 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
           <Typography fontWeight={700} fontSize="var(--fs-15)">{timeText}</Typography>
           {running && eta != null && eta > 0 && <Box sx={{ px: 0.75, borderRadius: 999, border: "1px solid", borderColor: "divider", fontSize: "var(--fs-12)", color: "text.secondary" }}>{de ? "Schätzung" : "Approximate"}</Box>}
           {running && finishAt && <Typography variant="body2" color="text.secondary">{de ? "Fertig ca." : "Done around"} {formatUserDateTime(finishAt)}</Typography>}
-          {perMinute ? <Typography variant="body2" fontWeight={600} color="#5b21b6" sx={{ ml: { sm: "auto" } }}>{n(perMinute)} {de ? "Nutzer/Min." : "users/min"}</Typography> : null}
+          {/* Counts new users only: once every user is in, the catch-up updates existing ones, so it would read ~0. */}
+          {perMinute && remaining !== 0 ? <Typography variant="body2" fontWeight={600} color="#5b21b6" sx={{ ml: { sm: "auto" } }}>{n(perMinute)} {de ? "Nutzer/Min." : "users/min"}</Typography> : null}
         </Stack>
       )}
 
