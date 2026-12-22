@@ -1,10 +1,12 @@
 "use client";
 
-import { Alert, Button, Divider, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { DeleteOutlineRounded, SearchRounded, SendRounded } from "@mui/icons-material";
+import { Alert, Box, Button, IconButton, InputAdornment, ListSubheader, MenuItem, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { pushApi } from "@/lib/projects/api";
 import SidePanel from "./SidePanel";
+import DeepLinkManager from "./DeepLinkManager";
 
 /**
  * Sends one test push to this user. Uses the same server calls as the composer's test: the message is saved as a
@@ -24,21 +26,26 @@ export default function UserTestPushPanel({ open, onClose, projectId, userId, us
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [deepLink, setDeepLink] = useState("");
-  const [newLink, setNewLink] = useState<string | null>(null);
   const queryClient = useQueryClient();
+  // Delete straight from the dropdown, as in the push composer.
+  const removeLink = useMutation({
+    mutationFn: (id: string) => pushApi.deepLinks.deleteMany(projectId, [id]),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["projects", "push-deeplinks", projectId] }),
+  });
+  const [linkSearch, setLinkSearch] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  useEffect(() => { const id = setTimeout(() => setSearchTerm(linkSearch.trim()), 300); return () => clearTimeout(id); }, [linkSearch]);
   const deepLinks = useQuery({
     queryKey: ["projects", "push-deeplinks", projectId],
     queryFn: () => pushApi.deepLinks.list(projectId),
     enabled: open && Boolean(projectId),
   });
-  // Same API as the composer's "Create deeplink": saved for the project, then selected here.
-  const createLink = useMutation({
-    mutationFn: (url: string) => pushApi.deepLinks.create(projectId, url),
-    onSuccess: (created) => {
-      void queryClient.invalidateQueries({ queryKey: ["projects", "push-deeplinks", projectId] });
-      setDeepLink(created.url);
-      setNewLink(null);
-    },
+  // The server filters the list as the admin types; the full list above still decides what is selected.
+  const found = useQuery({
+    queryKey: ["projects", "push-deeplinks", projectId, "search", searchTerm],
+    queryFn: () => pushApi.deepLinks.list(projectId, searchTerm),
+    placeholderData: (previous) => previous,
+    enabled: open && Boolean(projectId && searchTerm),
   });
   const send = useMutation({
     mutationFn: async () => {
@@ -46,7 +53,7 @@ export default function UserTestPushPanel({ open, onClose, projectId, userId, us
         name: `${title.trim()} · test`,
         title: title.trim(),
         body: body.trim(),
-        deepLink: deepLink || null,
+        deepLink: (deepLinks.data ?? []).some((l) => l.url === deepLink) ? deepLink : null,
         imageUrl: null,
         data: {},
         category: "push_notification",
@@ -66,6 +73,15 @@ export default function UserTestPushPanel({ open, onClose, projectId, userId, us
     },
   });
   const ready = title.trim().length > 0 && body.trim().length > 0;
+  const saved = deepLinks.data ?? [];
+  const shown = searchTerm ? found.data ?? [] : saved;
+  const chosen = saved.find((l) => l.url === deepLink);
+  const linkRow = (name: string | null | undefined, url: string) => (
+    <Box sx={{ minWidth: 0, overflow: "hidden" }}>
+      <Typography fontSize="var(--fs-14)" fontWeight={name ? 600 : 400} noWrap>{name || url}</Typography>
+      {name && <Typography fontSize="var(--fs-12)" color="text.secondary" noWrap>{url}</Typography>}
+    </Box>
+  );
 
   return (
     <SidePanel
@@ -73,58 +89,79 @@ export default function UserTestPushPanel({ open, onClose, projectId, userId, us
       onClose={onClose}
       eyebrow={t("Test notification", "Testbenachrichtigung")}
       title={userLabel}
-      width={{ xs: "100%", sm: 560, md: 640 }}
+      width={{ xs: "100%", md: 980, lg: 1120 }}
       footer={(
         <Stack direction="row" gap={1} justifyContent="flex-end">
-          <Button onClick={onClose}>{t("Cancel", "Abbrechen")}</Button>
-          <Button variant="contained" disabled={!ready || send.isPending} onClick={() => send.mutate()}>
-            {send.isPending ? t("Sending…", "Wird gesendet…") : t("Send test", "Test senden")}
+          <Button variant="outlined" onClick={onClose}>{t("Cancel", "Abbrechen")}</Button>
+          <Button variant="contained" startIcon={<SendRounded />} disabled={!ready || send.isPending} onClick={() => send.mutate()}>
+            {send.isPending ? t("Sending…", "Wird gesendet…") : t("Send test notification", "Testbenachrichtigung senden")}
           </Button>
         </Stack>
       )}
     >
-      <Typography color="text.secondary" fontSize="var(--fs-13)">
-        {t("Sent to this user's devices that allow push notifications.", "Wird an die Geräte dieses Nutzers mit erlaubten Push-Benachrichtigungen gesendet.")}
-      </Typography>
-      <TextField label={t("User ID", "Nutzer-ID")} value={userId} InputProps={{ readOnly: true }} fullWidth />
-      <TextField label={t("Title", "Titel")} value={title} onChange={(e) => setTitle(e.target.value)} inputProps={{ maxLength: 120 }} required fullWidth />
-      <TextField label={t("Message", "Nachricht")} value={body} onChange={(e) => setBody(e.target.value)} inputProps={{ maxLength: 500 }} required multiline minRows={3} fullWidth />
-      <TextField
-        select
-        label={t("Deep link", "Deep Link")}
-        value={deepLink}
-        onChange={(e) => { if (e.target.value === "__new") setNewLink(""); else setDeepLink(e.target.value); }}
-        fullWidth
-        SelectProps={{ displayEmpty: true }}
-        InputLabelProps={{ shrink: true }}
-      >
-        <MenuItem value="">{t("No deep link", "Kein Deep Link")}</MenuItem>
-        {(deepLinks.data ?? []).map((item) => <MenuItem key={item.id} value={item.url}>{item.url}</MenuItem>)}
-        <Divider />
-        <MenuItem value="__new" sx={{ justifyContent: "center", color: "primary.main", fontWeight: 500 }}>{t("Create deeplink", "Deeplink erstellen")}</MenuItem>
-      </TextField>
-      {newLink !== null && (
-        <Stack gap={1}>
+      {/* From md up the panel itself does not scroll: each column fits the height and the link list scrolls inside. */}
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0,1fr)", md: "minmax(0,1fr) minmax(0,1.1fr)" }, gridTemplateRows: { md: "minmax(0,1fr)" }, gap: { xs: 3, md: 4 }, flex: { md: 1 }, minHeight: { md: 0 } }}>
+        <Stack gap={2} sx={{ minWidth: 0, minHeight: 0, overflowY: { md: "auto" }, pt: { md: 1 } }}>
+          <Typography color="text.secondary" fontSize="var(--fs-13)">
+            {t("Sent to this user's devices that allow push notifications.", "Wird an die Geräte dieses Nutzers mit erlaubten Push-Benachrichtigungen gesendet.")}
+          </Typography>
+          <TextField label={t("User ID", "Nutzer-ID")} value={userId} InputProps={{ readOnly: true }} fullWidth />
+          <TextField label={t("Title", "Titel")} value={title} onChange={(e) => setTitle(e.target.value)} inputProps={{ maxLength: 120 }} required fullWidth />
+          <TextField label={t("Message", "Nachricht")} value={body} onChange={(e) => setBody(e.target.value)} inputProps={{ maxLength: 500 }} required multiline minRows={3} fullWidth />
           <TextField
-            autoFocus
-            label={t("Deep link URL", "Deeplink-URL")}
-            placeholder="myapp://screen"
-            value={newLink}
-            onChange={(e) => setNewLink(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && newLink.trim()) createLink.mutate(newLink.trim()); }}
-            helperText={t("Enter the URL users should open from this notification.", "Gib die URL ein, die sich über diese Benachrichtigung öffnet.")}
+            select
+            label={t("Deep link", "Deep Link")}
+            value={chosen ? deepLink : ""}
+            onChange={(e) => setDeepLink(e.target.value)}
             fullWidth
-          />
-          <Stack direction="row" gap={1} justifyContent="flex-end">
-            <Button onClick={() => setNewLink(null)}>{t("Cancel", "Abbrechen")}</Button>
-            <Button variant="outlined" disabled={!newLink.trim() || createLink.isPending} onClick={() => createLink.mutate(newLink.trim())}>
-              {createLink.isPending ? t("Saving…", "Wird gespeichert…") : t("Save deeplink", "Deeplink speichern")}
-            </Button>
-          </Stack>
-          {createLink.error && <Alert severity="error">{(createLink.error as Error).message}</Alert>}
+            InputLabelProps={{ shrink: true }}
+            helperText={t("The screen that opens when the notification is tapped.", "Der Bildschirm, der sich beim Tippen öffnet.")}
+            SelectProps={{
+              displayEmpty: true,
+              onClose: () => setLinkSearch(""),
+              MenuProps: { autoFocus: false, PaperProps: { sx: { maxHeight: 420 } } },
+              renderValue: () => (chosen ? linkRow(chosen.name, chosen.url) : t("No deep link", "Kein Deep Link")),
+            }}
+          >
+            <ListSubheader sx={{ px: 0, pt: 0.5, pb: 1, lineHeight: "normal", bgcolor: "background.paper" }}>
+              <TextField
+                size="small"
+                autoFocus
+                fullWidth
+                placeholder={t("Search by name or link", "Nach Name oder Link suchen")}
+                value={linkSearch}
+                autoComplete="off"
+                onChange={(e) => setLinkSearch(e.target.value)}
+                // Keep typing in the box: the menu would otherwise jump to items by letter.
+                onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}
+                InputProps={{ startAdornment: <InputAdornment position="start"><SearchRounded fontSize="small" /></InputAdornment> }}
+              />
+            </ListSubheader>
+            <MenuItem value="">{t("No deep link", "Kein Deep Link")}</MenuItem>
+            {searchTerm && !shown.length && !found.isFetching && <MenuItem disabled>{t("No links match your search", "Keine passenden Links")}</MenuItem>}
+            {shown.map((item) => (
+              <MenuItem key={item.id} value={item.url} sx={{ pr: 1, gap: 1 }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>{linkRow(item.name, item.url)}</Box>
+                <Tooltip title={t("Delete", "Löschen")}>
+                  <IconButton
+                    size="small"
+                    aria-label={`${t("Delete", "Löschen")} ${item.url}`}
+                    disabled={removeLink.isPending}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); removeLink.mutate(item.id); }}
+                  >
+                    <DeleteOutlineRounded fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              </MenuItem>
+            ))}
+          </TextField>
+          {send.error && <Alert severity="error">{(send.error as Error).message}</Alert>}
         </Stack>
-      )}
-      {send.error && <Alert severity="error">{(send.error as Error).message}</Alert>}
+        <Box sx={{ minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", overflowY: { md: "auto" }, borderLeft: { md: "1px solid" }, borderTop: { xs: "1px solid", md: 0 }, borderColor: { xs: "divider", md: "divider" }, pl: { md: 4 }, pt: { xs: 3, md: 0 } }}>
+          <DeepLinkManager projectId={projectId} german={german} onPick={setDeepLink} />
+        </Box>
+      </Box>
     </SidePanel>
   );
 }

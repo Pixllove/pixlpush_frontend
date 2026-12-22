@@ -1297,6 +1297,8 @@ export interface PushDeepLink {
   id: string;
   projectId: string;
   url: string;
+  /** Readable name ("Home"); the link is shown when empty. */
+  name?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -1392,16 +1394,37 @@ const pushList = <T>(projectId: string, path: string) =>
 
 export const pushApi = {
   deepLinks: {
-    list: (projectId: string) =>
+    list: (projectId: string, search?: string) =>
       authRequest<PushDeepLink[]>(
-        at(projectId, "/push-deeplinks"),
+        at(projectId, `/push-deeplinks${search?.trim() ? `?search=${encodeURIComponent(search.trim())}` : ""}`),
         undefined,
         BASE,
       ),
-    create: (projectId: string, url: string) =>
+    create: (projectId: string, url: string, name?: string | null) =>
       authRequest<PushDeepLink>(
         at(projectId, "/push-deeplinks"),
-        { url },
+        { url, name: name || null },
+        BASE,
+      ),
+    update: (projectId: string, deepLinkId: string, input: { url?: string; name?: string | null }) =>
+      authRequest<PushDeepLink>(
+        at(projectId, `/push-deeplinks/${encodeURIComponent(deepLinkId)}`),
+        input,
+        BASE,
+        "PATCH",
+      ),
+    /** Deletes the selected links. */
+    deleteMany: (projectId: string, ids: string[]) =>
+      authRequest<{ deleted: number }>(
+        at(projectId, "/push-deeplinks/delete"),
+        { ids },
+        BASE,
+      ),
+    /** Many links at once (one per line of a text file). */
+    import: (projectId: string, links: Array<{ url: string; name?: string | null }>) =>
+      authRequest<{ added: number; alreadySaved: number; named: number; notLinks: number }>(
+        at(projectId, "/push-deeplinks/import"),
+        { links },
         BASE,
       ),
     delete: (projectId: string, deepLinkId: string) =>
