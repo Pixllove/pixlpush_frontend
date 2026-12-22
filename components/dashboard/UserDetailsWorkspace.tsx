@@ -21,6 +21,7 @@ import {
   RouteRounded,
   SendRounded,
   SortRounded,
+  RefreshRounded,
   TimelineRounded,
 } from "@mui/icons-material";
 import {
@@ -38,6 +39,7 @@ import {
   MenuItem,
   Select,
   Skeleton,
+  Snackbar,
   Stack,
   Typography,
 } from "@mui/material";
@@ -49,6 +51,7 @@ import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
 import UserStatusChip from "./UserStatusChip";
 import UserMembershipCard from "./UserMembershipCard";
+import UserTestPushPanel from "./UserTestPushPanel";
 
 const formatDate = (value?: string | null) => formatUserDateTime(value);
 const userText = (german: boolean, english: string, germanText: string) => german ? germanText : english;
@@ -136,6 +139,8 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
   const [activityCategory, setActivityCategory] = useState("");
   const [json, setJson] = useState<unknown>(null);
   const [copied, setCopied] = useState(false);
+  const [testOpen, setTestOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const profileQuery = useQuery({
     queryKey: ["projects", "users", active?.id, userId],
     queryFn: () => usersApi.get(active!.id, userId),
@@ -162,6 +167,8 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
     enabled: Boolean(active?.id && userId),
     // Keep the current page on screen while the next one loads.
     placeholderData: (previous) => previous,
+    // New SDK events, pushes and segment changes appear without reloading the page.
+    refetchInterval: 15_000,
   });
   const eventsQuery = useQuery({
     queryKey: ["projects", "events", active?.id, userId],
@@ -240,6 +247,10 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
                   {userText(german, "Account identity, subscription, permissions, device, and profile information", "Kontokennung, Abonnement, Berechtigungen, Gerät und Profilinformationen")}
                 </Typography>
               </Box>
+              <Stack direction="row" gap={1} flexWrap="wrap">
+              <Button variant="outlined" size="small" startIcon={<NotificationsActiveRounded />} onClick={() => setTestOpen(true)}>
+                {userText(german, "Test notification", "Testbenachrichtigung")}
+              </Button>
               <Button
                 variant="outlined"
                 size="small"
@@ -250,6 +261,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
               >
                 &#123; &#125;&nbsp; {userText(german, "View JSON", "JSON anzeigen")}
               </Button>
+              </Stack>
             </Stack>
             <Divider />
             <UserDetailSection title={userText(german, "Account Information", "Kontoinformationen")}>
@@ -495,6 +507,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
               trackNamedWebsiteEvent("user_activity_page_changed", { direction: "next" });
               setActivityPage((p) => Math.min(totalPages, p + 1));
             }}
+            onRefresh={() => { void activityQuery.refetch(); void eventsQuery.refetch(); }}
             onToggleOrder={() => {
               trackNamedWebsiteEvent("user_activity_sort_changed", { order: activityOrder === "desc" ? "asc" : "desc" });
               setActivityOrder((o) => (o === "desc" ? "asc" : "desc"));
@@ -512,6 +525,18 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
           />
         </>
       )}
+      {active?.id && user && (
+        <UserTestPushPanel
+          open={testOpen}
+          onClose={() => setTestOpen(false)}
+          projectId={active.id}
+          userId={user.externalUserId ?? userId}
+          userLabel={user.email ?? user.name ?? user.externalUserId ?? userId}
+          german={german}
+          onSent={(message) => { setNotice(message); void activityQuery.refetch(); }}
+        />
+      )}
+      <Snackbar open={notice !== null} autoHideDuration={5000} onClose={() => setNotice(null)} message={notice ?? ""} anchorOrigin={{ vertical: "bottom", horizontal: "center" }} />
       <Dialog
         open={json !== null}
         onClose={() => {
@@ -600,6 +625,7 @@ function ActivityCard({
   onPrevious,
   onNext,
   onToggleOrder,
+  onRefresh,
   onCategoryChange,
   onViewJson,
 }: {
@@ -616,6 +642,7 @@ function ActivityCard({
   onPrevious: () => void;
   onNext: () => void;
   onToggleOrder: () => void;
+  onRefresh: () => void;
   onCategoryChange: (value: string) => void;
   onViewJson: (value: unknown) => void;
 }) {
@@ -632,7 +659,16 @@ function ActivityCard({
           title={userText(german, "Activity History", "Aktivitätsverlauf")}
           subtitle={userText(german, "App, account, segment, group, journey, email, push, and SDK activity", "App-, Konto-, Segment-, Zielgruppen-, Journey-, E-Mail-, Push- und SDK-Aktivitäten")}
         />
-        <Stack direction="row" gap={1}>
+        <Stack direction="row" gap={1} flexWrap="wrap">
+          <Button
+            variant="outlined"
+            size="small"
+            disabled={fetching}
+            startIcon={<RefreshRounded />}
+            onClick={onRefresh}
+          >
+            {fetching ? userText(german, "Refreshing…", "Wird aktualisiert…") : userText(german, "Refresh", "Aktualisieren")}
+          </Button>
           <Button
             variant="outlined"
             size="small"
