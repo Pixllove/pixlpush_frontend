@@ -1,6 +1,6 @@
 "use client";
 
-import { DeleteOutlineRounded, SearchRounded, SendRounded } from "@mui/icons-material";
+import { AddLinkRounded, CloseRounded, DeleteOutlineRounded, SearchRounded, SendRounded } from "@mui/icons-material";
 import { Alert, Box, Button, IconButton, InputAdornment, ListSubheader, MenuItem, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -33,8 +33,11 @@ export default function UserTestPushPanel({ open, onClose, projectId, userId, us
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [deepLink, setDeepLink] = useState("");
+  // The link manager stays hidden until the admin asks for it from the dropdown.
+  const [manage, setManage] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
-    if (!open) return;
+    if (!open) { setManage(false); return; }
     if (userId) setRecipient(userId);
     if (initial) { setTitle(initial.title); setBody(initial.body); setDeepLink(initial.deepLink); }
     // Only when the panel opens.
@@ -106,7 +109,7 @@ export default function UserTestPushPanel({ open, onClose, projectId, userId, us
       onClose={onClose}
       eyebrow={t("Test notification", "Testbenachrichtigung")}
       title={userLabel ?? t("Send test notification", "Testbenachrichtigung senden")}
-      width={{ xs: "100%", md: 980, lg: 1120 }}
+      width={manage ? { xs: "100%", md: 980, lg: 1120 } : { xs: "100%", sm: 560 }}
       footer={(
         <Stack direction="row" gap={1} justifyContent="flex-end">
           <Button variant="outlined" onClick={onClose}>{t("Cancel", "Abbrechen")}</Button>
@@ -117,7 +120,7 @@ export default function UserTestPushPanel({ open, onClose, projectId, userId, us
       )}
     >
       {/* From md up the panel itself does not scroll: each column fits the height and the link list scrolls inside. */}
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0,1fr)", md: "minmax(0,1fr) minmax(0,1.1fr)" }, gridTemplateRows: { md: "minmax(0,1fr)" }, gap: { xs: 3, md: 4 }, flex: { md: 1 }, minHeight: { md: 0 } }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0,1fr)", md: manage ? "minmax(0,1fr) minmax(0,1.1fr)" : "minmax(0,1fr)" }, gridTemplateRows: { md: "minmax(0,1fr)" }, gap: { xs: 3, md: 4 }, flex: { md: 1 }, minHeight: { md: 0 } }}>
         <Stack gap={2} sx={{ minWidth: 0, minHeight: 0, overflowY: { md: "auto" }, pt: { md: 1 } }}>
           <Typography color="text.secondary" fontSize="var(--fs-13)">
             {userId
@@ -146,7 +149,9 @@ export default function UserTestPushPanel({ open, onClose, projectId, userId, us
             helperText={t("The screen that opens when the notification is tapped.", "Der Bildschirm, der sich beim Tippen öffnet.")}
             SelectProps={{
               displayEmpty: true,
-              onClose: () => setLinkSearch(""),
+              open: menuOpen,
+              onOpen: () => setMenuOpen(true),
+              onClose: () => { setMenuOpen(false); setLinkSearch(""); },
               MenuProps: { autoFocus: false, PaperProps: { sx: { maxHeight: 420 } } },
               renderValue: () => (chosen ? linkRow(chosen.name, chosen.url) : t("No deep link", "Kein Deep Link")),
             }}
@@ -183,12 +188,22 @@ export default function UserTestPushPanel({ open, onClose, projectId, userId, us
                 </Tooltip>
               </MenuItem>
             ))}
+            {!manage && (
+              <ListSubheader sx={{ px: 0, pt: 1, mt: 1, borderTop: "1px solid", borderColor: "divider", lineHeight: "normal", bgcolor: "background.paper" }}>
+                <Button fullWidth startIcon={<AddLinkRounded />} onClick={() => { setManage(true); setMenuOpen(false); setLinkSearch(""); }}>
+                  {t("Create or import deep links", "Deep Links erstellen oder importieren")}
+                </Button>
+              </ListSubheader>
+            )}
           </TextField>
           {send.error && <Alert severity="error">{(send.error as Error).message}</Alert>}
         </Stack>
-        <Box sx={{ minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", overflowY: { md: "auto" }, borderLeft: { md: "1px solid" }, borderTop: { xs: "1px solid", md: 0 }, borderColor: { xs: "divider", md: "divider" }, pl: { md: 4 }, pt: { xs: 3, md: 0 } }}>
+        {manage && <Box sx={{ minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", overflowY: { md: "auto" }, borderLeft: { md: "1px solid" }, borderTop: { xs: "1px solid", md: 0 }, borderColor: { xs: "divider", md: "divider" }, pl: { md: 4 }, pt: { xs: 3, md: 0 } }}>
+          <Button size="small" startIcon={<CloseRounded />} onClick={() => setManage(false)} sx={{ alignSelf: "flex-end", mb: 1 }}>
+            {t("Hide deep links", "Deep Links ausblenden")}
+          </Button>
           <DeepLinkManager projectId={projectId} german={german} onPick={setDeepLink} />
-        </Box>
+        </Box>}
       </Box>
     </SidePanel>
   );
