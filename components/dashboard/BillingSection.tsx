@@ -218,6 +218,13 @@ export function BillingSection() {
   useEffect(() => {
     if (enterpriseCheckoutState === "success") setNotice(t("dashboard.billing.enterprisePaymentReceived"));
   }, [enterpriseCheckoutState, t]);
+  // Back from Stripe: ask the backend to read the plan now, so it never waits on the webhook.
+  useEffect(() => {
+    if (!projectId || !canManage || (checkout !== "success" && enterpriseCheckoutState !== "success")) return;
+    billingApi.refresh(projectId)
+      .catch(() => undefined)
+      .finally(() => queryClient.invalidateQueries({ queryKey: ["projects"] }));
+  }, [projectId, canManage, checkout, enterpriseCheckoutState, queryClient]);
   useEffect(() => { setProfile(subscriptionQuery.data?.billingContact ?? { email: "" }); }, [subscriptionQuery.data]);
   // The overview is drawn once, when everything it lays out has arrived. Showing it early made the plan block,
   // the usage grid and the plan options push each other around as each request landed.

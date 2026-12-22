@@ -1030,7 +1030,7 @@ const en = {
     billing: {
       title: 'Billing & Usage',
       description: 'Monitor plan limits, AI credits, sends and Project billing.',
-      enterpriseFeatures: { webhook: 'webhook', sso_saml: 'SSO / SAML', monthly_emails: 'monthly emails', active_journeys: 'active journeys', audience_groups: 'audience groups', reachable_users: 'reachable users', custom_onboarding: 'custom onboarding', journey_branching: 'journey branching', journey_conditions: 'journey conditions', lifecycle_segments: 'lifecycle segments', ai_credits: 'AI credits', push_notifications: 'push notifications', custom_integrations: 'custom integrations', advanced_permissions: 'advanced permissions', sla_priority_support: 'SLA priority support', advanced_journey_automation: 'advanced journey automation' },
+      enterpriseFeatures: { webhook: 'webhook', sso_saml: 'SSO / SAML', monthly_emails: 'monthly emails', active_journeys: 'active journeys', audience_groups: 'audience groups', reachable_users: 'reachable users', custom_onboarding: 'custom onboarding', journey_branching: 'journey branching', journey_conditions: 'journey conditions', lifecycle_segments: 'lifecycle segments', ai_credits: 'AI credits', monthly_ai_credits: 'AI credits / month', monthly_events: 'events / month', push_notifications: 'push notifications', custom_integrations: 'custom integrations', advanced_permissions: 'advanced permissions', sla_priority_support: 'SLA priority support', advanced_journey_automation: 'advanced journey automation' },
       remove: 'Remove',
       overview: 'Overview',
       billingHistory: 'Billing history',

@@ -777,6 +777,9 @@ export const billingApi = {
   /** This project's Enterprise offer from PixlPush, or null. */
   enterpriseOffer: (projectId: string) =>
     authRequest<EnterpriseOffer | null>(at(projectId, "/billing/enterprise"), undefined, BASE),
+  /** After a checkout returns: the backend re-reads the plan from Stripe. */
+  refresh: (projectId: string) =>
+    authRequest<{ refreshed: boolean }>(at(projectId, "/billing/refresh"), {}, BASE, "POST"),
   enterpriseCheckout: (projectId: string, input: { interval: BillingInterval; currency?: string }) =>
     authRequest<{ url: string }>(at(projectId, "/billing/enterprise/checkout-session"), input, BASE, "POST"),
   aiCredits: (projectId: string) =>
