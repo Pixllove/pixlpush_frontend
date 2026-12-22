@@ -9,7 +9,7 @@ const de = {
   site: {
     nav: {
       product: 'Produkt',
-      howItWorks: 'So funktioniert es',
+      howItWorks: 'So funktioniert’s',
       solutions: 'Lösungen',
       pricing: 'Preise',
       resources: 'Ressourcen',
@@ -34,7 +34,7 @@ const de = {
         ariaLabel: 'Lerne dein KI-Marketingteam kennen',
         heading: 'DAS KI-TEAM',
         maxRole: 'Wachstumsberater',
-        benRole: 'Analyst für Kundenlebenszyklus und Kampagnendaten',
+        benRole: 'Kampagnenanalyst',
         novaRole: 'Erstellerin von Kampagnen und Journeys',
         annaRole: 'Cross-Sell- und Marketingexpertin',
       },
@@ -45,7 +45,7 @@ const de = {
       resources: 'Ressourcen',
       company: 'Unternehmen',
       platform: 'Plattform',
-      howItWorks: 'So funktioniert es',
+      howItWorks: 'So funktioniert’s',
       useCases: 'Anwendungsfälle',
       digitalProducts: 'Für digitale Produkte',
       pricing: 'Preise',
@@ -281,7 +281,7 @@ const de = {
     pricing: {
       hero: {
         title: 'Tarife, die kostenlos starten und mit deinen erreichbaren Nutzern wachsen.',
-        description: 'Beginne mit einem fokussierten Projekt und erweitere deinen Tarif, sobald Zielgruppe und Kundenbindungsprogramm wertvoller werden.',
+        description: 'Beginne mit einem gezielten Projekt und erweitere deinen Tarif, sobald deine Zielgruppe und dein Kundenbindungsprogramm wachsen.',
       },
       monthly: 'Monatlich', yearly: 'Jährlich', monthShort: 'Mon.', yearShort: 'Jahr', save: '{{percent}} % sparen',
       custom: 'Individuell', unlimited: 'Unbegrenzt', recommended: 'EMPFOHLEN', choosePlan: 'Tarif auswählen', startFree: 'Kostenlos starten', talkToSales: 'Vertrieb kontaktieren', noCreditCard: 'Keine Kreditkarte erforderlich', estimateCost: 'Kosten schätzen', whatsIncluded: 'Enthalten',
@@ -759,7 +759,7 @@ const de = {
       insidePixlPushDescription: 'Updates in deinem Benachrichtigungspostfach anzeigen.',
       byEmail: 'Per E-Mail',
       byEmailDescription: 'Updates an deine Konto-E-Mail erhalten.',
-      howItWorks: 'So funktioniert es',
+      howItWorks: 'So funktioniert’s',
       howItWorksDescription: 'Nutze die Schalter, um festzulegen, wo jedes Update angezeigt wird. Sicherheitswarnungen bleiben zum Schutz deines Kontos aktiviert.',
       updateType: 'Update-Typ',
       notificationInboxColumn: 'Benachrichtigungspostfach',
