@@ -71,6 +71,8 @@ export interface SubscriptionState {
   plan: PlanName;
   status: BillingStatus;
   stripeStatus: string | null;
+  /** A Stripe customer exists, so saved cards stay usable after a plan ends. */
+  hasBillingAccount?: boolean;
   billingInterval: BillingInterval | null;
   currency: string | null;
   /** Smallest currency unit, for one interval, before tax. */
@@ -902,6 +904,8 @@ export interface JourneyListItem extends Omit<Journey, "steps"> {
 
 /** An Enterprise configuration offered to this project by PixlPush. */
 export interface EnterpriseOffer {
+  /** The offer's own checkout page (saved card, billing address). Null for older links. */
+  payUrl?: string | null;
   code: string;
   name: string;
   version: number;

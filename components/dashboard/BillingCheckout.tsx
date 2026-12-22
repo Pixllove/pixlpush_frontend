@@ -6,12 +6,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { stripeAppearance as appearance, stripePromise } from "@/lib/stripe";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { ArrowBackRounded, CheckRounded, LockRounded, ShieldRounded } from "@mui/icons-material";
-import { Alert, Box, Button, Card, Divider, Grid, MenuItem, Skeleton, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { Alert, Box, Button, Card, CircularProgress, Divider, Grid, MenuItem, Skeleton, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { billingApi } from "@/lib/projects/api";
 import { billingErrorMessage, canManageBilling, formatMoney, priceOf, yearlySaving } from "@/lib/billing";
 import { useActiveProject } from "@/hooks/projects/use-active-project";
 import type { BillingInterval, CheckoutInput, CheckoutTotals, PaidPlan } from "@/types/project";
 import { analyticsErrorCategory, trackWebsiteEvent } from "@/lib/analytics/events";
+import { SavedCardChoice, useSavedBilling } from "@/components/dashboard/SavedCardChoice";
 
 const plans: Record<PaidPlan, { label: string; description: string; features: string[] }> = {
   starter: { label: "Starter", description: "For growing teams sending their first campaigns.", features: ["5,000 reachable users", "20,000 emails / month", "Unlimited push notifications", "5 active journeys", "500 AI credits / month"] },
@@ -97,6 +98,7 @@ function CheckoutForm({ projectId, plan, interval, onInterval, unitAmount, curre
   const [ready, setReady] = useState({ payment: false });
   const previewId = useRef(0);
   const info = plans[plan];
+  const saved = useSavedBilling(projectId, setForm);
 
   useEffect(() => {
     trackWebsiteEvent("checkout_started", { plan, interval, source: "billing_checkout" });
@@ -125,11 +127,13 @@ function CheckoutForm({ projectId, plan, interval, onInterval, unitAmount, curre
     trackWebsiteEvent("checkout_submitted", { plan, interval });
     try {
       // 1. Stripe checks the card form first, so nothing is created for an incomplete form.
-      const { error: formError } = await elements.submit();
-      if (formError) {
-        trackWebsiteEvent("checkout_failed", { plan, interval, error_category: "validation" });
-        setError(formError.message ?? "Check your payment details.");
-        return;
+      if (!saved.card) {
+        const { error: formError } = await elements.submit();
+        if (formError) {
+          trackWebsiteEvent("checkout_failed", { plan, interval, error_category: "validation" });
+          setError(formError.message ?? "Check your payment details.");
+          return;
+        }
       }
       // 2. The backend creates the unpaid subscription at the approved price and returns its payment's secret.
       let clientSecret: string;
@@ -142,7 +146,10 @@ function CheckoutForm({ projectId, plan, interval, onInterval, unitAmount, curre
       }
       // 3. Stripe confirms the payment in the browser, including 3D Secure when the bank asks for it.
       const returnUrl = `${window.location.origin}/dashboard/billing?checkout=success`;
-      const { error: payError } = await stripe.confirmPayment({ elements, clientSecret, confirmParams: { return_url: returnUrl }, redirect: "if_required" });
+      // A saved card is confirmed by its id (3D Secure still runs when the bank asks for it).
+      const { error: payError } = saved.card
+        ? await stripe.confirmPayment({ clientSecret, confirmParams: { return_url: returnUrl, payment_method: saved.card.id }, redirect: "if_required" })
+        : await stripe.confirmPayment({ elements, clientSecret, confirmParams: { return_url: returnUrl }, redirect: "if_required" });
       if (payError) {
         trackWebsiteEvent("checkout_failed", { plan, interval, error_category: payError.type === "card_error" ? "payment_declined" : payError.type === "validation_error" ? "validation" : "payment_provider" });
         // Card and validation messages come from Stripe for the customer (e.g. "Your card was declined.").
@@ -157,7 +164,7 @@ function CheckoutForm({ projectId, plan, interval, onInterval, unitAmount, curre
     }
   };
 
-  const canPay = Boolean(stripe && elements && address && ready.payment && !paying && !previewing && !taxError);
+  const canPay = Boolean(stripe && elements && address && (ready.payment || saved.useSaved) && !saved.loading && !paying && !previewing && !taxError);
 
   return (
     <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "minmax(0,1.35fr) minmax(320px,.85fr)" }, gap: 2.5, alignItems: "start" }}>
@@ -182,8 +189,11 @@ function CheckoutForm({ projectId, plan, interval, onInterval, unitAmount, curre
         <Card sx={sectionSx}>
           <Typography fontSize="var(--fs-20)" fontWeight={600}>Payment method</Typography>
           <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mb: 2 }}>Card details are sent directly to Stripe and never stored by PixlPush.</Typography>
-          {!ready.payment && <Skeleton variant="rounded" height={160} />}
-          <PaymentElement options={{ layout: "tabs" }} onReady={() => setReady((r) => ({ ...r, payment: true }))} />
+          {saved.savedCard && <SavedCardChoice card={saved.savedCard} useSaved={saved.useSaved} onChange={saved.setUseSaved} />}
+          <Box sx={{ display: saved.useSaved ? "none" : "block" }}>
+            {!ready.payment && <Skeleton variant="rounded" height={160} />}
+            <PaymentElement options={{ layout: "tabs" }} onReady={() => setReady((r) => ({ ...r, payment: true }))} />
+          </Box>
         </Card>
       </Stack>
 
@@ -214,7 +224,7 @@ function CheckoutForm({ projectId, plan, interval, onInterval, unitAmount, curre
           <Typography color="text.secondary" fontSize="var(--fs-12)">Then {totals ? formatMoney(totals.total, currency) : formatMoney(unitAmount, currency) + " plus tax"} every {interval} until you cancel. Cancel any time; access runs to the end of the paid period.</Typography>
         </Stack>
         {(taxError || error) && <Alert severity="error" sx={{ mt: 2, borderRadius: 1.5 }}>{taxError ?? error}</Alert>}
-        <Button variant="contained" fullWidth size="large" startIcon={<LockRounded />} disabled={!canPay} onClick={pay} sx={{ mt: 2, textTransform: "none", borderRadius: 1.5 }}>
+        <Button variant="contained" fullWidth size="large" startIcon={paying ? <CircularProgress size={16} color="inherit" aria-label="Processing payment" /> : <LockRounded />} disabled={!canPay} onClick={pay} sx={{ mt: 2, textTransform: "none", borderRadius: 1.5 }}>
           {paying ? "Processing payment…" : totals ? `Pay ${formatMoney(totals.total, currency)}` : "Pay securely"}
         </Button>
         <Stack direction="row" gap={1} alignItems="center" justifyContent="center" sx={{ mt: 1.5 }}>

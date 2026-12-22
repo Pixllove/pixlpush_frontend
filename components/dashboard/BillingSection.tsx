@@ -276,7 +276,7 @@ export function BillingSection() {
   const prices = pricesQuery.data ?? [];
   // A Stripe subscription that is still running: plans are changed on it, never bought a second time.
   const subscribed = Boolean(subscription && subscription.plan !== "free" && subscription.plan !== "enterprise");
-  const hasBillingAccount = Boolean(subscription?.stripeStatus);
+  const hasBillingAccount = Boolean(subscription?.hasBillingAccount || subscription?.stripeStatus);
   const currentInterval = subscription?.billingInterval ?? "month";
 
   useEffect(() => {
@@ -548,8 +548,8 @@ export function BillingSection() {
                   {enterpriseOffer.status === "awaiting_payment" && canManage && (
                     <Stack direction="row" gap={1}>
                       {(["month", "year"] as const).filter((value) => enterpriseOffer.prices.some((price) => price.interval === value && price.payable)).map((value) => (
-                        <Button key={value} variant={value === "month" ? "contained" : "outlined"} disabled={enterpriseCheckout.isPending} onClick={() => enterpriseCheckout.mutate(value)} sx={{ textTransform: "none" }}>
-                          {enterpriseCheckout.isPending && enterpriseCheckout.variables === value ? t("dashboard.billing.opening") : `${t("dashboard.billing.pay")} ${value === "month" ? t("dashboard.billing.monthly").toLowerCase() : t("dashboard.billing.yearly").toLowerCase()}`}
+                        <Button key={value} variant={value === "month" ? "contained" : "outlined"} disabled={enterpriseCheckout.isPending} onClick={() => enterpriseOffer.payUrl?.startsWith(`${window.location.origin}/`) ? window.location.assign(enterpriseOffer.payUrl) : enterpriseCheckout.mutate(value)} sx={{ textTransform: "none", whiteSpace: "nowrap" }}>
+                          {enterpriseCheckout.isPending && enterpriseCheckout.variables === value ? t("dashboard.billing.opening") : t("dashboard.billing.payNow")}
                         </Button>
                       ))}
                     </Stack>

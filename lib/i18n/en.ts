@@ -1171,6 +1171,7 @@ const en = {
       noInvoices: 'No invoices yet',
       noInvoicesDescription: 'Your invoices will appear here after your first successful payment.',
       pay: 'Pay',
+      payNow: 'Pay now',
       view: 'View',
       pdf: 'PDF',
       paymentMethodsDescription: 'Cards saved for this project. Renewals are charged to the default card; a new card is checked by Stripe and also pays any unpaid invoice.',

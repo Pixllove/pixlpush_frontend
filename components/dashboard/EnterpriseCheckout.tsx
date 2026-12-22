@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { CheckCircleRounded, CheckRounded, LinkOffRounded, LockRounded, ShieldRounded } from "@mui/icons-material";
 import { Alert, Box, Button, Card, CircularProgress, Divider, Grid, MenuItem, Skeleton, Stack, TextField, Typography } from "@mui/material";
@@ -10,6 +11,7 @@ import { formatMoney } from "@/lib/billing";
 import { COUNTRIES, regionNames } from "@/components/dashboard/BillingCheckout";
 import { authApi } from "@/lib/auth/api";
 import { useCurrentUser } from "@/hooks/auth/use-current-user";
+import { SavedCardChoice, useSavedBilling } from "@/components/dashboard/SavedCardChoice";
 
 type LinkState = "open" | "paid" | "expired" | "revoked" | "replaced" | "unavailable";
 type Offer = {
@@ -59,7 +61,7 @@ export default function EnterpriseCheckout() {
   }, [token]);
 
   return (
-    <Box sx={{ maxWidth: 1120, mx: "auto" }}>
+    <Box>
       {error?.code === "OFFER_WRONG_ACCOUNT" ? <WrongAccount projectName={error.details?.projectName} />
         : error ? <Closed title="This link can't be used" message={error.message} />
         : !offer ? <Skeleton variant="rounded" height={420} />
@@ -121,6 +123,9 @@ function Closed({ title, message }: { title: string; message: string }) {
 function ThankYou({ token, offer, waitForActivation }: { token: string; offer: Offer; waitForActivation: boolean }) {
   const later = startsLater(offer);
   const [active, setActive] = useState(!waitForActivation);
+  const queryClient = useQueryClient();
+  // The sidebar and billing page show the new plan without a reload.
+  useEffect(() => { if (active) queryClient.invalidateQueries({ queryKey: ["projects"] }); }, [active, queryClient]);
   useEffect(() => {
     if (active) return;
     let tries = 0;
@@ -169,6 +174,7 @@ function PayForm({ token, offer, onPaid }: { token: string; offer: Offer; onPaid
   const [ready, setReady] = useState(false);
   const previewId = useRef(0);
   const later = startsLater(offer);
+  const saved = useSavedBilling(offer.project.id, setForm);
 
   // Tax follows the address, so Stripe recalculates the total whenever it changes.
   const addressKey = useMemo(() => JSON.stringify(address), [address]);
@@ -191,8 +197,10 @@ function PayForm({ token, offer, onPaid }: { token: string; offer: Offer; onPaid
     setPaying(true);
     setError(null);
     try {
-      const { error: formError } = await elements.submit();
-      if (formError) { setError(formError.message ?? "Check your payment details."); return; }
+      if (!saved.card) {
+        const { error: formError } = await elements.submit();
+        if (formError) { setError(formError.message ?? "Check your payment details."); return; }
+      }
       let clientSecret: string;
       try {
         ({ clientSecret } = await call<{ clientSecret: string }>(`/api/enterprise-offers/${token}/subscribe`, { address }));
@@ -202,9 +210,15 @@ function PayForm({ token, offer, onPaid }: { token: string; offer: Offer; onPaid
       }
       // 3D Secure may redirect away; Stripe brings the browser back to this page with paid=1.
       const returnUrl = `${window.location.origin}/dashboard/billing/enterprise?token=${encodeURIComponent(token)}&project=${encodeURIComponent(offer.project.id)}&paid=1`;
-      const { error: payError } = later
-        ? await stripe.confirmSetup({ elements, clientSecret, confirmParams: { return_url: returnUrl }, redirect: "if_required" })
-        : await stripe.confirmPayment({ elements, clientSecret, confirmParams: { return_url: returnUrl }, redirect: "if_required" });
+      // A saved card is confirmed by its id (3D Secure still runs when the bank asks for it).
+      const savedCard = saved.card ? { payment_method: saved.card.id } : {};
+      const { error: payError } = saved.card
+        ? later
+          ? await stripe.confirmSetup({ clientSecret, confirmParams: { return_url: returnUrl, ...savedCard }, redirect: "if_required" })
+          : await stripe.confirmPayment({ clientSecret, confirmParams: { return_url: returnUrl, ...savedCard }, redirect: "if_required" })
+        : later
+          ? await stripe.confirmSetup({ elements, clientSecret, confirmParams: { return_url: returnUrl }, redirect: "if_required" })
+          : await stripe.confirmPayment({ elements, clientSecret, confirmParams: { return_url: returnUrl }, redirect: "if_required" });
       if (payError) {
         setError(payError.type === "card_error" || payError.type === "validation_error" ? payError.message ?? "Your payment was not completed." : "Your payment was not completed. Please try again.");
         return;
@@ -215,7 +229,7 @@ function PayForm({ token, offer, onPaid }: { token: string; offer: Offer; onPaid
     }
   };
 
-  const canPay = Boolean(stripe && elements && address && ready && !paying && !previewing && !taxError);
+  const canPay = Boolean(stripe && elements && address && (ready || saved.useSaved) && !saved.loading && !paying && !previewing && !taxError);
   const currency = price.currency;
   const { offer: plan } = offer;
 
@@ -247,8 +261,11 @@ function PayForm({ token, offer, onPaid }: { token: string; offer: Offer; onPaid
           <Card sx={sectionSx}>
             <Typography fontSize="var(--fs-20)" fontWeight={600}>Payment method</Typography>
             <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ mb: 2 }}>Card details go directly to Stripe and are never stored by PixlPush.</Typography>
-            {!ready && <Skeleton variant="rounded" height={160} />}
-            <PaymentElement options={{ layout: "tabs" }} onReady={() => setReady(true)} />
+            {saved.savedCard && <SavedCardChoice card={saved.savedCard} useSaved={saved.useSaved} onChange={saved.setUseSaved} />}
+            <Box sx={{ display: saved.useSaved ? "none" : "block" }}>
+              {!ready && <Skeleton variant="rounded" height={160} />}
+              <PaymentElement options={{ layout: "tabs" }} onReady={() => setReady(true)} />
+            </Box>
           </Card>
         </Stack>
 
@@ -284,7 +301,7 @@ function PayForm({ token, offer, onPaid }: { token: string; offer: Offer; onPaid
             </Typography>
           </Stack>
           {(taxError || error) && <Alert severity="error" sx={{ mt: 2, borderRadius: 1.5 }}>{taxError ?? error}</Alert>}
-          <Button variant="contained" fullWidth size="large" startIcon={<LockRounded />} disabled={!canPay} onClick={pay} sx={{ mt: 2, textTransform: "none", borderRadius: 1.5 }}>
+          <Button variant="contained" fullWidth size="large" startIcon={paying ? <CircularProgress size={16} color="inherit" aria-label="Processing payment" /> : <LockRounded />} disabled={!canPay} onClick={pay} sx={{ mt: 2, textTransform: "none", borderRadius: 1.5 }}>
             {paying ? "Processing…" : later ? "Save card and confirm" : totals ? `Pay ${formatMoney(totals.total, currency)}` : "Pay securely"}
           </Button>
           <Stack direction="row" gap={1} alignItems="center" justifyContent="center" sx={{ mt: 1.5 }}>
