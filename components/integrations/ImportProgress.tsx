@@ -110,6 +110,7 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
     : status === "error" ? (de ? "Nach einem Fehler angehalten. Erneut versuchen, um fortzufahren." : "Stopped after an error. Retry to continue.")
     : status === "waiting" ? (de ? "Wartet auf den nächsten Abgleich." : "Waiting for the next sync.")
     : stalled ? (de ? "Ältere Daten werden gelesen. Die Zahl steigt, sobald neue Nutzer kommen." : "Reading older data from your server. The count goes up when it reaches new users.")
+    : remaining === 0 ? (de ? "Alle Nutzer da. Letzte Änderungen werden abgeholt…" : "All users are in. Getting the latest changes…")
     : eta != null && eta > 0 ? `${roughDuration(eta, de)} ${de ? "verbleibend" : "remaining"}`
     : de ? "Restzeit wird berechnet…" : "Calculating time remaining…";
 

@@ -182,8 +182,8 @@ export default function WebhookDeveloperDocsPage() {
           <li>Index the columns you order and filter by, for example <code>(occurred_at, id)</code>.</li>
           <li>Use a keyset cursor: <code>WHERE (occurred_at, id) &gt; (:time, :id) ORDER BY occurred_at, id LIMIT :limit</code>. Never use <code>OFFSET</code>; it gets slower on every page.</li>
           <li>Select only the columns you send, and load each user’s profile in one query for the whole page, not one query per event.</li>
-          <li>Keep times in UTC when comparing with <code>since</code> and the cursor. On PostgreSQL cast them with <code>($1::timestamptz AT TIME ZONE 'UTC')</code>, not a plain <code>::timestamp</code>, which uses the database timezone and skips rows.</li>
-          <li>Compare text ids byte by byte (<code>COLLATE "C"</code> on PostgreSQL), so many rows with the same time page correctly.</li>
+          <li>Keep times in UTC when comparing with <code>since</code> and the cursor. On PostgreSQL cast them with <code>{"($1::timestamptz AT TIME ZONE 'UTC')"}</code>, not a plain <code>::timestamp</code>, which uses the database timezone and skips rows.</li>
+          <li>Compare text ids byte by byte (<code>{'COLLATE "C"'}</code> on PostgreSQL), so many rows with the same time page correctly.</li>
         </Box>
       </Section>
 
