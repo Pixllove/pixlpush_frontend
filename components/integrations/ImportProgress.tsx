@@ -85,8 +85,11 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
 }) {
   // Keep 5 minutes of the synced count (polled every few seconds) to measure the real speed.
   const samples = useRef<Array<{ t: number; n: number }>>([]);
-  const count = Math.max(progress.usersProcessed ?? 0, projectUsers ?? 0);
+  // Only the users really in PixlPush: it rises smoothly. The feed's own counter can jump (an older feed reports
+  // users by time), and mixing the two read a one-off jump as hundreds of thousands of users a minute.
+  const count = projectUsers ?? null;
   useEffect(() => {
+    if (count == null) return;
     const t = Date.now();
     const kept = samples.current.filter((x) => t - x.t <= 300_000);
     if (kept[kept.length - 1]?.n !== count) kept.push({ t, n: count });
