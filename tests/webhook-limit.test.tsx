@@ -13,7 +13,7 @@ vi.mock('@/hooks/projects/use-project-settings', () => ({
 vi.mock('@/lib/projects/api', () => ({ dataSyncApi: { sources: vi.fn().mockResolvedValue([]) }, integrationsApi: { revealWebhookToken: vi.fn() } }));
 vi.mock('@/components/dashboard/DataSyncMigrations', () => ({ default: () => null }));
 vi.mock('@/components/integrations/WebhookPush', () => ({ default: () => null }));
-vi.mock('@/components/integrations/WebhookMapping', () => ({ default: () => null, webhookSwitchSx: {} }));
+vi.mock('@/components/integrations/WebhookMapping', async (importOriginal) => ({ ...(await importOriginal<object>()), default: () => null }));
 
 const connected = (extra: Record<string, unknown>) => ({
   provider: 'webhook', name: 'Webhook', connected: true, authType: 'token', status: 'connected', accountLabel: 'api.example.com/events',
@@ -38,11 +38,11 @@ describe('Webhook reachable-user limit', () => {
     expect(screen.getAllByText(/2,000 of 2,000 reachable users/).length).toBeGreaterThan(0);
     expect(screen.getByText(/syncing resumes automatically where it stopped/)).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Upgrade plan' }).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Webhook sync paused: plan limit reached')).toHaveLength(1); // the toast
+    expect(screen.getAllByText('Webhook sync paused: free plan limit reached')).toHaveLength(1); // the toast
     expect(screen.getByText('Limit reached')).toBeInTheDocument();
-    expect(screen.getByText(/Resumes after you upgrade/)).toBeInTheDocument();
+    expect(screen.getByText(/New users are added after you upgrade/)).toBeInTheDocument();
     expect(screen.queryByText(/Syncing…|Importing history/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Sync now' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sync now' })).toBeInTheDocument(); // re-checks right after an upgrade
 
     // A re-render for the same pause (polling) does not raise another toast.
     view.rerender(
@@ -50,17 +50,26 @@ describe('Webhook reachable-user limit', () => {
         <WebhookIntegration />
       </QueryClientProvider>,
     );
-    expect(screen.getAllByText('Webhook sync paused: plan limit reached')).toHaveLength(1);
+    expect(screen.getAllByText('Webhook sync paused: free plan limit reached')).toHaveLength(1);
   });
 
-  it('importing: live badge, progress bar and counts', async () => {
-    state.data = connected({ state: 'active', importing: true, applying: 600, syncPaused: false, limitReached: false, reachableUsers: 10, reachableLimit: 2000, users: 1240, counts: { created: 0, updated: 0, skipped: 0, pushed: 0 } });
+  it('importing: live badge, one progress card with exact counts, and Sync now shows Syncing', async () => {
+    state.data = connected({ state: 'active', importing: true, applying: 600, syncPaused: false, limitReached: false, reachableUsers: 10, reachableLimit: 2000, users: 1240, counts: { created: 0, updated: 0, skipped: 0, pushed: 0 },
+      syncProgress: { protocolVersion: 2, phase: 'users', sourceUserTotal: 5000, sourceUserTotalExact: true, usersProcessed: 1240, usersPerMinute: 400, sampledAt: new Date().toISOString() } });
     renderIt();
-    expect(await screen.findByText('Importing history')).toBeInTheDocument();
-    expect(screen.getByText('600 events being applied')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Sync in progress' })).toBeInTheDocument();
+    expect(await screen.findAllByText('Syncing').then((e) => e[0])).toBeInTheDocument();
     expect(screen.getByText('1,240')).toBeInTheDocument();
-    expect(screen.getByText('10 / 2,000')).toBeInTheDocument();
+    expect(screen.getByText('of 5,000 users synced')).toBeInTheDocument();
+    expect(screen.getByText('400 users/min')).toBeInTheDocument();
+    expect(screen.getByText('about 9 minutes remaining')).toBeInTheDocument(); // 3,760 / 400 per minute
+    expect(screen.getByRole('progressbar', { name: 'Sync progress' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Syncing…/ })).toBeDisabled();
+  });
+
+  it('Sync now after the first import shows Syncing until the requested pass is done', async () => {
+    state.data = connected({ state: 'active', historyImported: true, syncing: true, syncPaused: false, limitReached: false, nextSyncAt: '2026-01-01T00:00:00Z' });
+    renderIt();
+    expect(await screen.findByRole('button', { name: /Syncing…/ })).toBeDisabled();
   });
 
   it('a failed run: needs attention with the reason and a retry', async () => {

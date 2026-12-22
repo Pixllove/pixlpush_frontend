@@ -17,7 +17,7 @@ const PHASE: Record<Phase, { label: string; color: string; bg: string; live?: bo
   off: { label: "Paused", color: "#64748b", bg: "#f1f5f9" },
   limit: { label: "Limit reached", color: "#b45309", bg: "#fef3c7" },
   error: { label: "Needs attention", color: "#b91c1c", bg: "#fee2e2" },
-  importing: { label: "Importing history", color: "#1d4ed8", bg: "#dbeafe", live: true },
+  importing: { label: "Syncing", color: "#1d4ed8", bg: "#dbeafe", live: true },
   syncing: { label: "Syncing", color: "#1d4ed8", bg: "#dbeafe", live: true },
   healthy: { label: "Up to date", color: "#047857", bg: "#d1fae5" },
 };
@@ -91,7 +91,7 @@ export default function WebhookSyncStatus({
   const phase = syncPhase(c, busy);
   const style = PHASE[phase];
   const phaseLabel = de
-    ? { off: "Pausiert", limit: "Limit erreicht", error: "Aufmerksamkeit erforderlich", importing: "Verlauf wird importiert", syncing: "Abgleich läuft", healthy: "Aktuell" }[phase]
+    ? { off: "Pausiert", limit: "Limit erreicht", error: "Aufmerksamkeit erforderlich", importing: "Abgleich läuft", syncing: "Abgleich läuft", healthy: "Aktuell" }[phase]
     : style.label;
   const applying = c.applying ?? 0;
   const lastAt = c.lastSyncedAt ?? c.lastCheckedAt ?? null;
@@ -102,13 +102,13 @@ export default function WebhookSyncStatus({
   const next =
     phase === "off" ? (de ? "Automatischer Abgleich ist deaktiviert" : "Automatic sync is off")
     : phase === "limit" ? (de ? "Wird nach dem Tarifupgrade fortgesetzt" : "New users are added after you upgrade")
-    : phase === "importing" ? (de ? "Kontinuierlich, bis der Verlauf importiert ist" : "Continuous until history is imported")
+    : phase === "importing" ? (de ? "Läuft, bis alle Nutzer abgeglichen sind" : "Runs until every user is synced")
     : c.historyImported && c.hasJourneys === false ? (de ? "Import abgeschlossen · neue Daten kommen über den Echtzeit-Webhook und das SDK" : "Import complete · new data arrives through the real-time webhook and the SDK")
     : c.historyImported ? (de ? "Import abgeschlossen · „Jetzt abgleichen“ holt die neuesten Änderungen aus deinem alten Tool." : "Import complete · press Sync now to fetch the latest changes from your old tool.")
     : c.nextSyncAt && new Date(c.nextSyncAt).getTime() > now ? `${de ? "Nächster Abgleich" : "Next sync"} ${relativeTime(c.nextSyncAt, now, de ? "de" : "en")}`
     : live ? (de ? "Läuft gerade" : "Running now") : (de ? "Nächster Abgleich innerhalb einer Minute" : "Next sync within a minute");
   const detail =
-    phase === "importing" ? (c.hasJourneys === false ? (de ? "Deine Nutzer werden importiert" : "Importing your users") : (de ? "Deine Daten werden importiert" : "Importing your data"))
+    phase === "importing" ? (de ? "Deine Nutzer werden mit allen Daten geholt" : "Getting your users with all their data")
     : phase === "syncing" ? (de ? "Neueste Änderungen werden von deinem Server geholt" : "Getting the latest changes from your server")
     : phase === "error" ? (de ? "Der letzte Lauf ist fehlgeschlagen. Er wird automatisch erneut versucht." : "The last run failed. It retries automatically.")
     : phase === "limit" ? (de ? "Bestehende Nutzer bleiben aktuell. Neue Nutzer warten auf dein Tarifupgrade." : "Existing users keep updating. New users wait until you choose a paid plan.")
@@ -123,7 +123,7 @@ export default function WebhookSyncStatus({
       sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: "#f7f3fe", border: "1px solid rgba(91, 33, 182, 0.12)", borderRadius: 2, minWidth: 0 }}
     >
       {/* Status line: badge + what is happening + when */}
-      <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" alignItems={{ md: "center" }} gap={1.5}>
+      <Stack direction={{ xs: "column", lg: "row" }} justifyContent="space-between" alignItems={{ lg: "center" }} gap={1.5}>
         <Stack direction="row" gap={1.25} alignItems="flex-start" sx={{ minWidth: 0 }}>
           <Box
             component="span"
@@ -151,7 +151,7 @@ export default function WebhookSyncStatus({
             </Typography>
           </Box>
         </Stack>
-        <Stack direction="row" gap={1} alignItems="center" sx={{ flexShrink: 0, "& .MuiButton-root": { flex: { xs: "1 1 auto", sm: "0 0 auto" }, minHeight: 36, whiteSpace: "nowrap" } }}>
+        <Stack direction="row" gap={1} alignItems="center" sx={{ flexShrink: 0, width: { xs: "100%", sm: "auto" }, "& .MuiButton-root": { flex: { xs: "1 1 0", sm: "0 0 auto" }, minHeight: 36, whiteSpace: "nowrap" } }}>
           {/* Off: "Sync now" turns sync back on; it continues from the saved position, never from the start. */}
           <Button
             size="small"
@@ -159,6 +159,8 @@ export default function WebhookSyncStatus({
             disabled={!canEdit || (c.syncEnabled && live) || syncNowPending || togglePending}
             onClick={c.syncEnabled ? onSyncNow : () => onToggle(true)}
             startIcon={syncNowPending || (c.syncEnabled && live) ? <CircularProgress size={14} color="inherit" /> : undefined}
+            // While syncing the button is disabled but stays purple with white text and spinner, not greyed out.
+            sx={syncNowPending || (c.syncEnabled && live) ? { "&.Mui-disabled": { bgcolor: "primary.main", color: "#fff", opacity: 0.9 } } : undefined}
           >
             {phase === "error" ? (de ? "Jetzt erneut versuchen" : "Retry now") : c.syncEnabled && live ? (de ? "Abgleich läuft…" : "Syncing…") : (de ? "Jetzt abgleichen" : "Sync now")}
           </Button>
@@ -181,7 +183,7 @@ export default function WebhookSyncStatus({
       {SHOW_SYNC_BAR && live && <LinearProgress sx={{ mt: 1.5, height: 4, borderRadius: 2 }} aria-label={de ? "Abgleich läuft" : "Sync in progress"} />}
 
       {progress?.protocolVersion && (
-        <ImportProgress journeys={c.importedJourneys} usersOnly={c.hasJourneys === false} progress={progress} projectUsers={c.users} connectedAt={c.connectedAt} syncStartedAt={c.syncStartedAt} de={de} status={progressStatus} />
+        <ImportProgress journeys={c.importedJourneys} usersOnly={c.hasJourneys === false} progress={progress} projectUsers={c.importedUsers} connectedAt={c.connectedAt} syncStartedAt={c.syncStartedAt} de={de} status={progressStatus} />
       )}
 
       {/* Numbers since connecting: hidden for now, flip SHOW_METRICS to bring them back. */}

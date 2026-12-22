@@ -246,7 +246,9 @@ export default function WebhookIntegration() {
       : `${reachableUsers.toLocaleString()} of ${reachableLimit.toLocaleString()} reachable users`;
   // The import stopped on an error (shown below the button) and nothing is running: not "Importing".
   const importPaused = Boolean(connected?.importing && connected.syncEnabled && connected.lastError && !connected.fetching && applying === 0);
-  const busySync = !syncPaused && (importPaused ? syncNow.isPending : syncNow.isPending || Boolean(connected?.fetching) || applying > 0 || Boolean(connected?.importing && connected.syncEnabled) || (overdueMs >= 0 && overdueMs < 90_000));
+  const busySync = !syncPaused && (importPaused ? syncNow.isPending : syncNow.isPending || Boolean(connected?.fetching) ||
+    // Sync now after the first import: requested and waiting for the worker. Busy until it finishes, not just 90 s.
+    Boolean(connected?.syncing && connected.historyImported) || applying > 0 || Boolean(connected?.importing && connected.syncEnabled) || (overdueMs >= 0 && overdueMs < 90_000));
   const status = integrationStatus(settings);
   const [url, setUrl] = useState("");
   const [token, setToken] = useState("");

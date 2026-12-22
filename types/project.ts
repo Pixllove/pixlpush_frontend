@@ -601,6 +601,8 @@ export type IntegrationSettings = {
       hasJourneys?: boolean;
       switchedOver?: boolean;
       /** Webhook only: imported journeys and whether the old tool's own counts have arrived. */
+      /** Users in this project now (exact), shown as synced. */
+      importedUsers?: number;
       importedJourneys?: Array<{ id: string; name: string; synced: boolean; started: number | null; completed: number | null }>;
       /** Webhook only: where the customer's server pushes live events. */
       pushUrl?: string;
