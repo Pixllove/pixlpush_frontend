@@ -62,6 +62,7 @@ export default function UserTestPushPanel({ open, onClose, projectId, userId, us
       onClose={onClose}
       eyebrow={t("Test notification", "Testbenachrichtigung")}
       title={userLabel}
+      width={{ xs: "100%", sm: 560, md: 640 }}
       footer={(
         <Stack direction="row" gap={1} justifyContent="flex-end">
           <Button onClick={onClose}>{t("Cancel", "Abbrechen")}</Button>
