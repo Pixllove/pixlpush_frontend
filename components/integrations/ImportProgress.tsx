@@ -58,9 +58,11 @@ export function progressNumbers(progress: Progress, status: Status, now = Date.n
   const fed = progress.sampledAt ?? progress.updatedAt;
   const moves = [fed ? Date.parse(fed) : null, measured?.lastMovedAt ?? null].filter((x): x is number => x != null && Number.isFinite(x));
   const stalled = moves.length > 0 && now - Math.max(...moves) > 180_000;
-  const running = status === "running" && !done && !stalled;
+  // Time left and users per minute stay on screen for the whole run: while the count waits on older data
+  // (stalled), the last measured speed is shown rather than nothing.
+  const running = status === "running" && !done;
   // The count on screen first (exact), else the feed's own measured speed.
-  const speed = measured?.perMinute ?? progress.usersPerMinute ?? null;
+  const speed = (stalled ? null : measured?.perMinute) ?? progress.usersPerMinute ?? measured?.perMinute ?? null;
   const perMinute = running && speed ? Math.max(1, Math.round(speed)) : null;
   // Our measured speed first; the feed's own estimate only until there is one.
   const eta = !running || remaining === 0 ? null
@@ -112,9 +114,9 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
     : status === "limit" ? (de ? "Tariflimit erreicht. Upgrade, um fortzufahren." : "Plan limit reached. Upgrade to continue.")
     : status === "error" ? (de ? "Nach einem Fehler angehalten. Erneut versuchen, um fortzufahren." : "Stopped after an error. Retry to continue.")
     : status === "waiting" ? (de ? "Wartet auf den nächsten Abgleich." : "Waiting for the next sync.")
-    : stalled ? (de ? "Ältere Daten werden gelesen. Die Zahl steigt, sobald neue Nutzer kommen." : "Reading older data from your server. The count goes up when it reaches new users.")
     : remaining === 0 ? (de ? "Alle Nutzer da. Letzte Änderungen werden abgeholt…" : "All users are in. Getting the latest changes…")
-    : eta != null && eta > 0 ? `${roughDuration(eta, de)} ${de ? "verbleibend" : "remaining"}`
+    : eta != null && eta > 0 ? `${roughDuration(eta, de)} ${de ? "verbleibend" : "remaining"}${stalled ? (de ? " · ältere Daten werden gelesen" : " · reading older data") : ""}`
+    : stalled ? (de ? "Ältere Daten werden gelesen. Die Zahl steigt, sobald neue Nutzer kommen." : "Reading older data from your server. The count goes up when it reaches new users.")
     : de ? "Restzeit wird berechnet…" : "Calculating time remaining…";
 
   return (
