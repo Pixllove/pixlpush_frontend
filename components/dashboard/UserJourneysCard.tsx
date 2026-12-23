@@ -41,6 +41,8 @@ const ERRORS: Record<string, [string, string]> = {
   fcm_unregistered: ["the device is no longer registered for push", "das Gerät ist nicht mehr für Push registriert"],
   fcm_third_party_auth_error: ["push provider rejected the credentials", "Push-Anbieter hat die Zugangsdaten abgelehnt"],
   already_in_old_tool: ["already went through this journey in your old tool", "hat diese Journey im alten Tool schon durchlaufen"],
+  left_audience: ["their segment changed", "ihr Segment hat sich geändert"],
+  user_deleted: ["the account was deleted", "das Konto wurde gelöscht"],
   migration_drain: ["canceled when the journey was switched", "beim Umstellen der Journey abgebrochen"],
   migration_rollback: ["canceled when the journey was switched back", "beim Zurückstellen abgebrochen"],
 };
