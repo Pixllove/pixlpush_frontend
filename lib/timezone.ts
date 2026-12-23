@@ -90,13 +90,12 @@ export function formatUserDateTime(
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
   try {
-    const display = new Intl.DateTimeFormat(undefined, {
-      timeZone,
-      dateStyle: "medium",
-      timeStyle: withSeconds ? "medium" : "short",
-      hour12: !getUse24HourTime(),
-    }).format(date);
-    return `${display} (${offsetLabel(date, timeZone)})`;
+    const display = new Intl.DateTimeFormat(undefined, withSeconds
+      ? { timeZone, day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: !getUse24HourTime() }
+      : { timeZone, dateStyle: "medium", timeStyle: "short", hour12: !getUse24HourTime() },
+    ).format(date);
+    const seconds = withSeconds ? ` · ${date.getUTCSeconds()} ${date.getUTCSeconds() === 1 ? "sec" : "secs"}` : "";
+    return `${display}${seconds} (${offsetLabel(date, timeZone)})`;
   } catch {
     return "—";
   }
