@@ -343,7 +343,7 @@ export const dataSyncApi = {
   cutoverMigration: (projectId: string, runId: string, confirmSelfApproval = false) => authRequest<SyncMigrationRun>(syncAt(projectId, `/migrations/${encodeURIComponent(runId)}/cutover`), { confirmSelfApproval }, BASE),
   rollbackMigration: (projectId: string, runId: string) => authRequest<SyncMigrationRun & { sourceResumed?: boolean | null; sourceError?: string | null }>(syncAt(projectId, `/migrations/${encodeURIComponent(runId)}/rollback`), {}, BASE),
   /** One button: pause on the customer's server, read the last changes, resume in PixlPush. Call again until done. */
-  switchJourneys: (projectId: string) => authRequest<{ state: 'moving' | 'reading' | 'done'; heldAt?: string; staged?: number }>(syncAt(projectId, '/server-sync/journeys/switch'), {}, BASE),
+  switchJourneys: (projectId: string) => authRequest<{ state: 'moving' | 'reading' | 'checking' | 'done'; heldAt?: string; staged?: number }>(syncAt(projectId, '/server-sync/journeys/switch'), {}, BASE),
   /** Removes the users a finished switch added (journeys paused, nothing sent yet) and moves them again. */
   redoJourneySwitch: (projectId: string) => authRequest<{ state: 'moving' }>(syncAt(projectId, '/server-sync/journeys/switch/redo'), {}, BASE),
 };

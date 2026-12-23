@@ -611,7 +611,7 @@ export type IntegrationSettings = {
       importedUsers?: number;
       importedJourneys?: Array<{ id: string; name: string; synced: boolean; started: number | null; completed: number | null }>;
       journeySwitch?: { id: string; sourceWatermark: string | null } | null;
-      switchedRun?: { id: string; cutoverAt: string | null } | null;
+      switchedRun?: { id: string; cutoverAt: string | null; mode?: string; entriesPending?: boolean } | null;
       /** Webhook only: where the customer's server pushes live events. */
       pushUrl?: string;
       /** Webhook only: the configured purchase history endpoint. */
