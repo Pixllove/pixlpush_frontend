@@ -573,6 +573,8 @@ export type IntegrationSettings = {
         usersPerMinute?: number | null;
         /** Time-ordered passes: feed ms read per wall ms (the server times them by it). */
         feedRate?: number | null;
+        /** Time-ordered passes: how far the feed has read toward the pass start (0-99.9). */
+        feedPercent?: number;
         /** When the displayed rate was last measured; old rates must not look live. */
         sampledAt?: string;
     phasesSeen?: string[];

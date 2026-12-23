@@ -34,4 +34,9 @@ describe('sync progress numbers', () => {
     const r = progressNumbers(p({ usersProcessed: 100, sampledAt: new Date(0).toISOString() }), 'running', 61_000, 700, m);
     expect(r).toMatchObject({ stalled: false, synced: 700, remaining: 300, perMinute: 600, eta: 30 });
   });
+
+  it('a pass that only reads changes moves the bar by how far the feed has read', () => {
+    const r = progressNumbers(p({ phase: 'complete', usersProcessed: 1_000, feedRate: 8, feedPercent: 62.5, estimatedSecondsRemaining: 300 }), 'running');
+    expect(r).toMatchObject({ catchingUp: true, percent: 62.5, eta: 300 });
+  });
 });

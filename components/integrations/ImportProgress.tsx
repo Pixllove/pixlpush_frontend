@@ -73,7 +73,10 @@ export function progressNumbers(progress: Progress, status: Status, now = Date.n
     : perMinute && remaining != null ? Math.ceil((remaining / perMinute) * 60)
     : progress.estimatedSecondsRemaining ?? null;
   const finishAt = eta != null && eta > 0 ? new Date(now + eta * 1_000) : null;
-  return { done, total, synced, remaining, percent, perMinute, eta, finishAt, stalled };
+  // While a pass reads only changes (every user is already in), the bar follows how far the feed has read
+  // toward the time the pass started, so it keeps moving instead of sitting at 100%.
+  const catchingUp = status === "running" && (done || remaining === 0) && progress.feedPercent != null && progress.feedRate != null;
+  return { done, total, synced, remaining, percent: catchingUp ? progress.feedPercent! : percent, perMinute, eta, finishAt, stalled, catchingUp };
 }
 
 export default function ImportProgress({ progress, projectUsers, connectedAt, syncStartedAt, de, journeys, status }: {
@@ -101,7 +104,7 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
     if (kept[kept.length - 1]?.n !== count) kept.push({ t, n: count });
     samples.current = kept;
   }, [count]);
-  const { done, total, synced, remaining, percent, perMinute, eta, finishAt, stalled } = progressNumbers(progress, status, Date.now(), projectUsers, measure(samples.current));
+  const { done, total, synced, remaining, percent, perMinute, eta, finishAt, stalled, catchingUp } = progressNumbers(progress, status, Date.now(), projectUsers, measure(samples.current));
   const n = (v: number) => v.toLocaleString(de ? "de-DE" : "en-US");
   const running = status === "running" && !done;
   // A Sync now pass after the import: the last counts stay on screen while the server is checked again.
@@ -139,13 +142,13 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
           {total != null ? `${de ? "von" : "of"} ${n(total)} ${de ? "Nutzern abgeglichen" : "users synced"}` : de ? "Nutzer abgeglichen" : "users synced"}
         </Typography>
         {percent != null && (
-          <Box sx={{ ml: "auto", px: 1, py: 0.25, borderRadius: 999, bgcolor: done ? "rgba(5,150,105,0.12)" : "rgba(91,33,182,0.1)", color: done ? "#047857" : "#5b21b6", fontWeight: 700, fontSize: "var(--fs-13)", fontVariantNumeric: "tabular-nums" }}>
-            {percent.toFixed(1)}% {de ? "fertig" : "complete"}
+          <Box sx={{ ml: "auto", px: 1, py: 0.25, borderRadius: 999, bgcolor: done && !catchingUp ? "rgba(5,150,105,0.12)" : "rgba(91,33,182,0.1)", color: done && !catchingUp ? "#047857" : "#5b21b6", fontWeight: 700, fontSize: "var(--fs-13)", fontVariantNumeric: "tabular-nums" }}>
+            {percent.toFixed(1)}% {catchingUp ? (de ? "der neuesten Änderungen" : "of latest changes") : de ? "fertig" : "complete"}
           </Box>
         )}
       </Stack>
       <LinearProgress variant={percent != null ? "determinate" : "indeterminate"} value={percent ?? 0} aria-label={de ? "Abgleichfortschritt" : "Sync progress"}
-        sx={{ mt: 1, height: 10, borderRadius: 5, bgcolor: "rgba(91,33,182,0.12)", "& .MuiLinearProgress-bar": { borderRadius: 5, bgcolor: done ? "#059669" : "#5b21b6" } }} />
+        sx={{ mt: 1, height: 10, borderRadius: 5, bgcolor: "rgba(91,33,182,0.12)", "& .MuiLinearProgress-bar": { borderRadius: 5, bgcolor: done && !catchingUp ? "#059669" : "#5b21b6" } }} />
 
       {/* One row: time left, when it finishes, how many still to sync, speed. */}
       {timeText && (
