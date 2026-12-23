@@ -325,7 +325,24 @@ export interface UserEngagement {
   sdkEvents: number;
 }
 
+/** A journey the user is in (their latest entry), with the step they are on or finished at. */
+export interface UserJourney {
+  journeyId: string;
+  journeyName: string;
+  journeyStatus: string;
+  status: "active" | "staged" | "completed" | "exited" | "failed";
+  entryNumber: number;
+  nextRunAt: string | null;
+  enteredAt: string;
+  completedAt: string | null;
+  exitedAt: string | null;
+  exitReason: string | null;
+  fromOldTool: boolean;
+  step: { key: string; type: string; position: number; title: string | null } | null;
+}
+
 export interface UserProfile extends EndUser {
+  journeys?: UserJourney[];
   engagement?: UserEngagement;
   emailConsent?: boolean | null;
   /** Marketing push choice sent by the customer's server (Webhook). */

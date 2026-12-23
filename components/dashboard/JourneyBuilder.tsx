@@ -387,6 +387,14 @@ export default function JourneyBuilder() {
     setBranches(state.branches);
     setSettings(state.settings);
     setConditionValues(state.conditionValues);
+    // ?step=<key> (from a user's page): select that step and scroll it into view once the canvas is drawn.
+    const stepKey = params.get("step");
+    const target = stepKey ? [...state.blocks, ...Object.values(state.branches).flatMap((b) => [...b.yes, ...b.no, ...(b.variants ?? [])])].find((b) => b.id === stepKey) : undefined;
+    if (target) {
+      setSelected(target);
+      window.setTimeout(() => document.querySelector(`[data-step="${CSS.escape(target.id)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded.data]);
   useEffect(() => {
     if (loaded.error)
@@ -1267,6 +1275,7 @@ function JourneyBlock({
   return (
     <Card
       className={`journey-flow-block ${entrance ? "entrance" : ""} ${selected ? "selected" : ""}`}
+      data-step={block.id}
       data-firebase-control="journey-block"
       data-firebase-button={`select_${block.type}_step`}
       onClick={() => onSelect({ ...block, sourceType })}

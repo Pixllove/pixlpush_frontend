@@ -4,7 +4,7 @@ import { accountStatusInfo } from "@/lib/account-status";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import type { ElementType } from "react";
+import type { ElementType, ReactNode } from "react";
 import {
   ArrowBackRounded,
   CalendarTodayRounded,
@@ -51,6 +51,8 @@ import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
 import UserStatusChip from "./UserStatusChip";
 import UserMembershipCard from "./UserMembershipCard";
+import UserJourneysCard, { journeyLink, journeyState } from "./UserJourneysCard";
+import Link from "next/link";
 import UserTestPushPanel from "./UserTestPushPanel";
 
 const formatDate = (value?: string | null) => formatUserDateTime(value);
@@ -413,6 +415,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
               ) : null}
             </UserDetailSection>
           </Card>
+          {user?.journeys?.length ? <UserJourneysCard journeys={user.journeys} german={german} /> : null}
           {user && active?.id && <UserMembershipCard projectId={active.id} user={user} german={german} />}
           <Card className="group-section-card user-engagement-card">
             <Typography variant="h3">{userText(german, "Engagement", "Interaktion")}</Typography>
@@ -462,7 +465,18 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
               <DetailItem
                 icon={TimelineRounded}
                 label={userText(german, "Journey Automation", "Journey-Automatisierung")}
-                value={userText(german, "No", "Nein")}
+                value={(() => {
+                  // The journey they are in now (else the latest one), with its status; links to that step.
+                  const journeys = user?.journeys ?? [];
+                  const current = journeys.find((j) => j.status === "active" || j.status === "staged") ?? journeys[0];
+                  if (!current) return userText(german, "No", "Nein");
+                  return (
+                    <Link href={journeyLink(current)} style={{ color: "inherit" }}>
+                      {`${current.journeyName} · ${journeyState(current, german).label}`}
+                      {journeys.length > 1 ? ` (+${journeys.length - 1})` : ""}
+                    </Link>
+                  );
+                })()}
               />
             </Grid>
             {customProperties.length > 0 && (
@@ -856,7 +870,7 @@ function DetailItem({
 }: {
   icon: ElementType;
   label: string;
-  value: string;
+  value: ReactNode;
   badge?: boolean;
 }) {
   return (
