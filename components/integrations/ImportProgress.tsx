@@ -117,7 +117,8 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
     : status === "waiting" ? (de ? "Wartet auf den nächsten Abgleich" : "Waiting for the next sync")
     : de ? "Nutzer werden abgeglichen" : "Syncing users";
   const timeText = (done || remaining === 0) && status === "running" && eta != null && eta > 0
-    ? `${de ? "Neueste Änderungen werden geholt" : "Getting the latest changes"} · ${roughDuration(eta, de)} ${de ? "verbleibend" : "remaining"}`
+    // Not a restart: a Sync now pass reads only what changed since the previous pass started.
+    ? `${de ? "Neueste Änderungen werden geholt" : "Getting the latest changes"}${progress.feedFrom ? ` ${de ? "seit" : "since"} ${formatUserDateTime(progress.feedFrom)}` : ""} · ${roughDuration(eta, de)} ${de ? "verbleibend" : "remaining"}`
     : done ? null
     : status === "paused" ? (de ? "Pausiert. „Jetzt abgleichen“ setzt hier fort." : "Paused. Sync now continues from here.")
     : status === "limit" ? (de ? "Tariflimit erreicht. Upgrade, um fortzufahren." : "Plan limit reached. Upgrade to continue.")

@@ -575,6 +575,8 @@ export type IntegrationSettings = {
         feedRate?: number | null;
         /** Time-ordered passes: how far the feed has read toward the pass start (0-99.9). */
         feedPercent?: number;
+        /** Feed time where the current pass began reading. */
+        feedFrom?: string;
         /** When the displayed rate was last measured; old rates must not look live. */
         sampledAt?: string;
     phasesSeen?: string[];
@@ -608,6 +610,8 @@ export type IntegrationSettings = {
       /** Users in this project now (exact), shown as synced. */
       importedUsers?: number;
       importedJourneys?: Array<{ id: string; name: string; synced: boolean; started: number | null; completed: number | null }>;
+      journeySwitch?: { id: string; sourceWatermark: string | null } | null;
+      switchedRun?: { id: string; cutoverAt: string | null } | null;
       /** Webhook only: where the customer's server pushes live events. */
       pushUrl?: string;
       /** Webhook only: the configured purchase history endpoint. */

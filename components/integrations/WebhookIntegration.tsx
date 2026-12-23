@@ -4,6 +4,7 @@ import { formatUserDateTime } from "@/lib/timezone";
 
 import { useEffect, useState, type ReactNode } from "react";
 import NextLink from "next/link";
+import JourneySwitch from "@/components/integrations/JourneySwitch";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowForwardRounded,
@@ -700,15 +701,16 @@ export default function WebhookIntegration() {
                         onDisconnect={() => run(() => disconnect.mutateAsync())}
                       />
                     )}
-                    {connected?.historyImported && connected.hasJourneys !== false && !connected.switchedOver && (
-                      <Alert
-                        severity="info"
-                        sx={{ flexWrap: { xs: "wrap", md: "nowrap" }, "& .MuiAlert-message": { flex: 1, minWidth: 0 }, "& .MuiAlert-action": { alignItems: "center", ml: { xs: 0, md: "auto" }, pl: { xs: 0, md: 2 }, mr: 0, width: { xs: "100%", md: "auto" } } }}
-                        action={<Button variant="contained" sx={{ whiteSpace: "nowrap", px: 3, minWidth: { md: 240 }, width: { xs: "100%", md: "auto" } }} onClick={() => document.getElementById("journey-switch")?.scrollIntoView({ behavior: "smooth" })}>{w("switchButton")}</Button>}
-                      >
-                        <AlertTitle sx={{ mb: 0.25 }}>{w("switchTitle")}</AlertTitle>
-                        {w("switchText")}
-                      </Alert>
+                    {connected && projectId && (
+                      <JourneySwitch
+                        projectId={projectId}
+                        de={de}
+                        canControl={canControl}
+                        offer={Boolean(connected.historyImported && connected.hasJourneys !== false && !connected.switchedOver)}
+                        journeySwitch={connected.journeySwitch}
+                        switchedRun={connected.switchedRun}
+                        onChanged={() => queryClient.invalidateQueries({ queryKey: ["projects", projectId] })}
+                      />
                     )}
                   </Stack>
                 </Card>

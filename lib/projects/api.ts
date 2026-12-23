@@ -341,7 +341,9 @@ export const dataSyncApi = {
   compareMigration: (projectId: string, runId: string, input: { participantsMigrated: boolean; journeys: Record<string, { steps: number; active: number; stepCounts: Record<string, number>; sentMessages?: number }> }) => authRequest<SyncSourceComparison>(syncAt(projectId, `/migrations/${encodeURIComponent(runId)}/compare`), input, BASE),
   requestCutover: (projectId: string, runId: string, input: { overduePolicy: SyncOverduePolicy; overdueMaxHours: number; catchUpMinutes: number }) => authRequest<SyncMigrationRun>(syncAt(projectId, `/migrations/${encodeURIComponent(runId)}/cutover/request`), input, BASE),
   cutoverMigration: (projectId: string, runId: string, confirmSelfApproval = false) => authRequest<SyncMigrationRun>(syncAt(projectId, `/migrations/${encodeURIComponent(runId)}/cutover`), { confirmSelfApproval }, BASE),
-  rollbackMigration: (projectId: string, runId: string) => authRequest<SyncMigrationRun>(syncAt(projectId, `/migrations/${encodeURIComponent(runId)}/rollback`), {}, BASE),
+  rollbackMigration: (projectId: string, runId: string) => authRequest<SyncMigrationRun & { sourceResumed?: boolean | null; sourceError?: string | null }>(syncAt(projectId, `/migrations/${encodeURIComponent(runId)}/rollback`), {}, BASE),
+  /** One button: pause on the customer's server, read the last changes, resume in PixlPush. Call again until done. */
+  switchJourneys: (projectId: string) => authRequest<{ state: 'reading' | 'done'; heldAt: string; staged?: number; finished?: number }>(syncAt(projectId, '/server-sync/journeys/switch'), {}, BASE),
 };
 
 export interface EmailTemplate {
