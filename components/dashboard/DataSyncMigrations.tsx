@@ -39,7 +39,8 @@ export default function DataSyncMigrations({ projectId, accountId, canEdit, canC
   const tx = (en: string, german: string) => de ? german : en;
   const client = useQueryClient();
   const queryKey = ['projects', projectId, 'data-sync', 'migrations'];
-  const runsQuery = useQuery({ queryKey, queryFn: () => dataSyncApi.migrations(projectId), refetchInterval: (query) => (query.state.data?.some((run) => run.status === 'draining') ? 15_000 : false) });
+  // The one-press "Switch journeys to PixlPush" run is driven by its own card on the Webhook page, never by hand here.
+  const runsQuery = useQuery({ queryKey, queryFn: async () => (await dataSyncApi.migrations(projectId)).filter((run) => run.name !== 'Switch journeys to PixlPush'), refetchInterval: (query) => (query.state.data?.some((run) => run.status === 'draining') ? 15_000 : false) });
   const journeysQuery = useQuery({ queryKey: ['projects', projectId, 'migration-journeys'], queryFn: () => journeysApi.list(projectId, { limit: 100 }) });
   const journeyName = (id: string) => journeysQuery.data?.items.find((journey) => journey.id === id)?.name ?? id.slice(0, 8);
   const [name, setName] = useState('');
