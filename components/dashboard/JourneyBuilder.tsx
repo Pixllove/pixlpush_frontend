@@ -225,6 +225,7 @@ export default function JourneyBuilder() {
     },
     ...listOptions,
   });
+  const focusedStep = useRef<string | null>(null);
   const loaded = useQuery({
     queryKey: ["projects", projectId, "journeys", journeyId],
     queryFn: () => journeysApi.get(projectId!, journeyId!),
@@ -390,10 +391,24 @@ export default function JourneyBuilder() {
     setConditionValues(state.conditionValues);
     // ?step=<key> (from a user's page): select that step and scroll it into view once the canvas is drawn.
     const stepKey = params.get("step");
-    const target = stepKey ? [...state.blocks, ...Object.values(state.branches).flatMap((b) => [...b.yes, ...b.no, ...(b.variants ?? [])])].find((b) => b.id === stepKey) : undefined;
+    const target = stepKey && focusedStep.current !== stepKey
+      ? [...state.blocks, ...Object.values(state.branches).flatMap((b) => [...b.yes, ...b.no, ...(b.variants ?? [])])].find((b) => b.id === stepKey)
+      : undefined;
     if (target) {
+      // Once per link: a later reload of the journey (after a save or a removal) must not jump the page back.
+      focusedStep.current = stepKey;
       setSelected(target);
-      window.setTimeout(() => document.querySelector(`[data-step="${CSS.escape(target.id)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+      // The canvas is drawn only after templates load, and cards above can still grow (counts, images):
+      // wait for the card, scroll to it, then correct once more after the layout settles.
+      const find = () => document.querySelector(`[data-step="${CSS.escape(target.id)}"]`);
+      let tries = 0;
+      const wait = window.setInterval(() => {
+        const card = find();
+        if (!card && ++tries < 60) return;
+        window.clearInterval(wait);
+        card?.scrollIntoView({ behavior: "smooth", block: "center" });
+        window.setTimeout(() => find()?.scrollIntoView({ behavior: "auto", block: "center" }), 900);
+      }, 100);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded.data]);
