@@ -339,6 +339,23 @@ export interface UserJourney {
   exitReason: string | null;
   fromOldTool: boolean;
   step: { key: string; type: string; position: number; title: string | null } | null;
+  /** Every step in the builder's order: where the user is and what happened there. */
+  path: UserJourneyStep[];
+}
+
+export interface UserJourneyStep {
+  key: string;
+  type: string;
+  /** The builder block when it differs from the step type (web push, event branch). */
+  block: string | null;
+  position: number;
+  branch: "yes" | "no" | null;
+  title: string | null;
+  /** Push "title\nbody", email subject, or a wait's "5 minutes". */
+  detail: string | null;
+  /** done: went past · here: on it now (or where they finished) · next: ahead · skipped: not on their path. */
+  state: "done" | "here" | "next" | "skipped";
+  outcome: { status: string; by: "pixlpush" | "old_tool"; at: string | null; opened: boolean; error: string | null } | null;
 }
 
 export interface UserProfile extends EndUser {

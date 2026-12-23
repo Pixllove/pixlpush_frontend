@@ -471,7 +471,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
                   const current = journeys.find((j) => j.status === "active" || j.status === "staged") ?? journeys[0];
                   if (!current) return userText(german, "No", "Nein");
                   return (
-                    <Link href={journeyLink(current)} style={{ color: "inherit" }}>
+                    <Link href={journeyLink(current, current.step?.key)} style={{ color: "inherit" }}>
                       {`${current.journeyName} · ${journeyState(current, german).label}`}
                       {journeys.length > 1 ? ` (+${journeys.length - 1})` : ""}
                     </Link>
