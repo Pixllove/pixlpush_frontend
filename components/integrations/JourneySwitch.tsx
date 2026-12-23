@@ -25,7 +25,8 @@ const errorText = (error: unknown) => (error as { message?: string })?.message ?
  */
 export default function JourneySwitch({ projectId, de, canControl, offer, journeySwitch, switchedRun, onChanged }: Props) {
   const tx = (en: string, german: string) => (de ? german : en);
-  const [confirm, setConfirm] = useState<"switch" | "back" | null>(null);
+  const [confirm, setConfirm] = useState<"switch" | "back" | "redo" | null>(null);
+  const [moved, setMoved] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -40,8 +41,12 @@ export default function JourneySwitch({ projectId, de, canControl, offer, journe
     const step = async () => {
       try {
         const result = await dataSyncApi.switchJourneys(projectId);
+        if (live && result.state === "moving") setMoved(result.staged ?? 0);
         if (live && result.state === "done") {
-          setNotice(tx(`Journeys run in PixlPush now. ${result.staged ?? 0} users continue at their step; ${result.finished ?? 0} had already finished.`, `Die Journeys laufen jetzt in PixlPush. ${result.staged ?? 0} Nutzer machen an ihrem Schritt weiter; ${result.finished ?? 0} waren schon fertig.`));
+          setMoved(null);
+          setNotice(result.staged != null
+            ? tx(`Journeys run in PixlPush now. ${result.staged.toLocaleString()} users continue at their step.`, `Die Journeys laufen jetzt in PixlPush. ${result.staged.toLocaleString()} Nutzer machen an ihrem Schritt weiter.`)
+            : tx("Journeys run in PixlPush now.", "Die Journeys laufen jetzt in PixlPush."));
           await latest.current();
         }
       } catch (cause) {
@@ -49,7 +54,7 @@ export default function JourneySwitch({ projectId, de, canControl, offer, journe
       }
     };
     void step();
-    const timer = window.setInterval(() => void step(), 15_000);
+    const timer = window.setInterval(() => void step(), 5_000);
     return () => {
       live = false;
       window.clearInterval(timer);
@@ -62,6 +67,7 @@ export default function JourneySwitch({ projectId, de, canControl, offer, journe
     setError("");
     try {
       if (confirm === "switch") await dataSyncApi.switchJourneys(projectId);
+      if (confirm === "redo") await dataSyncApi.redoJourneySwitch(projectId);
       if (confirm === "back" && switchedRun) {
         const result = await dataSyncApi.rollbackMigration(projectId, switchedRun.id);
         setNotice(result.sourceError ?? tx("Journeys run on your server again; they are paused in PixlPush.", "Die Journeys laufen wieder auf deinem Server; in PixlPush sind sie pausiert."));
@@ -84,14 +90,19 @@ export default function JourneySwitch({ projectId, de, canControl, offer, journe
         <Alert severity="info" icon={<CircularProgress size={18} />}>
           <AlertTitle sx={{ mb: 0.25 }}>{tx("Switching journeys to PixlPush…", "Journeys werden zu PixlPush umgestellt…")}</AlertTitle>
           {tx(
-            `Paused on your server${heldAt ? ` at ${heldAt}` : ""}. PixlPush is reading the last changes up to that moment (see the sync above); then each user continues here at their step and the journeys resume. Keep this page open.`,
-            `Auf deinem Server pausiert${heldAt ? ` um ${heldAt}` : ""}. PixlPush liest die letzten Änderungen bis zu diesem Moment (siehe Abgleich oben); dann macht jeder Nutzer hier an seinem Schritt weiter und die Journeys laufen weiter. Lass diese Seite offen.`,
+            `Paused on your server${heldAt ? ` at ${heldAt}` : ""}. PixlPush is moving the users who are still in these journeys there${moved ? ` (${moved.toLocaleString()} so far)` : ""}; each continues here at their step, then the journeys resume. Keep this page open.`,
+            `Auf deinem Server pausiert${heldAt ? ` um ${heldAt}` : ""}. PixlPush übernimmt die Nutzer, die dort noch in diesen Journeys sind${moved ? ` (bisher ${moved.toLocaleString()})` : ""}; jeder macht hier an seinem Schritt weiter, dann laufen die Journeys weiter. Lass diese Seite offen.`,
           )}
         </Alert>
       ) : switchedRun ? (
         <Alert
           severity="success"
-          action={canControl ? <Button color="inherit" sx={{ whiteSpace: "nowrap" }} onClick={() => setConfirm("back")}>{tx("Switch back to your server", "Zurück zu deinem Server")}</Button> : undefined}
+          action={canControl ? (
+            <>
+              <Button color="inherit" sx={{ whiteSpace: "nowrap" }} onClick={() => setConfirm("redo")}>{tx("Move users again", "Nutzer neu übernehmen")}</Button>
+              <Button color="inherit" sx={{ whiteSpace: "nowrap" }} onClick={() => setConfirm("back")}>{tx("Switch back to your server", "Zurück zu deinem Server")}</Button>
+            </>
+          ) : undefined}
         >
           <AlertTitle sx={{ mb: 0.25 }}>{tx("Journeys run in PixlPush", "Die Journeys laufen in PixlPush")}</AlertTitle>
           {tx(
@@ -114,10 +125,12 @@ export default function JourneySwitch({ projectId, de, canControl, offer, journe
       ) : null}
 
       <Dialog open={confirm !== null} onClose={() => !busy && setConfirm(null)} fullWidth maxWidth="sm">
-        <DialogTitle>{confirm === "back" ? tx("Switch journeys back to your server?", "Journeys zurück zu deinem Server?") : tx("Switch journeys to PixlPush?", "Journeys zu PixlPush umstellen?")}</DialogTitle>
+        <DialogTitle>{confirm === "back" ? tx("Switch journeys back to your server?", "Journeys zurück zu deinem Server?") : confirm === "redo" ? tx("Move users again?", "Nutzer neu übernehmen?") : tx("Switch journeys to PixlPush?", "Journeys zu PixlPush umstellen?")}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
-            {confirm === "back"
+            {confirm === "redo"
+              ? tx("Pause these journeys in PixlPush first. PixlPush removes the users this switch added (only while none of them got a message from PixlPush) and moves them again from your server's list of who is still in each journey; then the journeys resume.", "Pausiere diese Journeys zuerst in PixlPush. PixlPush entfernt die Nutzer, die dieser Wechsel hinzugefügt hat (nur solange keiner eine Nachricht von PixlPush bekam), und übernimmt sie neu aus der Liste deines Servers, wer noch in jeder Journey ist; dann laufen die Journeys weiter.")
+              : confirm === "back"
               ? tx("PixlPush pauses these journeys and cancels their queued messages, then asks your server to resume them where it paused them.", "PixlPush pausiert diese Journeys und bricht ausstehende Nachrichten ab, dann setzt dein Server sie dort fort, wo er sie pausiert hat.")
               : tx("PixlPush first checks that every imported journey can run here. Then it pauses them on your server, reads the last changes up to that moment (a few minutes), adds each user at the step they stopped on (messages they already got count as sent) and resumes the journeys in PixlPush.", "PixlPush prüft zuerst, ob jede importierte Journey hier laufen kann. Dann pausiert es sie auf deinem Server, liest die letzten Änderungen bis zu diesem Moment (einige Minuten), übernimmt jeden Nutzer an seinem Schritt (bereits erhaltene Nachrichten gelten als gesendet) und setzt die Journeys in PixlPush fort.")}
           </Typography>
@@ -126,7 +139,7 @@ export default function JourneySwitch({ projectId, de, canControl, offer, journe
         <DialogActions>
           <Button disabled={busy} onClick={() => setConfirm(null)}>{tx("Cancel", "Abbrechen")}</Button>
           <Button variant="contained" color={confirm === "back" ? "error" : "primary"} disabled={busy} onClick={() => void submit()}>
-            {busy ? tx("Working…", "Läuft…") : confirm === "back" ? tx("Switch back", "Zurückstellen") : tx("Switch now", "Jetzt umstellen")}
+            {busy ? tx("Working…", "Läuft…") : confirm === "back" ? tx("Switch back", "Zurückstellen") : confirm === "redo" ? tx("Move users again", "Neu übernehmen") : tx("Switch now", "Jetzt umstellen")}
           </Button>
         </DialogActions>
       </Dialog>
