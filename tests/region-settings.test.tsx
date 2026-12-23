@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RegionSettings from '@/components/auth/RegionSettings';
-import { getDeviceTimezone, getViewerTimezone, setTimezoneOverride } from '@/lib/timezone';
+import { getDeviceTimezone, getUse24HourTime, getViewerTimezone, setTimezoneOverride, setUse24HourTime } from '@/lib/timezone';
 
 // This device is in Pakistan for every test.
 vi.mock('@/lib/timezone', async (load) => ({ ...(await load<typeof import('@/lib/timezone')>()), getDeviceTimezone: () => 'Asia/Karachi' }));
@@ -27,6 +27,7 @@ beforeEach(() => {
   updatePreferences.mockReset();
   updatePreferences.mockImplementation(async (input: Partial<Account>) => ({ account: { ...account, ...input } }));
   setTimezoneOverride(null);
+  setUse24HourTime(false);
 });
 
 describe('RegionSettings', () => {
@@ -78,6 +79,17 @@ describe('RegionSettings', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(updatePreferences).toHaveBeenCalledWith({ country: 'PK', timezoneAuto: false, timezone: 'Asia/Tokyo' }));
     await waitFor(() => expect(getViewerTimezone()).toBe('Asia/Tokyo'));
+  });
+
+  it('saves the 24-hour time preference and updates the local clock preview', async () => {
+    account = { ...base, country: 'PK', timezone: getDeviceTimezone() };
+    renderIt();
+    const toggle = screen.getByRole('checkbox', { name: '24-hour time' });
+    expect(toggle).not.toBeChecked();
+    await userEvent.click(toggle);
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(getUse24HourTime()).toBe(true));
   });
 
   it('shows the server error', async () => {

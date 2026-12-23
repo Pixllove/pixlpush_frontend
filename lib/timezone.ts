@@ -1,6 +1,7 @@
 /** Viewer-local timezone helpers. Timestamps remain UTC instants at the API boundary. */
 
 const OVERRIDE_KEY = "pixlpush-timezone";
+const TIME_FORMAT_KEY = "pixlpush-time-format";
 
 const isZone = (value: string) => {
   try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; }
@@ -27,6 +28,24 @@ export function getViewerTimezone(): string {
     } catch { /* Fall back to the device timezone when storage is unavailable. */ }
   }
   return getDeviceTimezone();
+}
+
+/** Whether dashboard times should use a 24-hour clock in this browser. */
+export function getUse24HourTime(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(TIME_FORMAT_KEY) === "24h";
+  } catch {
+    return false;
+  }
+}
+
+/** Persist the dashboard clock preference without changing the stored instant or time zone. */
+export function setUse24HourTime(value: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(TIME_FORMAT_KEY, value ? "24h" : "12h");
+  } catch { /* Storage is optional in privacy mode and during server-side rendering. */ }
 }
 
 /** This device's own zone, ignoring the profile setting. */
@@ -74,7 +93,7 @@ export function formatUserDateTime(
       timeZone,
       dateStyle: "medium",
       timeStyle: "short",
-      hour12: true,
+      hour12: !getUse24HourTime(),
     }).format(date);
     return `${display} (${offsetLabel(date, timeZone)})`;
   } catch {
@@ -90,7 +109,7 @@ export function formatUserTime(
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
   try {
-    return `${new Intl.DateTimeFormat(undefined, { timeZone, hour: "numeric", minute: "2-digit", hour12: true }).format(date)} (${offsetLabel(date, timeZone)})`;
+    return `${new Intl.DateTimeFormat(undefined, { timeZone, hour: "numeric", minute: "2-digit", hour12: !getUse24HourTime() }).format(date)} (${offsetLabel(date, timeZone)})`;
   } catch {
     return "—";
   }
@@ -110,7 +129,7 @@ export function formatUserLocalDateTime(
       timeZone,
       dateStyle: "medium",
       timeStyle: withSeconds ? "medium" : "short",
-      hour12: true,
+      hour12: !getUse24HourTime(),
     }).format(date)} (${offsetLabel(date, timeZone)})`;
   } catch {
     return "—";
@@ -132,7 +151,7 @@ export function formatUserCompactDateTime(
       month: "short",
       hour: "numeric",
       minute: "2-digit",
-      hour12: true,
+      hour12: !getUse24HourTime(),
     }).format(date);
     return `${display} (${offsetLabel(date, timeZone)})`;
   } catch {

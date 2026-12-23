@@ -1355,6 +1355,8 @@ const en = {
       timeZonesInCountry: 'Time zones in {country}',
       timeZone: 'Time zone',
       searchCityOrOffset: 'Search a city or UTC offset',
+      twentyFourHourTime: '24-hour time',
+      timeFormatDescription: 'Show times using the 24-hour clock.',
       localTime: 'Your local time:',
       countryTimeZoneSaved: 'Country and time zone saved.',
       saveError: 'Could not save. Please try again.',

@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '@/hooks/auth/use-current-user';
 import { useLocalPricing } from '@/hooks/use-local-pricing';
 import { authApi, authKeys } from '@/lib/auth/api';
-import { canonicalZone, countryTimezones, getDeviceTimezone, modernZone, offsetLabel, primaryTimezone, setTimezoneOverride, zoneInCountry } from '@/lib/timezone';
+import { canonicalZone, countryTimezones, getDeviceTimezone, getUse24HourTime, modernZone, offsetLabel, primaryTimezone, setTimezoneOverride, setUse24HourTime, zoneInCountry } from '@/lib/timezone';
 import { analyticsErrorCategory, trackNamedWebsiteEvent, trackProfileAction } from '@/lib/analytics/events';
 import { useTranslation } from '@/components/i18n/LanguageProvider';
 
@@ -60,12 +60,12 @@ function useZones(): Zone[] {
 const zoneLabel = (zone: Zone) => `(${zone.offset}) ${zone.city}`;
 
 /** Live clock in a zone, refreshed every 30 seconds. */
-function useClock(timeZone: string | null, language: string) {
+function useClock(timeZone: string | null, language: string, use24HourTime: boolean) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(id); }, []);
   if (!timeZone) return null;
   try {
-    return new Intl.DateTimeFormat(language, { timeZone, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(now);
+    return new Intl.DateTimeFormat(language, { timeZone, weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: !use24HourTime }).format(now);
   } catch { return null; }
 }
 
@@ -87,12 +87,17 @@ export default function RegionSettings() {
   const [country, setCountry] = useState<string | null>(null);
   const [auto, setAuto] = useState(true);
   const [zone, setZone] = useState<string | null>(null);
+  const [use24HourTime, setUse24HourTimeState] = useState(() => getUse24HourTime());
+  const [savedUse24HourTime, setSavedUse24HourTime] = useState(() => getUse24HourTime());
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
     if (!account) return;
     setCountry(account.country ?? null);
     setAuto(account.timezoneAuto !== false);
     setZone(account.timezone ? canonicalZone(account.timezone) : device);
+    const savedTimeFormat = getUse24HourTime();
+    setUse24HourTimeState(savedTimeFormat);
+    setSavedUse24HourTime(savedTimeFormat);
     setNotice(null);
   }, [account, device]);
   // First visit: suggest the country from the visitor's IP; it is saved only when they confirm.
@@ -102,7 +107,7 @@ export default function RegionSettings() {
   const inCountry = useMemo(() => new Set(countryTimezones(shownCountry)), [shownCountry]);
 
   const effectiveZone = auto ? device : zone;
-  const clock = useClock(effectiveZone, language);
+  const clock = useClock(effectiveZone, language, use24HourTime);
   const zoneOf = (id: string | null) => (id ? zones.find((z) => z.id === canonicalZone(id)) ?? toZone(id, new Date()) : null);
   // Automatic zone, but the device is outside the chosen country: say so and offer the country's time.
   const mismatch = auto && shownCountry && !zoneInCountry(device, shownCountry) ? primaryTimezone(shownCountry) : null;
@@ -136,6 +141,7 @@ export default function RegionSettings() {
     (shownCountry ?? null) !== (account?.country ?? null)
     || auto !== (account?.timezoneAuto !== false)
     || (!auto && zone !== (account?.timezone ? canonicalZone(account.timezone) : null))
+    || use24HourTime !== savedUse24HourTime
   );
 
   const save = useMutation({
@@ -145,6 +151,8 @@ export default function RegionSettings() {
       trackProfileAction('save_region_preferences', 'succeeded');
       trackNamedWebsiteEvent('profile_region_save_succeeded');
       setTimezoneOverride(saved.timezoneAuto ? null : saved.timezone ?? null);
+      setUse24HourTime(use24HourTime);
+      setSavedUse24HourTime(use24HourTime);
       queryClient.setQueryData(authKeys.currentUser(), (current: unknown) => current && typeof current === 'object' ? { ...current, account: saved } : current);
     },
     onError: (cause) => { trackProfileAction('save_region_preferences', 'failed', { error_category: analyticsErrorCategory(cause) }); trackNamedWebsiteEvent('profile_region_save_failed', { error_category: analyticsErrorCategory(cause) }); },
@@ -233,6 +241,16 @@ export default function RegionSettings() {
             )}
           />
         )}
+
+        <Box>
+          <FormControlLabel
+            control={<Switch checked={use24HourTime} onChange={(event) => { trackNamedWebsiteEvent('profile_time_format_changed', { format: event.target.checked ? '24-hour' : '12-hour' }); setUse24HourTimeState(event.target.checked); save.reset(); }} />}
+            label={t('dashboard.account.twentyFourHourTime')}
+          />
+          <Typography color="text.secondary" fontSize="var(--fs-12)" sx={{ ml: 6, mt: -.5 }}>
+            {t('dashboard.account.timeFormatDescription')}
+          </Typography>
+        </Box>
 
         {clock && <Typography color="text.secondary" fontSize="var(--fs-13)" data-testid="local-time">{t('dashboard.account.localTime')} <b>{clock}</b></Typography>}
         {save.isSuccess && <Alert severity="success">{t('dashboard.account.countryTimeZoneSaved')}</Alert>}

@@ -1046,6 +1046,8 @@ const de = {
       timeZonesInCountry: 'Zeitzonen in {country}',
       timeZone: 'Zeitzone',
       searchCityOrOffset: 'Stadt oder UTC-Versatz suchen',
+      twentyFourHourTime: '24-Stunden-Format',
+      timeFormatDescription: 'Zeiten im 24-Stunden-Format anzeigen.',
       localTime: 'Deine Ortszeit:',
       countryTimeZoneSaved: 'Land und Zeitzone gespeichert.',
       saveError: 'Speichern nicht möglich. Bitte versuche es erneut.',
