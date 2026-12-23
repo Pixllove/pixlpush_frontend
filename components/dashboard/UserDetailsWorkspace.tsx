@@ -730,7 +730,7 @@ function ActivityCard({
                     />
                   </Stack>
                   <Typography color="text.secondary" fontSize="var(--fs-12)">
-                    {formatDate(activity.occurredAt || activity.createdAt)}
+                    {formatUserDateTime(activity.occurredAt || activity.createdAt, undefined, true)}
                   </Typography>
                   {activity.details?.length ? (
                     activity.details.map((item) => (

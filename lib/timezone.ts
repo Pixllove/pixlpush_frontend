@@ -84,6 +84,7 @@ export function offsetLabel(date: Date, timeZone: string): string {
 export function formatUserDateTime(
   value: string | number | Date | null | undefined,
   timeZone = getViewerTimezone(),
+  withSeconds = false,
 ): string {
   if (value === null || value === undefined || value === "") return "—";
   const date = value instanceof Date ? value : new Date(value);
@@ -92,7 +93,7 @@ export function formatUserDateTime(
     const display = new Intl.DateTimeFormat(undefined, {
       timeZone,
       dateStyle: "medium",
-      timeStyle: "short",
+      timeStyle: withSeconds ? "medium" : "short",
       hour12: !getUse24HourTime(),
     }).format(date);
     return `${display} (${offsetLabel(date, timeZone)})`;
