@@ -65,7 +65,11 @@ export function progressNumbers(progress: Progress, status: Status, now = Date.n
   const speed = (stalled ? null : measured?.perMinute) ?? progress.usersPerMinute ?? measured?.perMinute ?? null;
   const perMinute = running && speed ? Math.max(1, Math.round(speed)) : null;
   // Our measured speed first; the feed's own estimate only until there is one.
-  const eta = !running || remaining === 0 ? null
+  // A time-ordered pass (and every Sync now pass): the server times it by how fast the feed's event time
+  // approaches the pass start (feedRate), because its user count barely moves.
+  const feedEta = status === "running" && progress.feedRate ? progress.estimatedSecondsRemaining ?? null : null;
+  const eta = feedEta != null && (done || remaining === 0 || !perMinute) ? feedEta
+    : !running || remaining === 0 ? null
     : perMinute && remaining != null ? Math.ceil((remaining / perMinute) * 60)
     : progress.estimatedSecondsRemaining ?? null;
   const finishAt = eta != null && eta > 0 ? new Date(now + eta * 1_000) : null;
@@ -109,7 +113,9 @@ export default function ImportProgress({ progress, projectUsers, connectedAt, sy
     : status === "error" ? (de ? "Abgleich angehalten" : "Sync stopped")
     : status === "waiting" ? (de ? "Wartet auf den nächsten Abgleich" : "Waiting for the next sync")
     : de ? "Nutzer werden abgeglichen" : "Syncing users";
-  const timeText = done ? null
+  const timeText = (done || remaining === 0) && status === "running" && eta != null && eta > 0
+    ? `${de ? "Neueste Änderungen werden geholt" : "Getting the latest changes"} · ${roughDuration(eta, de)} ${de ? "verbleibend" : "remaining"}`
+    : done ? null
     : status === "paused" ? (de ? "Pausiert. „Jetzt abgleichen“ setzt hier fort." : "Paused. Sync now continues from here.")
     : status === "limit" ? (de ? "Tariflimit erreicht. Upgrade, um fortzufahren." : "Plan limit reached. Upgrade to continue.")
     : status === "error" ? (de ? "Nach einem Fehler angehalten. Erneut versuchen, um fortzufahren." : "Stopped after an error. Retry to continue.")

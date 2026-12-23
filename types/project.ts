@@ -571,6 +571,8 @@ export type IntegrationSettings = {
         estimatedSecondsRemaining?: number | null;
         /** Users per minute, smoothed over recent batches (what the estimate is based on). */
         usersPerMinute?: number | null;
+        /** Time-ordered passes: feed ms read per wall ms (the server times them by it). */
+        feedRate?: number | null;
         /** When the displayed rate was last measured; old rates must not look live. */
         sampledAt?: string;
     phasesSeen?: string[];
