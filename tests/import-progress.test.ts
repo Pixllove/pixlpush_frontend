@@ -19,9 +19,9 @@ describe('sync progress numbers', () => {
     expect(progressNumbers(p({ phase: 'complete', usersProcessed: 990 }), 'running')).toMatchObject({ synced: 1_000, remaining: 0, percent: 100, eta: null });
   });
 
-  it('a stalled import (count unchanged for 3 minutes, even while batches arrive) never shows a frozen speed or time left', () => {
+  it('a stalled import (count unchanged for 3 minutes) keeps showing the last measured speed and time left', () => {
     const r = progressNumbers(p({ usersPerMinute: 150, sampledAt: new Date(0).toISOString(), updatedAt: new Date(199_000).toISOString() }), 'running', 200_000);
-    expect(r).toMatchObject({ stalled: true, perMinute: null, eta: null, remaining: 750 });
+    expect(r).toMatchObject({ stalled: true, remaining: 750, perMinute: 150, eta: 300 });
   });
 
   it('counts the users already in PixlPush exactly, even when the feed counter lags', () => {
