@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildPricing } from '@/components/website/PricingExperience';
+import { availablePricingCurrencies, buildPricing } from '@/components/website/PricingExperience';
 import { currencyForCountry } from '@/lib/currency';
 import { priceOf, PUBLIC_PRICES } from '@/lib/billing';
 import type { LocalPricing } from '@/hooks/use-local-pricing';
@@ -55,7 +55,28 @@ describe('buildPricing', () => {
     expect(p.approximate).toBe(true);
   });
   it('falls back to USD when there is no rate', () => {
-    expect(buildPricing('pkr', { ...api, usdRate: null }).currency).toBe('usd');
+    expect(buildPricing('pkr', { ...api, usdRate: null, plans: [] }).currency).toBe('usd');
+  });
+  it('keeps exact catalog prices for a zero-decimal currency without an FX rate', () => {
+    const jpy: LocalPricing = {
+      ...api,
+      currency: 'jpy',
+      usdRate: null,
+      plans: api.plans.map((item) => ({
+        ...item,
+        display: {
+          month: {
+            usd: item.display.month.usd,
+            local: quote('jpy', 'month', item.code === 'starter' ? '4350' : item.code === 'pro' ? '11850' : '0', false),
+          },
+          year: {
+            usd: item.display.year.usd,
+            local: quote('jpy', 'year', item.code === 'starter' ? '43500' : item.code === 'pro' ? '118500' : '0', false),
+          },
+        },
+      })),
+    };
+    expect(buildPricing('jpy', jpy).prices.starter.month).toBe(4350);
   });
 });
 
@@ -63,6 +84,25 @@ describe('priceOf', () => {
   it('prefers the USD Stripe price even when AED is listed first', () => {
     const prices = [{ ...PUBLIC_PRICES[0], currency: 'aed' as const, unitAmount: 10700 }, ...PUBLIC_PRICES];
     expect(priceOf(prices, 'starter', 'month')).toMatchObject({ currency: 'usd', unitAmount: 2900 });
+  });
+
+  it('uses the selected Stripe currency when that price exists', () => {
+    const prices = [{ ...PUBLIC_PRICES[0], currency: 'aed' as const, unitAmount: 8025 }, ...PUBLIC_PRICES];
+    expect(priceOf(prices, 'starter', 'month', 'aed')).toMatchObject({ currency: 'aed', unitAmount: 8025 });
+  });
+});
+
+describe('pricing currency choices', () => {
+  it('keeps USD first and exposes the sellable non-USD catalog currencies', () => {
+    expect(availablePricingCurrencies({ ...api, currency: 'usd', supportedCurrencies: ['aed', 'usd', 'eur', 'eur'] })).toEqual(['usd', 'aed', 'eur']);
+  });
+
+  it('keeps the visitor currency visible alongside the approved checkout currencies', () => {
+    expect(availablePricingCurrencies({ ...api, currency: 'aed', visitorCurrency: 'pkr', supportedCurrencies: ['usd', 'aed', 'eur'] })).toEqual(['usd', 'pkr', 'aed', 'eur']);
+  });
+
+  it('shows only USD until the backend returns the approved Stripe catalog', () => {
+    expect(availablePricingCurrencies()).toEqual(['usd']);
   });
 });
 
@@ -83,10 +123,30 @@ describe('GET /api/plans fallback', () => {
     const { GET } = await import('@/app/api/plans/route');
     expect((await (await GET(new Request('http://localhost/api/plans'))).json()).data.plans).toHaveLength(3);
   });
+  it('passes through the backend visitor currency for the automatic display', async () => {
+    vi.doMock('@/lib/auth/server', () => ({
+      callBackend: async () => ({
+        ok: true,
+        status: 200,
+        body: { data: { country: 'PK', visitorCurrency: 'pkr', currency: 'pkr', usdRate: 280, supportedCurrencies: ['usd', 'aed', 'eur'], plans: [] } },
+      }),
+    }));
+    const { GET } = await import('@/app/api/plans/route');
+    const response = await GET(new Request('http://localhost/api/plans?currency=auto'));
+    expect((await response.json()).data).toMatchObject({ country: 'PK', visitorCurrency: 'pkr', currency: 'pkr', supportedCurrencies: ['usd', 'aed', 'eur'] });
+  });
   it('uses USD when the IP lookup fails', async () => {
     vi.doMock('@/lib/auth/server', () => ({ callBackend: async () => ({ ok: false, status: 500, body: {} }) }));
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
     const { GET } = await import('@/app/api/plans/route');
     expect((await (await GET(new Request('http://localhost/api/plans'))).json()).data.currency).toBe('usd');
+  });
+  it('preserves an explicit backend currency error instead of creating an FX fallback', async () => {
+    vi.doMock('@/lib/auth/server', () => ({ callBackend: async () => ({ ok: false, status: 500, body: {} }) }));
+    vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({ rates: { EUR: 0.92 } }) })));
+    const { GET } = await import('@/app/api/plans/route');
+    const response = await GET(new Request('http://localhost/api/plans?currency=eur'));
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({});
   });
 });

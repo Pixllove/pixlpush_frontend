@@ -17,7 +17,10 @@ import {
   Chip,
   Container,
   Divider,
+  FormControl,
   Grid,
+  MenuItem,
+  Select,
   Stack,
   Table,
   TableBody,
@@ -32,7 +35,7 @@ import {
   Tabs,
 } from '@mui/material';
 import { SiteShell } from './SiteShell';
-import { toMinor, useLocalPricing, type LocalPricing } from '@/hooks/use-local-pricing';
+import { currencyMinorUnit, toMinor, useLocalPricing, type LocalPricing } from '@/hooks/use-local-pricing';
 import { ProviderComparison } from './ProviderComparison';
 import { useCurrentUser } from '@/hooks/auth/use-current-user';
 import type { BillingInterval, PaidPlan } from '@/types/project';
@@ -48,7 +51,7 @@ type FeatureValue = 'Included' | 'Limited' | 'Not included' | 'Custom' | 'Upgrad
 interface Pricing {
   currency: Currency;
   prices: Record<PaidPlan, { month: number; year: number }>;
-  /// Converted from USD for display; checkout is charged in USD.
+  /// Converted from USD when the selected currency has no exact catalog quote.
   approximate: boolean;
   /// Per 1,000 Starter email overage sends.
   emailOverage: number;
@@ -64,19 +67,26 @@ const USD_PRICING: Pricing = { currency: 'usd', prices: USD_PRICES, approximate:
 export function buildPricing(currency: Currency, data: LocalPricing | undefined): Pricing {
   if (!data) return USD_PRICING;
   const rate = currency === 'usd' ? 1 : data.usdRate;
-  if (!rate) return USD_PRICING;
   const side = currency === 'usd' ? 'usd' : 'local';
+  const hasExactQuotes = currency === 'usd' || (['starter', 'pro'] as PaidPlan[]).every((plan) => {
+    const item = data.plans.find((candidate) => candidate.code === plan);
+    return item?.display.month?.[side]?.currency === currency && item.display.year?.[side]?.currency === currency;
+  });
+  if (!rate && !hasExactQuotes) return USD_PRICING;
+  const conversionRate = rate ?? 1;
   const amount = (plan: PaidPlan, interval: BillingInterval) => {
     const quote = data.plans.find((p) => p.code === plan)?.display[interval]?.[side];
-    return quote && quote.currency === currency ? toMinor(quote.amount) : Math.round(USD_PRICES[plan][interval] * rate);
+    return quote && quote.currency === currency
+      ? toMinor(quote.amount, currency)
+      : Math.round((USD_PRICES[plan][interval] / 100) * conversionRate * currencyMinorUnit(currency));
   };
   const starter = data.plans.find((p) => p.code === 'starter');
   return {
     currency,
     prices: { starter: { month: amount('starter', 'month'), year: amount('starter', 'year') }, pro: { month: amount('pro', 'month'), year: amount('pro', 'year') } },
     approximate: currency !== 'usd' && (starter?.display.month?.local?.approximate ?? true),
-    emailOverage: Math.round(USD_PRICING.emailOverage * rate),
-    reachableRate: { starter: USD_PRICING.reachableRate.starter * rate, pro: USD_PRICING.reachableRate.pro * rate },
+    emailOverage: Math.round((USD_PRICING.emailOverage / 100) * conversionRate * currencyMinorUnit(currency)),
+    reachableRate: { starter: USD_PRICING.reachableRate.starter * conversionRate, pro: USD_PRICING.reachableRate.pro * conversionRate },
     savePercent: Math.round(Number(starter?.annualDiscountPercent ?? 17)),
   };
 }
@@ -156,8 +166,8 @@ const faq = [
   ['Are taxes included in the prices?', 'No. Prices are exclusive of applicable taxes. Stripe calculates tax at checkout using your billing country and billing address.'],
 ];
 
-const money = (minor: number, currency: Currency) => new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase(), maximumFractionDigits: 0 }).format(minor / 100);
-const moneyExact = (minor: number, currency: Currency) => minor === 0 ? money(0, currency) : new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase(), minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(minor / 100);
+const money = (minor: number, currency: Currency) => new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase(), maximumFractionDigits: 0 }).format(minor / currencyMinorUnit(currency));
+const moneyExact = (minor: number, currency: Currency) => minor === 0 ? money(0, currency) : new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase(), minimumFractionDigits: currencyMinorUnit(currency) === 1 ? 0 : 2, maximumFractionDigits: currencyMinorUnit(currency) === 1 ? 0 : 2 }).format(minor / currencyMinorUnit(currency));
 const moneyPerUser = (rate: number, currency: Currency) => new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase(), minimumFractionDigits: rate < 0.01 ? 3 : 2, maximumFractionDigits: 3 }).format(rate);
 const number = (value: number) => value.toLocaleString('en-US');
 /** Shows the table's USD amounts ($0.01, $5, …) in the selected currency, using the page's USD rate. */
@@ -166,7 +176,7 @@ const localizeUsd = (text: string, pricing: Pricing) => {
   const rate = pricing.reachableRate.starter / USD_PRICING.reachableRate.starter;
   return text.replace(/\$(\d+(?:\.\d+)?)/g, (_, usd: string) => {
     const amount = Number(usd) * rate;
-    return Number(usd) < 1 ? moneyPerUser(amount, pricing.currency) : money(Math.round(amount * 100), pricing.currency);
+    return Number(usd) < 1 ? moneyPerUser(amount, pricing.currency) : money(Math.round(amount * currencyMinorUnit(pricing.currency)), pricing.currency);
   });
 };
 const pricingValueBand = (value: number) => value <= 2000 ? '0_2k' : value <= 10000 ? '2k_10k' : value <= 50000 ? '10k_50k' : value <= 250000 ? '50k_250k' : '250k_plus';
@@ -187,11 +197,27 @@ function CostTooltip({ title, children }: { title: string; children: ReactNode }
 }
 
 function planHref(plan: PaidPlan, interval: BillingInterval, currency: Currency, authenticated: boolean) {
-  // Charged in USD; Stripe Adaptive Pricing shows the buyer's currency at checkout.
-  void currency;
-  const query = `plan=${plan}&interval=${interval}&currency=usd`;
+  const query = new URLSearchParams({ plan, interval, currency }).toString();
   return authenticated ? `/dashboard/billing/checkout?${query}` : `/get-started?${query}`;
 }
+
+/** Keep USD first and only expose currencies returned by the sellable Stripe catalog. */
+export function availablePricingCurrencies(data?: LocalPricing): Currency[] {
+  const fromApi = [data?.visitorCurrency ?? data?.currency ?? '', ...(data?.supportedCurrencies ?? [])]
+    .map((value) => value.trim().toLowerCase())
+    .filter((value) => /^[a-z]{3}$/.test(value));
+  const currencies = Array.from(new Set(fromApi));
+  return ['usd', ...currencies.filter((value) => value !== 'usd')];
+}
+
+const currencyDisplayNames = typeof Intl !== 'undefined' && 'DisplayNames' in Intl
+  ? new Intl.DisplayNames(['en'], { type: 'currency' })
+  : null;
+const currencyLabel = (currency: Currency) => {
+  const code = currency.toUpperCase();
+  const name = currencyDisplayNames?.of(code);
+  return name ? `${code} · ${name}` : code;
+};
 
 function statusColor(value: FeatureValue) {
   if (value === 'Included' || value === 'Unlimited' || value === 'Priority') return '#16814d';
@@ -273,15 +299,30 @@ export default function PricingExperience() {
   const { t } = useTranslation();
   const [interval, setInterval] = useState<BillingInterval>('month');
   const [currency, setCurrency] = useState<Currency>('usd');
-  const { data: local } = useLocalPricing();
-  // The visitor's currency by IP. Shown by default unless they picked USD before.
-  const localCurrency = local && local.currency !== 'usd' && local.usdRate ? local.currency : null;
+  const { data: detectedPricing } = useLocalPricing('auto');
+  const availableCurrencies = useMemo(() => availablePricingCurrencies(detectedPricing), [detectedPricing]);
+  const secondaryCurrencies = availableCurrencies.filter((value) => value !== 'usd');
+  const secondaryCurrencyKey = secondaryCurrencies.join('|');
+  const [secondaryCurrency, setSecondaryCurrency] = useState<Currency>(secondaryCurrencies[0] ?? 'aed');
+  // The visitor's currency is the default second choice, but a saved choice wins when it is still sellable.
+  const localCurrency = detectedPricing && (detectedPricing.visitorCurrency ?? detectedPricing.currency) !== 'usd'
+    ? (detectedPricing.visitorCurrency ?? detectedPricing.currency).toLowerCase()
+    : null;
+  const isLocalDisplayCurrency = Boolean(localCurrency && currency === localCurrency);
+  const { data: selectedPricing } = useLocalPricing(currency, { enabled: currency !== 'usd' && !isLocalDisplayCurrency });
   useEffect(() => {
-    if (!localCurrency) return;
-    const stored = window.localStorage.getItem('pixlpush-pricing-currency');
-    setCurrency(stored === 'usd' ? 'usd' : localCurrency);
-  }, [localCurrency]);
-  const pricing = useMemo(() => buildPricing(currency, local), [currency, local]);
+    const availableSecondaryCurrencies = secondaryCurrencyKey ? secondaryCurrencyKey.split('|') : [];
+    if (!availableSecondaryCurrencies.length) return;
+    const stored = window.localStorage.getItem('pixlpush-pricing-currency')?.toLowerCase();
+    const preferredSecond = stored && stored !== 'usd' && availableSecondaryCurrencies.includes(stored)
+      ? stored
+      : localCurrency && availableSecondaryCurrencies.includes(localCurrency) ? localCurrency : availableSecondaryCurrencies[0];
+    setSecondaryCurrency(preferredSecond);
+    setCurrency(stored === 'usd' ? 'usd' : preferredSecond);
+  }, [localCurrency, secondaryCurrencyKey]);
+  const pricing = useMemo(() => buildPricing(currency, currency === 'usd' || isLocalDisplayCurrency ? detectedPricing : selectedPricing), [currency, detectedPricing, isLocalDisplayCurrency, selectedPricing]);
+  const supportedCheckoutCurrencies = useMemo(() => new Set((detectedPricing?.supportedCurrencies ?? []).map((value) => value.toLowerCase())), [detectedPricing]);
+  const checkoutCurrency = supportedCheckoutCurrencies.has(currency) ? currency : 'usd';
   const [pushReachable, setPushReachable] = useState(2000);
   const [emailSends, setEmailSends] = useState(10000);
   const calculatorRef = useRef<HTMLDivElement>(null);
@@ -291,6 +332,7 @@ export default function PricingExperience() {
       trackNamedWebsiteEvent('pricing_currency_changed', { currency: value, source: 'pricing_controls' });
     }
     setCurrency(value);
+    if (value !== 'usd') setSecondaryCurrency(value);
     window.localStorage.setItem('pixlpush-pricing-currency', value);
   };
   const chooseInterval = (value: BillingInterval, source: 'plans' | 'calculator') => {
@@ -299,7 +341,6 @@ export default function PricingExperience() {
     }
     setInterval(value);
   };
-  const displayCurrencies: Currency[] = localCurrency ? ['usd', localCurrency] : ['usd'];
   const scrollToCalculator = () => {
     trackNamedWebsiteEvent('pricing_calculator_opened', { source: 'pricing_card' });
     calculatorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -386,20 +427,36 @@ export default function PricingExperience() {
               <Tab value="month" label={t('site.pricing.monthly')} />
               <Tab value="year" label={<>{t('site.pricing.yearly')}<Chip label={t('site.pricing.save', { percent: pricing.savePercent })} size="small" color="success" /></>} />
             </Tabs>
-            <Box sx={{ alignSelf: { xs: 'flex-end', md: 'auto' } }}>
-              <Tabs value={currency} onChange={(_, value) => chooseCurrency(value)} aria-label={t('site.pricing.aria.currency')} data-firebase-button="pricing_currency" data-firebase-event="pricing_currency_tab_clicked" data-firebase-section="pricing_controls" sx={{ mb: 0 }}>
-                {displayCurrencies.map((value) => <Tab key={value} value={value} label={value.toUpperCase()} />)}
+            <Box sx={{ alignSelf: { xs: 'flex-end', md: 'auto' }, display: 'flex', alignItems: 'center', gap: .6 }}>
+              <Tabs value={currency === 'usd' ? 'usd' : false} onChange={() => chooseCurrency('usd')} aria-label={t('site.pricing.aria.currency')} data-firebase-button="pricing_currency" data-firebase-event="pricing_currency_tab_clicked" data-firebase-section="pricing_controls" sx={{ mb: 0 }}>
+                <Tab value="usd" label="USD" />
               </Tabs>
+              <FormControl size="small" sx={{ minWidth: { xs: 128, sm: 150 } }}>
+                <Select
+                  value={secondaryCurrencies.includes(secondaryCurrency) ? secondaryCurrency : (secondaryCurrencies[0] ?? '')}
+                  onChange={(event) => chooseCurrency(String(event.target.value))}
+                  displayEmpty
+                  aria-label={t('site.pricing.aria.currency')}
+                  IconComponent={ExpandMoreRounded}
+                  disabled={!secondaryCurrencies.length}
+                  data-firebase-button="pricing_currency_dropdown"
+                  data-firebase-event="pricing_currency_dropdown_changed"
+                  data-firebase-section="pricing_controls"
+                  sx={{ backgroundColor: '#fff', '& .MuiSelect-select': { py: 1.15 } }}
+                >
+                  {secondaryCurrencies.map((value) => <MenuItem key={value} value={value}>{currencyLabel(value)}</MenuItem>)}
+                </Select>
+              </FormControl>
             </Box>
           </Box>
         </Stack>
         <Grid container spacing={2.25} alignItems="stretch" sx={{ order: 2 }}>
-          <PricingCard plan="free" interval={interval} pricing={pricing} currency={currency} authenticated={isAuthenticated} onEstimate={scrollToCalculator} />
-          <PricingCard plan="starter" interval={interval} pricing={pricing} currency={currency} authenticated={isAuthenticated} recommended onEstimate={scrollToCalculator} />
-          <PricingCard plan="pro" interval={interval} pricing={pricing} currency={currency} authenticated={isAuthenticated} onEstimate={scrollToCalculator} />
-          <PricingCard plan="enterprise" interval={interval} pricing={pricing} currency={currency} authenticated={isAuthenticated} onSales={goToSales} onEstimate={scrollToCalculator} />
+          <PricingCard plan="free" interval={interval} pricing={pricing} currency={currency} checkoutCurrency={checkoutCurrency} authenticated={isAuthenticated} onEstimate={scrollToCalculator} />
+          <PricingCard plan="starter" interval={interval} pricing={pricing} currency={currency} checkoutCurrency={checkoutCurrency} authenticated={isAuthenticated} recommended onEstimate={scrollToCalculator} />
+          <PricingCard plan="pro" interval={interval} pricing={pricing} currency={currency} checkoutCurrency={checkoutCurrency} authenticated={isAuthenticated} onEstimate={scrollToCalculator} />
+          <PricingCard plan="enterprise" interval={interval} pricing={pricing} currency={currency} checkoutCurrency={checkoutCurrency} authenticated={isAuthenticated} onSales={goToSales} onEstimate={scrollToCalculator} />
         </Grid>
-        <Box sx={{ order: 3 }}><ComparisonTable interval={interval} pricing={pricing} currency={currency} authenticated={isAuthenticated} onSales={goToSales} /></Box>
+        <Box sx={{ order: 3 }}><ComparisonTable interval={interval} pricing={pricing} currency={currency} checkoutCurrency={checkoutCurrency} authenticated={isAuthenticated} onSales={goToSales} /></Box>
 
         <Box ref={calculatorRef} sx={{ mt: 6, scrollMarginTop: 28, order: 5 }}>
           <Box sx={{ position: 'relative', mb: 2.5 }}>
@@ -490,7 +547,7 @@ export default function PricingExperience() {
   );
 }
 
-function PricingCard({ plan, interval, pricing, currency, authenticated, recommended, onSales, onEstimate }: { plan: PlanKey; interval: BillingInterval; pricing: Pricing; currency: Currency; authenticated: boolean; recommended?: boolean; onSales?: () => void; onEstimate: () => void }) {
+function PricingCard({ plan, interval, pricing, currency, checkoutCurrency, authenticated, recommended, onSales, onEstimate }: { plan: PlanKey; interval: BillingInterval; pricing: Pricing; currency: Currency; checkoutCurrency: Currency; authenticated: boolean; recommended?: boolean; onSales?: () => void; onEstimate: () => void }) {
   const { t } = useTranslation();
   const detail = planDetails[plan];
   const isPaid = plan === 'starter' || plan === 'pro';
@@ -499,7 +556,7 @@ function PricingCard({ plan, interval, pricing, currency, authenticated, recomme
   const annualMonthly = isPaid ? Math.round(annual / 12) : 0;
   // Long local amounts (PKR 21,862) get a smaller size so "/ month" stays on the same line.
   const priceLabel = isPaid ? money(interval === 'year' ? annualMonthly : monthly, currency) : plan === 'free' ? money(0, currency) : t('site.pricing.custom');
-  const href = isPaid ? planHref(plan, interval, currency, authenticated) : '/get-started?plan=free';
+  const href = isPaid ? planHref(plan, interval, checkoutCurrency, authenticated) : '/get-started?plan=free';
   const accent = plan === 'enterprise' ? '#e27b4f' : recommended ? '#6422c5' : '#7e5bb7';
   const tag = t(`site.pricing.plans.${planTranslationKey(plan)}.tag`);
   const surface = '#fff';
@@ -540,7 +597,7 @@ function PricingCard({ plan, interval, pricing, currency, authenticated, recomme
   );
 }
 
-function ComparisonTable({ interval, pricing, currency, authenticated, onSales }: { interval: BillingInterval; pricing: Pricing; currency: Currency; authenticated: boolean; onSales: () => void }) {
+function ComparisonTable({ interval, pricing, currency, checkoutCurrency, authenticated, onSales }: { interval: BillingInterval; pricing: Pricing; currency: Currency; checkoutCurrency: Currency; authenticated: boolean; onSales: () => void }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const visibleGroups = (expanded ? comparisonGroups : comparisonGroups.slice(0, 3)).map((category) => ({ category, index: comparisonGroups.indexOf(category) }));
@@ -569,8 +626,8 @@ function ComparisonTable({ interval, pricing, currency, authenticated, onSales }
   ]);
   const planActions: Record<PlanKey, { label: string; href?: string; onClick?: () => void }> = {
     free: { label: authenticated ? t('site.pricing.choosePlan') : t('site.pricing.startFree'), href: '/get-started?plan=free' },
-    starter: { label: authenticated ? t('site.pricing.choosePlan') : t('site.pricing.startFree'), href: planHref('starter', interval, currency, authenticated) },
-    pro: { label: authenticated ? t('site.pricing.choosePlan') : t('site.pricing.startFree'), href: planHref('pro', interval, currency, authenticated) },
+    starter: { label: authenticated ? t('site.pricing.choosePlan') : t('site.pricing.startFree'), href: planHref('starter', interval, checkoutCurrency, authenticated) },
+    pro: { label: authenticated ? t('site.pricing.choosePlan') : t('site.pricing.startFree'), href: planHref('pro', interval, checkoutCurrency, authenticated) },
     enterprise: { label: t('site.pricing.talkToSales'), onClick: onSales },
   };
   const planPrice = (plan: PlanKey) => {

@@ -13,7 +13,7 @@ export const PUBLIC_PRICES: BillingPrice[] = [
   { plan: "pro", interval: "year", unitAmount: 79000, currency: "usd", taxExclusive: true },
 ];
 
-/** Plans are charged in USD; Stripe shows the buyer's local currency at payment. */
+/** The selected approved currency is sent to the backend; the backend chooses the Stripe price. */
 export const priceOf = (prices: BillingPrice[], plan: PaidPlan, interval: BillingInterval, currency = "usd") =>
   prices.find((price) => price.plan === plan && price.interval === interval && price.currency === currency)
   ?? PUBLIC_PRICES.find((price) => price.plan === plan && price.interval === interval)!;
@@ -25,8 +25,8 @@ export function formatMoney(minor: number, currency = "aed") {
 }
 
 /** What paying yearly saves against twelve monthly payments, in the smallest currency unit. */
-export const yearlySaving = (prices: BillingPrice[], plan: PaidPlan) =>
-  priceOf(prices, plan, "month").unitAmount * 12 - priceOf(prices, plan, "year").unitAmount;
+export const yearlySaving = (prices: BillingPrice[], plan: PaidPlan, currency = "usd") =>
+  priceOf(prices, plan, "month", currency).unitAmount * 12 - priceOf(prices, plan, "year", currency).unitAmount;
 
 export const formatBillingDate = (value?: string | null) =>
   value ? new Date(value).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—";

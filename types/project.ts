@@ -814,7 +814,7 @@ export interface UserStats {
 export interface CheckoutInput {
   plan: PaidPlan;
   interval: BillingInterval;
-  /// The stored price currency (USD). Stripe localizes what the buyer sees.
+  /// The selected approved Stripe price currency.
   currency?: string;
   address: { name: string; line1: string; line2?: string; city?: string; state?: string; postalCode?: string; country: string };
 }

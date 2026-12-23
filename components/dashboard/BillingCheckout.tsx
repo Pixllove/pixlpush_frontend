@@ -32,6 +32,7 @@ export default function BillingCheckout() {
   const searchParams = useSearchParams();
   const plan: PaidPlan = searchParams.get("plan") === "starter" ? "starter" : "pro";
   const [interval, setInterval] = useState<BillingInterval>(searchParams.get("interval") === "year" ? "year" : "month");
+  const requestedCurrency = searchParams.get("currency")?.toLowerCase() ?? "usd";
   const { active } = useActiveProject();
   const projectId = active?.id;
 
@@ -41,7 +42,9 @@ export default function BillingCheckout() {
     queryFn: () => billingApi.subscription(projectId!),
     enabled: Boolean(projectId) && canManageBilling(active?.role),
   });
-  const price = priceOf(pricesQuery.data ?? [], plan, interval);
+  const catalogPrices = pricesQuery.data;
+  const selectedPrice = catalogPrices?.find((item) => item.plan === plan && item.interval === interval && item.currency === requestedCurrency);
+  const price = selectedPrice ?? (requestedCurrency === "usd" ? priceOf(catalogPrices ?? [], plan, interval, requestedCurrency) : null);
   const current = subscriptionQuery.data?.subscription;
   const alreadyPaid = Boolean(current && current.plan !== "free" && current.status !== "incomplete");
 
@@ -59,17 +62,27 @@ export default function BillingCheckout() {
   if (!stripePromise) {
     return <Stack gap={2}>{back}<Alert severity="warning" sx={{ borderRadius: 2 }}>Payments are not available yet: the Stripe publishable key is not configured for this site.</Alert></Stack>;
   }
+  if (pricesQuery.isLoading || !price) {
+    return (
+      <Stack gap={2}>
+        {back}
+        <Alert severity={pricesQuery.isLoading ? "info" : "error"} sx={{ borderRadius: 2 }}>
+          {pricesQuery.isLoading ? "Loading available prices…" : `The ${requestedCurrency.toUpperCase()} price is not available for this plan. Choose another currency.`}
+        </Alert>
+      </Stack>
+    );
+  }
 
   return (
     <Stack gap={2}>
       {back}
       {/* Deferred intent: the form renders before anything exists in Stripe; the subscription is only created on Pay. */}
       <Elements
-        key={`${projectId}-${plan}-${interval}`}
+        key={`${projectId}-${plan}-${interval}-${price.currency}`}
         stripe={stripePromise}
         options={{ mode: "subscription", amount: price.unitAmount, currency: price.currency, appearance }}
       >
-        <CheckoutForm projectId={projectId!} plan={plan} interval={interval} onInterval={setInterval} unitAmount={price.unitAmount} currency={price.currency} saving={yearlySaving(pricesQuery.data ?? [], plan)} />
+        <CheckoutForm projectId={projectId!} plan={plan} interval={interval} onInterval={setInterval} unitAmount={price.unitAmount} currency={price.currency} saving={yearlySaving(pricesQuery.data ?? [], plan, price.currency)} />
       </Elements>
     </Stack>
   );
@@ -118,7 +131,7 @@ function CheckoutForm({ projectId, plan, interval, onInterval, unitAmount, curre
     }, 500);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [addressKey, plan, interval, projectId]);
+  }, [addressKey, plan, interval, projectId, currency]);
 
   const pay = async () => {
     if (!stripe || !elements || !address || paying) return;
