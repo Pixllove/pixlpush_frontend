@@ -100,6 +100,7 @@ export function formatUserTime(
 export function formatUserLocalDateTime(
   value: string | number | Date | null | undefined,
   timeZone = getViewerTimezone(),
+  withSeconds = false,
 ): string {
   if (value === null || value === undefined || value === "") return "—";
   const date = value instanceof Date ? value : new Date(value);
@@ -108,7 +109,7 @@ export function formatUserLocalDateTime(
     return `${new Intl.DateTimeFormat(undefined, {
       timeZone,
       dateStyle: "medium",
-      timeStyle: "short",
+      timeStyle: withSeconds ? "medium" : "short",
       hour12: true,
     }).format(date)} (${offsetLabel(date, timeZone)})`;
   } catch {

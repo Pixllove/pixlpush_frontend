@@ -62,10 +62,10 @@ const errorText = (e: unknown, t: (key: string) => string) =>
   (e as ApiError)?.code === 'NETWORK_ERROR' ? t('dashboard.auditLogs.errors.network') : t('dashboard.auditLogs.errors.load');
 
 export const fullDate = (iso: string) =>
-  formatUserLocalDateTime(iso);
+  formatUserLocalDateTime(iso, undefined, true);
 
 /** Show a real viewer-local timestamp on every audit row, including recent events. */
-const displayTimestamp = (iso: string) => formatUserLocalDateTime(iso);
+const displayTimestamp = (iso: string) => formatUserLocalDateTime(iso, undefined, true);
 
 const actorName = (e: AuditLogEntry) => (e.actor ? e.actor.name ?? e.actor.email : 'System');
 
