@@ -415,7 +415,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
               ) : null}
             </UserDetailSection>
           </Card>
-          {user?.journeys?.length ? <UserJourneysCard journeys={user.journeys} german={german} /> : null}
+          {user?.journeys?.length && active?.id ? <UserJourneysCard projectId={active.id} userId={user.id} canEdit journeys={user.journeys} german={german} /> : null}
           {user && active?.id && <UserMembershipCard projectId={active.id} user={user} german={german} />}
           <Card className="group-section-card user-engagement-card">
             <Typography variant="h3">{userText(german, "Engagement", "Interaktion")}</Typography>

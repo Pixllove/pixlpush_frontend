@@ -926,6 +926,9 @@ export const usersApi = {
   deleteImported: (projectId: string, userIds: string[]) =>
     authRequest<{ deleted: number; skipped: number }>(at(projectId, "/users/delete"), { userIds }, BASE, "POST"),
   /** Hand-picked lifecycle segment (null = none), or back to automatic sorting. */
+  /** Takes the user out of a journey by hand (their queued messages are canceled). */
+  exitJourney: (projectId: string, userId: string, journeyId: string) =>
+    authRequest<{ ok: true; exited: number }>(at(projectId, `/users/${encodeURIComponent(userId)}/journeys/${encodeURIComponent(journeyId)}/exit`), {}, BASE),
   setSegment: (projectId: string, userId: string, input: { segmentId: string | null } | { automatic: true }) =>
     authRequest<{ ok: true }>(at(projectId, `/users/${encodeURIComponent(userId)}/segment`), input, BASE, "PUT"),
   /** Adds the user to a group without conditions (groupId) or to a new group (name). */

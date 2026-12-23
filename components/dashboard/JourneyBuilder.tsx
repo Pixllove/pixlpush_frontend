@@ -55,6 +55,7 @@ import {
   emailApi,
   eventsApi,
   journeysApi,
+  usersApi,
   lifecycleSegmentsApi,
   pushApi,
   type JourneyMetricUser,
@@ -1444,6 +1445,24 @@ function MetricUsersPanel({ blockId, blockTitle, type, label, onClose }: OpenMet
     // Keep the current page on screen, dimmed under the top bar, while the next one loads.
     placeholderData: keepPreviousData,
   });
+  // "Remove from journey": first click asks, the second removes (the row is a link to the profile).
+  const queryClient = useQueryClient();
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState("");
+  const removeUser = async (userId: string) => {
+    setRemoving(userId);
+    setRemoveError("");
+    try {
+      await usersApi.exitJourney(projectId!, userId, journeyId!);
+      setConfirmId(null);
+      await queryClient.invalidateQueries({ queryKey: ["projects", projectId, "journeys", journeyId] });
+    } catch (cause) {
+      setRemoveError(journeyError(cause));
+    } finally {
+      setRemoving(null);
+    }
+  };
   const rows = users.data?.items ?? [];
   const total = users.data?.total ?? 0;
   const syncedTotal = users.data?.syncedTotal ?? 0;
@@ -1515,6 +1534,7 @@ function MetricUsersPanel({ blockId, blockTitle, type, label, onClose }: OpenMet
           </Typography>
         ) : (
           <Box sx={pagingBodySx(refreshing)}>
+            {removeError && <Typography color="error" fontSize="var(--fs-12)" sx={{ px: 1, py: 1 }}>{removeError}</Typography>}
             {syncedTotal > total && !search && (
               <Typography fontSize="var(--fs-12)" color="text.secondary" sx={{ px: 1, py: 1 }}>
                 {german
@@ -1556,6 +1576,24 @@ function MetricUsersPanel({ blockId, blockTitle, type, label, onClose }: OpenMet
                         >
                           {statusText && jt(statusText)}
                         </Box>
+                      )}
+                      {row.journey?.status === "active" && !user.deletedAt && (
+                        <Button
+                          size="small"
+                          color="error"
+                          variant={confirmId === user.id ? "contained" : "text"}
+                          disabled={removing === user.id}
+                          sx={{ minHeight: 32, whiteSpace: "nowrap" }}
+                          title={german ? "Diese Person aus der Journey entfernen" : "Take this person out of the journey"}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            if (confirmId === user.id) void removeUser(user.id);
+                            else setConfirmId(user.id);
+                          }}
+                        >
+                          {removing === user.id ? (german ? "Entferne…" : "Removing…") : confirmId === user.id ? (german ? "Wirklich entfernen?" : "Confirm remove") : (german ? "Entfernen" : "Remove")}
+                        </Button>
                       )}
                     </Stack>
                     {(user.name || user.email) && (

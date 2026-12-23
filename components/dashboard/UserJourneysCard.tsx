@@ -15,7 +15,9 @@ import {
   TimerRounded,
   TimelineRounded,
 } from "@mui/icons-material";
-import { Box, Button, Card, Chip, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from "@mui/material";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { usersApi } from "@/lib/projects/api";
 import type { UserJourney, UserJourneyStep } from "@/types/project";
 import { formatUserDateTime } from "@/lib/timezone";
 
@@ -42,6 +44,7 @@ const ERRORS: Record<string, [string, string]> = {
   fcm_third_party_auth_error: ["push provider rejected the credentials", "Push-Anbieter hat die Zugangsdaten abgelehnt"],
   already_in_old_tool: ["already went through this journey in your old tool", "hat diese Journey im alten Tool schon durchlaufen"],
   left_audience: ["their segment changed", "ihr Segment hat sich geändert"],
+  removed_by_hand: ["removed by hand", "manuell entfernt"],
   user_deleted: ["the account was deleted", "das Konto wurde gelöscht"],
   migration_drain: ["canceled when the journey was switched", "beim Umstellen der Journey abgebrochen"],
   migration_rollback: ["canceled when the journey was switched back", "beim Zurückstellen abgebrochen"],
@@ -106,7 +109,7 @@ function JourneyPath({ j, german }: { j: UserJourney; german: boolean }) {
         const detail = s.type === "delay" && s.detail
           ? t(german, `Pause for ${s.detail} before the next step.`, `Vor dem nächsten Schritt ${s.detail} pausieren.`)
           : s.type === "push" && s.detail
-            ? s.detail.split("\n").map((line, n) => (n === 0 ? `${t(german, "Title", "Titel")}: ${line}` : `${t(german, "Body", "Text")}: ${line}`)).join("\n")
+            ? (([title, ...body]) => `${t(german, "Title", "Titel")}: ${title}${body.length ? `\n${t(german, "Body", "Text")}: ${body.join("\n")}` : ""}`)(s.detail.split("\n"))
             : s.detail ?? "";
         const why = s.outcome && s.outcome.status !== "sent" ? reason(s.outcome.error, german) : "";
         const when = s.outcome?.at ? formatUserDateTime(s.outcome.at) : "";
@@ -165,8 +168,17 @@ function PathRow({ href, icon: Icon, title, detail, chip, dim, here, last }: {
  * The user's journeys: each one's steps as in the builder, the step they are on now highlighted, and per
  * message step whether it was sent (here or by the old tool), failed or not sent. A step opens the builder there.
  */
-export default function UserJourneysCard({ journeys, german }: { journeys: UserJourney[]; german: boolean }) {
+export default function UserJourneysCard({ projectId, userId, canEdit, journeys, german }: { projectId: string; userId: string; canEdit: boolean; journeys: UserJourney[]; german: boolean }) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [removing, setRemoving] = useState<UserJourney | null>(null);
+  const queryClient = useQueryClient();
+  const remove = useMutation({
+    mutationFn: (j: UserJourney) => usersApi.exitJourney(projectId, userId, j.journeyId),
+    onSuccess: async () => {
+      setRemoving(null);
+      await queryClient.invalidateQueries({ queryKey: ["projects", "users", projectId, userId] });
+    },
+  });
   return (
     <Card className="group-section-card user-engagement-card">
       <Typography variant="h3">{t(german, "Journeys", "Journeys")}</Typography>
@@ -191,6 +203,11 @@ export default function UserJourneysCard({ journeys, german }: { journeys: UserJ
                   </Typography>
                 </Box>
                 <Chip size="small" color={state.color} label={state.label} sx={{ maxWidth: "100%" }} />
+                {canEdit && (j.status === "active" || j.status === "staged") && (
+                  <Button size="small" color="error" sx={{ minHeight: 44 }} onClick={() => { remove.reset(); setRemoving(j); }}>
+                    {t(german, "Remove from journey", "Aus Journey entfernen")}
+                  </Button>
+                )}
                 <Button
                   size="small"
                   onClick={() => setOpen((o) => ({ ...o, [j.journeyId]: !expanded }))}
@@ -206,6 +223,25 @@ export default function UserJourneysCard({ journeys, german }: { journeys: UserJ
           );
         })}
       </Stack>
+      <Dialog open={removing !== null} onClose={() => !remove.isPending && setRemoving(null)} fullWidth maxWidth="sm">
+        <DialogTitle>{t(german, "Remove from this journey?", "Aus dieser Journey entfernen?")}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary">
+            {removing && t(
+              german,
+              `This person leaves “${removing.journeyName}” now and gets none of its remaining messages. Messages already waiting to be sent are canceled. They will not enter it again unless the journey allows re-entry.`,
+              `Diese Person verlässt „${removing.journeyName}“ jetzt und bekommt keine weiteren Nachrichten daraus. Bereits geplante Nachrichten werden abgebrochen. Sie steigt nicht erneut ein, außer die Journey erlaubt Wiedereinstieg.`,
+            )}
+          </Typography>
+          {remove.error && <Alert severity="error" sx={{ mt: 2 }}>{remove.error instanceof Error ? remove.error.message : t(german, "Something went wrong. Please try again.", "Etwas ist schiefgelaufen. Bitte erneut versuchen.")}</Alert>}
+        </DialogContent>
+        <DialogActions>
+          <Button disabled={remove.isPending} onClick={() => setRemoving(null)}>{t(german, "Cancel", "Abbrechen")}</Button>
+          <Button variant="contained" color="error" disabled={remove.isPending} onClick={() => removing && remove.mutate(removing)}>
+            {remove.isPending ? t(german, "Removing…", "Wird entfernt…") : t(german, "Remove", "Entfernen")}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Card>
   );
 }
