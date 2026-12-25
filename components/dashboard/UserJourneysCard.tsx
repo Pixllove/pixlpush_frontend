@@ -40,7 +40,7 @@ const stepInfo = (s: { type: string; block?: string | null }) => STEP[s.block ==
 
 const ERRORS: Record<string, [string, string]> = {
   no_active_push_subscription: ["no push subscription on this person's devices", "kein Push-Abo auf den Geräten dieser Person"],
-  fcm_unregistered: ["the device is no longer registered for push", "das Gerät ist nicht mehr für Push registriert"],
+  fcm_unregistered: ["the phone no longer accepts this app's notifications (usually the app was uninstalled or reset)", "das Handy nimmt keine Benachrichtigungen dieser App mehr an (meist wurde die App gelöscht oder zurückgesetzt)"],
   fcm_third_party_auth_error: ["push provider rejected the credentials", "Push-Anbieter hat die Zugangsdaten abgelehnt"],
   already_in_old_tool: ["already went through this journey in your old tool", "hat diese Journey im alten Tool schon durchlaufen"],
   left_audience: ["their segment changed", "ihr Segment hat sich geändert"],
@@ -50,6 +50,13 @@ const ERRORS: Record<string, [string, string]> = {
   migration_rollback: ["canceled when the journey was switched back", "beim Zurückstellen abgebrochen"],
 };
 const reason = (error: string | null, german: boolean) => (error ? (ERRORS[error] ? t(german, ...ERRORS[error]) : error) : "");
+/** An activity's error or reason in plain words: the API sends the code with spaces ("fcm unregistered"). Unknown text stays as it is. */
+export const plainReason = (value: string, german: boolean) => {
+  const known = ERRORS[value.replace(/ /g, "_")];
+  if (!known) return value;
+  const text = t(german, ...known);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
 
 /** Where the user is in a journey, in words a customer understands, and the chip colour for it. */
 export function journeyState(j: UserJourney, german: boolean): { label: string; color: Tone } {
@@ -168,7 +175,7 @@ function PathRow({ href, icon: Icon, title, detail, chip, dim, here, last }: {
  * The user's journeys: each one's steps as in the builder, the step they are on now highlighted, and per
  * message step whether it was sent (here or by the old tool), failed or not sent. A step opens the builder there.
  */
-export default function UserJourneysCard({ projectId, userId, canEdit, journeys, german }: { projectId: string; userId: string; canEdit: boolean; journeys: UserJourney[]; german: boolean }) {
+export default function UserJourneysCard({ projectId, userId, canEdit, journeys, german, pushReachable = true }: { projectId: string; userId: string; canEdit: boolean; journeys: UserJourney[]; german: boolean; pushReachable?: boolean }) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [removing, setRemoving] = useState<UserJourney | null>(null);
   const queryClient = useQueryClient();
@@ -203,6 +210,16 @@ export default function UserJourneysCard({ projectId, userId, canEdit, journeys,
                   </Typography>
                 </Box>
                 <Chip size="small" color={state.color} label={state.label} sx={{ maxWidth: "100%" }} />
+                {!pushReachable && (j.status === "active" || j.status === "staged") && j.path.some((st) => st.type === "push") && (
+                  <Chip
+                    size="small"
+                    color="warning"
+                    variant="outlined"
+                    label={t(german, "Can't receive push", "Kein Push möglich")}
+                    title={t(german, "None of this person's devices can receive push right now, so push steps are not sent. They still move through the journey, and push works again once they open the app with notifications allowed.", "Kein Gerät dieser Person kann gerade Push empfangen, daher werden Push-Schritte nicht gesendet. Die Person läuft weiter durch die Journey, und Push geht wieder, sobald sie die App mit erlaubten Benachrichtigungen öffnet.")}
+                    sx={{ maxWidth: "100%" }}
+                  />
+                )}
                 {canEdit && (j.status === "active" || j.status === "staged") && (
                   <Button size="small" color="error" sx={{ minHeight: 44 }} onClick={() => { remove.reset(); setRemoving(j); }}>
                     {t(german, "Remove from journey", "Aus Journey entfernen")}
