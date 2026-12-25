@@ -935,7 +935,7 @@ export interface Journey extends JourneyInput {
   createdAt: string;
   activatedAt: string | null;
   participants?: Record<string, number>;
-  entrance?: { entered: number; unreachable: number };
+  entrance?: { entered: number; unreachable: number; cantReach?: number };
 }
 
 /** A row of GET /journeys. */

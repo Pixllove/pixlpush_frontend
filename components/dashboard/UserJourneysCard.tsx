@@ -39,7 +39,7 @@ const STEP: Record<string, { en: string; de: string; icon: typeof TimelineRounde
 const stepInfo = (s: { type: string; block?: string | null }) => STEP[s.block === "web_notification" || s.block === "event" ? s.block : s.type] ?? { en: s.type, de: s.type, icon: SettingsRounded };
 
 const ERRORS: Record<string, [string, string]> = {
-  no_active_push_subscription: ["no push subscription on this person's devices", "kein Push-Abo auf den Geräten dieser Person"],
+  no_active_push_subscription: ["no phone could receive push at that time", "kein Handy konnte zu dem Zeitpunkt Push empfangen"],
   fcm_unregistered: ["the phone no longer accepts this app's notifications (usually the app was uninstalled or reset)", "das Handy nimmt keine Benachrichtigungen dieser App mehr an (meist wurde die App gelöscht oder zurückgesetzt)"],
   fcm_third_party_auth_error: ["push provider rejected the credentials", "Push-Anbieter hat die Zugangsdaten abgelehnt"],
   already_in_old_tool: ["already went through this journey in your old tool", "hat diese Journey im alten Tool schon durchlaufen"],
@@ -56,6 +56,23 @@ export const plainReason = (value: string, german: boolean) => {
   if (!known) return value;
   const text = t(german, ...known);
   return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+type PushSub = { active?: boolean; permission: string | null; invalidatedAt?: string | null };
+/** Why push can't reach someone: now, or at the time a push step was skipped. The newest lost device decides. */
+export function pushBlock(subs: PushSub[] | undefined, at?: string | null): { why: "off" | "removed" | "none" | "unknown"; since?: string } {
+  if (!subs?.length) return { why: "none" };
+  const lost = subs
+    .flatMap((sub) => (!sub.active && sub.invalidatedAt && (!at || sub.invalidatedAt <= at) ? [{ since: sub.invalidatedAt, permission: sub.permission }] : []))
+    .sort((x, y) => y.since.localeCompare(x.since))[0];
+  if (!lost) return { why: "unknown" };
+  return { why: /denied|blocked|off/i.test(lost.permission ?? "") ? "off" : "removed", since: lost.since };
+}
+const PUSH_BLOCK: Record<"off" | "removed" | "none" | "unknown", { chip: [string, string]; step: [string, string] }> = {
+  off: { chip: ["Notifications turned off", "Benachrichtigungen aus"], step: ["notifications are turned off on the phone", "Benachrichtigungen sind am Handy aus"] },
+  removed: { chip: ["App removed or reset", "App entfernt oder zurückgesetzt"], step: ["the app was removed or reset on the phone", "die App wurde am Handy entfernt oder zurückgesetzt"] },
+  none: { chip: ["No phone registered yet", "Noch kein Handy registriert"], step: ["no phone is registered for push yet", "noch kein Handy für Push registriert"] },
+  unknown: { chip: ["Can't receive push", "Kein Push möglich"], step: ERRORS.no_active_push_subscription },
 };
 
 /** Where the user is in a journey, in words a customer understands, and the chip colour for it. */
@@ -88,7 +105,7 @@ function stepChip(s: UserJourneyStep, j: UserJourney, german: boolean): { label:
     const by = o.by === "old_tool" ? ` · ${t(german, "old tool", "altes Tool")}` : "";
     if (o.status === "sent") return { label: `${o.opened ? t(german, "Sent · opened", "Gesendet · geöffnet") : t(german, "Sent", "Gesendet")}${by}`, color: "success" };
     if (o.status === "failed") return { label: `${t(german, "Failed", "Fehlgeschlagen")}${by}`, color: "error" };
-    if (o.status === "skipped") return { label: t(german, "Not sent", "Nicht gesendet"), color: "warning" };
+    if (o.status === "skipped") return { label: t(german, "Skipped", "Übersprungen"), color: "warning" };
     if (o.status === "canceled") return { label: t(german, "Canceled", "Abgebrochen"), color: "default" };
     return { label: t(german, "Sending…", "Wird gesendet…"), color: "info" };
   }
@@ -97,7 +114,7 @@ function stepChip(s: UserJourneyStep, j: UserJourney, german: boolean): { label:
   return { label: t(german, "Not on their path", "Nicht auf ihrem Weg"), color: "default", variant: "outlined" };
 }
 
-function JourneyPath({ j, german }: { j: UserJourney; german: boolean }) {
+function JourneyPath({ j, german, pushSubs }: { j: UserJourney; german: boolean; pushSubs?: PushSub[] }) {
   return (
     <Box component="ol" sx={{ listStyle: "none", m: 0, mt: 1, p: 0 }}>
       <PathRow
@@ -118,7 +135,9 @@ function JourneyPath({ j, german }: { j: UserJourney; german: boolean }) {
           : s.type === "push" && s.detail
             ? (([title, ...body]) => `${t(german, "Title", "Titel")}: ${title}${body.length ? `\n${t(german, "Body", "Text")}: ${body.join("\n")}` : ""}`)(s.detail.split("\n"))
             : s.detail ?? "";
-        const why = s.outcome && s.outcome.status !== "sent" ? reason(s.outcome.error, german) : "";
+        const why = s.outcome && s.outcome.status !== "sent"
+          ? s.outcome.error === "no_active_push_subscription" ? t(german, ...PUSH_BLOCK[pushBlock(pushSubs, s.outcome.at).why].step) : reason(s.outcome.error, german)
+          : "";
         const when = s.outcome?.at ? formatUserDateTime(s.outcome.at) : "";
         const waiting = s.state === "here" && j.status === "active" && s.type === "delay" && j.nextRunAt ? t(german, `Moves on ${formatUserDateTime(j.nextRunAt)}`, `Geht weiter am ${formatUserDateTime(j.nextRunAt)}`) : "";
         return (
@@ -175,7 +194,7 @@ function PathRow({ href, icon: Icon, title, detail, chip, dim, here, last }: {
  * The user's journeys: each one's steps as in the builder, the step they are on now highlighted, and per
  * message step whether it was sent (here or by the old tool), failed or not sent. A step opens the builder there.
  */
-export default function UserJourneysCard({ projectId, userId, canEdit, journeys, german, pushReachable = true }: { projectId: string; userId: string; canEdit: boolean; journeys: UserJourney[]; german: boolean; pushReachable?: boolean }) {
+export default function UserJourneysCard({ projectId, userId, canEdit, journeys, german, pushSubs }: { projectId: string; userId: string; canEdit: boolean; journeys: UserJourney[]; german: boolean; pushSubs?: PushSub[] }) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [removing, setRemoving] = useState<UserJourney | null>(null);
   const queryClient = useQueryClient();
@@ -210,13 +229,13 @@ export default function UserJourneysCard({ projectId, userId, canEdit, journeys,
                   </Typography>
                 </Box>
                 <Chip size="small" color={state.color} label={state.label} sx={{ maxWidth: "100%" }} />
-                {!pushReachable && (j.status === "active" || j.status === "staged") && j.path.some((st) => st.type === "push") && (
+                {!pushSubs?.some((sub) => sub.active) && (j.status === "active" || j.status === "staged") && j.path.some((st) => st.type === "push") && (
                   <Chip
                     size="small"
                     color="warning"
                     variant="outlined"
-                    label={t(german, "Can't receive push", "Kein Push möglich")}
-                    title={t(german, "None of this person's devices can receive push right now, so push steps are not sent. They still move through the journey, and push works again once they open the app with notifications allowed.", "Kein Gerät dieser Person kann gerade Push empfangen, daher werden Push-Schritte nicht gesendet. Die Person läuft weiter durch die Journey, und Push geht wieder, sobald sie die App mit erlaubten Benachrichtigungen öffnet.")}
+                    label={t(german, ...PUSH_BLOCK[pushBlock(pushSubs).why].chip)}
+                    title={t(german, "None of this person's devices can receive push right now, so push steps are skipped. They still move through the journey, and push works again once they open the app with notifications allowed.", "Kein Gerät dieser Person kann gerade Push empfangen, daher werden Push-Schritte übersprungen. Die Person läuft weiter durch die Journey, und Push geht wieder, sobald sie die App mit erlaubten Benachrichtigungen öffnet.")}
                     sx={{ maxWidth: "100%" }}
                   />
                 )}
@@ -235,7 +254,7 @@ export default function UserJourneysCard({ projectId, userId, canEdit, journeys,
                   {expanded ? t(german, "Hide steps", "Schritte ausblenden") : t(german, "Show steps", "Schritte zeigen")}
                 </Button>
               </Stack>
-              {expanded && <JourneyPath j={j} german={german} />}
+              {expanded && <JourneyPath pushSubs={pushSubs} j={j} german={german} />}
             </Box>
           );
         })}

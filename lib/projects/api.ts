@@ -721,7 +721,7 @@ export const journeysApi = {
 };
 
 export type JourneyUsersMetric =
-  | "entered" | "unreachable" | "waiting" | "completed" | "exitedEarly"
+  | "entered" | "unreachable" | "cantReach" | "waiting" | "completed" | "exitedEarly"
   | "sent" | "opened" | "clicked" | "paused" | "deleted";
 export interface JourneyMetricUser {
   user: {

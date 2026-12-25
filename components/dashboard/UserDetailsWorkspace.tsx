@@ -51,7 +51,7 @@ import { trackNamedWebsiteEvent } from "@/lib/analytics/events";
 import { useTranslation } from "@/components/i18n/LanguageProvider";
 import UserStatusChip from "./UserStatusChip";
 import UserMembershipCard from "./UserMembershipCard";
-import UserJourneysCard, { journeyLink, journeyState, plainReason } from "./UserJourneysCard";
+import UserJourneysCard, { journeyLink, journeyState, plainReason, pushBlock } from "./UserJourneysCard";
 import Link from "next/link";
 import UserTestPushPanel from "./UserTestPushPanel";
 
@@ -192,8 +192,9 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
   const activePush = user?.pushSubscriptions?.find((sub) => sub.active);
   // The phone's token stopped working: FCM/APNs said it no longer exists (app uninstalled or reset),
   // or the person turned notifications off. Shown in plain words instead of "Not available".
-  const deadPush = activePush ? undefined : user?.pushSubscriptions?.filter((sub) => sub.invalidatedAt).sort((x, y) => (y.invalidatedAt ?? "").localeCompare(x.invalidatedAt ?? ""))[0];
-  const pushTurnedOff = deadPush && /denied|blocked|off/i.test(deadPush.permission ?? "");
+  const lostPush = activePush ? undefined : pushBlock(user?.pushSubscriptions);
+  const deadSince = lostPush?.since;
+  const pushTurnedOff = lostPush?.why === "off";
   const activities = activityQuery.data?.activity ?? [];
   const email = user?.engagement?.email;
   const push = user?.engagement?.push;
@@ -373,13 +374,13 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
                       ? german
                         ? `Gespeichert (${storedPush.provider.toUpperCase()}, von deinem Server) · nicht sendbar, bis der Nutzer zustimmt oder das SDK das Gerät registriert`
                         : `Stored (${storedPush.provider.toUpperCase()}, from your server) · not sendable yet: your server has not sent push_consent: true for this user, and the SDK has not registered the device`
-                      : deadPush
+                      : deadSince
                         ? pushTurnedOff
-                          ? userText(german, `Notifications turned off on the phone since ${formatDate(deadPush.invalidatedAt)}`, `Benachrichtigungen am Handy aus seit ${formatDate(deadPush.invalidatedAt)}`)
+                          ? userText(german, `Notifications turned off on the phone since ${formatDate(deadSince)}`, `Benachrichtigungen am Handy aus seit ${formatDate(deadSince)}`)
                           : userText(
                               german,
-                              `Can't receive push since ${formatDate(deadPush.invalidatedAt)} · the phone no longer accepts this app's notifications (usually the app was uninstalled or reset). It works again when they open the app.`,
-                              `Kein Push möglich seit ${formatDate(deadPush.invalidatedAt)} · das Handy nimmt keine Benachrichtigungen dieser App mehr an (meist wurde die App gelöscht oder zurückgesetzt). Es geht wieder, sobald die App geöffnet wird.`,
+                              `Can't receive push since ${formatDate(deadSince)} · the phone no longer accepts this app's notifications (usually the app was uninstalled or reset). It works again when they open the app.`,
+                              `Kein Push möglich seit ${formatDate(deadSince)} · das Handy nimmt keine Benachrichtigungen dieser App mehr an (meist wurde die App gelöscht oder zurückgesetzt). Es geht wieder, sobald die App geöffnet wird.`,
                             )
                         : userText(german, "Not available", "Nicht verfügbar")
                 }
@@ -427,7 +428,7 @@ export default function UserDetailsWorkspace({ userId }: { userId: string }) {
               ) : null}
             </UserDetailSection>
           </Card>
-          {user?.journeys?.length && active?.id ? <UserJourneysCard projectId={active.id} userId={user.id} canEdit journeys={user.journeys} german={german} pushReachable={Boolean(activePush)} /> : null}
+          {user?.journeys?.length && active?.id ? <UserJourneysCard projectId={active.id} userId={user.id} canEdit journeys={user.journeys} german={german} pushSubs={user.pushSubscriptions} /> : null}
           {user && active?.id && <UserMembershipCard projectId={active.id} user={user} german={german} />}
           <Card className="group-section-card user-engagement-card">
             <Typography variant="h3">{userText(german, "Engagement", "Interaktion")}</Typography>

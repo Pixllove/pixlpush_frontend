@@ -1351,6 +1351,7 @@ const METRIC_KEYS: Record<string, JourneyUsersMetric> = {
   Deleted: "deleted",
   "Users entered": "entered",
   "Unreachable users": "unreachable",
+  "In journey, can't be reached": "cantReach",
 };
 type OpenMetric = { blockId: string; blockTitle: string; type: BlockType; label: string };
 const MetricPanelContext = createContext<(open: OpenMetric) => void>(() => {});
@@ -1369,7 +1370,7 @@ const MESSAGE_STATUS: Record<string, [string, string]> = {
   queued: ["Scheduled", "grey"],
   processing: ["Sending", "grey"],
   failed: ["Not delivered", "red"],
-  skipped: ["Not sent", "orange"],
+  skipped: ["Skipped", "orange"],
   canceled: ["Canceled", "orange"],
 };
 const CHIP: Record<string, { color: string; background: string }> = {
@@ -1386,6 +1387,7 @@ function metricHelp(metric: JourneyUsersMetric, type: BlockType, german = false)
   const copy = {
     entered: "Everyone who has started this journey.",
     unreachable: "In the audience, but we have no way to reach them yet (no push permission and no email).",
+    cantReach: "In the journey, but none of its messages can reach them right now: notifications are off, the app was removed, or no phone is registered. They stay in the journey, message steps are skipped, and the next one is sent once they can be reached again.",
     waiting: "People paused on this step right now. They move on when the wait is over.",
     completed: "People who have gone past this step.",
     exitedEarly: "People who left the journey at this step, before reaching the end.",
@@ -1399,6 +1401,7 @@ function metricHelp(metric: JourneyUsersMetric, type: BlockType, german = false)
   const germanCopy: Partial<Record<JourneyUsersMetric, string>> = {
     entered: "Alle, die diese Journey gestartet haben.",
     unreachable: "In der Zielgruppe, aber derzeit nicht erreichbar (keine Push-Berechtigung und keine E-Mail).",
+    cantReach: "In der Journey, aber derzeit mit keiner ihrer Nachrichten erreichbar: Benachrichtigungen sind aus, die App wurde entfernt oder es ist kein Handy registriert. Sie bleiben in der Journey, Nachrichten werden übersprungen, und die nächste wird gesendet, sobald sie wieder erreichbar sind.",
     waiting: "Personen, die gerade an diesem Schritt pausieren. Nach Ablauf der Wartezeit geht es weiter.",
     completed: "Personen, die diesen Schritt bereits passiert haben.",
     exitedEarly: "Personen, die die Journey an diesem Schritt vor dem Ende verlassen haben.",
@@ -1679,6 +1682,7 @@ function BlockMetrics({
     Deleted: stats.deleted ?? 0,
     "Users entered": stats.entered ?? 0,
     "Unreachable users": stats.unreachable ?? 0,
+    "In journey, can't be reached": stats.cantReach ?? 0,
   };
   type Metric = [string, "purple" | "green"];
   const messageMetrics: Partial<Record<BlockType, Metric[]>> = {
@@ -1704,6 +1708,7 @@ function BlockMetrics({
     entrance: [
       ["Users entered", "green"],
       ["Unreachable users", "green"],
+      ...(stats.cantReach === undefined ? [] : [["In journey, can't be reached", "green"] as Metric]),
     ],
     specific_time: [["Users waiting", "green"]],
     wait: [
